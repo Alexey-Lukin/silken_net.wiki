@@ -31,9 +31,10 @@
 ## 🔵 Модуль 03: Прошивка та Edge AI (The Brain)
 *Логіка мікроконтролера STM32WLE5JC (Стан Нульового Лагу).*
 * [03_01_Firmware_Lifecycle_and_DMA](03_01_Firmware_Lifecycle_and_DMA) (Фази 0-5, Watchdog, STOP2)
-* [03_02_TinyML_Acoustic_Inference](03_02_TinyML_Acoustic_Inference) (Аналіз звуку пилки/кавітації)
-* [03_03_mruby_Lorenz_Attractor](03_03_mruby_Lorenz_Attractor) (Математика хаосу та гомеостаз)
-* [03_04_Hardware_AES256_and_Security](03_04_Hardware_AES256_and_Security) (Шифрування пакетів EwsAlert)
+* [03_02_Queen_Gateway_Firmware](03_02_Queen_Gateway_Firmware)
+* [03_03_TinyML_Acoustic_Inference](03_03_TinyML_Acoustic_Inference) (Аналіз звуку пилки/кавітації)
+* [03_04_mruby_Lorenz_Attractor](03_04_mruby_Lorenz_Attractor) (Математика хаосу та гомеостаз)
+* [03_05_Hardware_AES256_and_Security](03_05_Hardware_AES256_and_Security) (Шифрування пакетів EwsAlert)
 
 ## 🟣 Модуль 04: Серверне Ядро (Web2 Backend)
 *Rails 8.1 Omakase, моделі даних та бізнес-логіка.*
