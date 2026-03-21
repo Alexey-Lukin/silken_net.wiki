@@ -5,7 +5,7 @@
 
 ## ✅ Статус (Status)
 * **Поточний TRL:** TRL 8 (24 контролери повністю реалізовані, покриті Request-спеками в RSpec, і підтримують JSON-серіалізацію).
-* **Пов'язані модулі:** Логіка та сервіси — `04_02_Business_Logic`. Структура БД — `04_01_Data_Models`.
+* **Пов'язані модулі:** Логіка та сервіси — `04_02_Business_Logic_and_Services`. Структура БД — `04_01_Data_Models_and_Entities`.
 
 ## 🛑 Блокери (Blockers / Needs Action)
 * **Rate Limiting:** Для захисту від DDoS-атак та вичерпання пулу з'єднань БД, необхідно імплементувати Rack::Attack (або аналог на рівні Nginx/Kamal) для жорсткого лімітування запитів, особливо на ендпоінти автентифікації та мінтингу.
@@ -27,59 +27,43 @@
 Система розділена на 6 логічних доменів, що відповідають архітектурі бази даних.
 
 ### А. Ядро та Доступ (Identity)
-| Метод | Ендпоінт | Доступ | Призначення |
-|---|---|---|---|
-| `POST` | `/login` | Public | Обмін email/password на Bearer token. |
-| `DELETE` | `/logout` | Auth | Знищення поточної сесії. |
-| `GET` | `/users/me` | Auth | Профіль поточного користувача. |
-| `GET` | `/dashboard` | Auth | Зведена статистика: активні дерева, шлюзи, тривоги, транзакції. |
+* `POST /login` (Public) — Обмін email/password на Bearer token.
+* `DELETE /logout` (Auth) — Знищення поточної сесії.
+* `GET /users/me` (Auth) — Профіль поточного користувача.
+* `GET /dashboard` (Auth) — Зведена статистика: активні дерева, шлюзи, тривоги, транзакції.
 
 ### Б. Біологія та Географія (Environment)
-| Метод | Ендпоінт | Доступ | Призначення |
-|---|---|---|---|
-| `GET` | `/clusters` | Auth | Список кластерів (гектарів лісу) організації. |
-| `GET` | `/trees` | Auth | Список "Солдатів". Підтримує фільтрацію за `status` та `cluster_id`. |
-| `GET` | `/tree_families` | Auth | Генетичні шаблони (константи Лоренца для різних порід). |
+* `GET /clusters` (Auth) — Список кластерів (гектарів лісу) організації.
+* `GET /trees` (Auth) — Список "Солдатів". Підтримує фільтрацію за статусом.
+* `GET /tree_families` (Auth) — Генетичні шаблони (константи Лоренца).
 
 ### В. Апаратний Рівень (Hardware & Telemetry)
-| Метод | Ендпоінт | Доступ | Призначення |
-|---|---|---|---|
-| `GET` | `/gateways` | Auth | Список "Королев" (шлюзів). Статус онлайн/офлайн. |
-| `GET` | `/trees/:id/telemetry` | Auth | Історичні дані дерева: `z_value`, `vcap`, `delta_t`. |
+* `GET /gateways` (Auth) — Список "Королев" (шлюзів). Статус онлайн/офлайн.
+* `GET /trees/:id/telemetry` (Auth) — Історичні дані дерева: Z-value, Vcap, Delta T.
 
 ### Г. Економіка та Web3 (Economy)
-| Метод | Ендпоінт | Доступ | Призначення |
-|---|---|---|---|
-| `GET` | `/wallets/:id` | Auth | Баланс `growth_points` конкретного дерева. |
-| `GET` | `/naas_contracts` | Auth | Список контрактів Nature-as-a-Service та їхні статуси (`active`, `breached`). |
-| `GET` | `/blockchain_transactions`| Auth | Лог транзакцій мінтингу/слешингу в мережі Polygon. |
+* `GET /wallets/:id` (Auth) — Баланс балів росту конкретного дерева.
+* `GET /naas_contracts` (Auth) — Список контрактів Nature-as-a-Service та їхні статуси.
+* `GET /blockchain_transactions` (Auth) — Лог транзакцій мінтингу/слешингу в мережі Polygon.
 
 ### Д. Тривоги та Реакції (Alerts & Action)
-| Метод | Ендпоінт | Доступ | Призначення |
-|---|---|---|---|
-| `GET` | `/ews_alerts` | Auth | Early Warning System (Пилка, Пожежа, Посуха). |
-| `PATCH` | `/ews_alerts/:id/resolve`| Forester | Закриття тривоги після перевірки лісником. |
-| `POST` | `/maintenance_records` | Forester | Фіксація ремонту вузла у лісі (Proof of Care). |
+* `GET /ews_alerts` (Auth) — Early Warning System (Пилка, Пожежа, Посуха).
+* `PATCH /ews_alerts/:id/resolve` (Forester) — Закриття тривоги після перевірки лісником.
+* `POST /maintenance_records` (Forester) — Фіксація ремонту вузла у лісі (Proof of Care).
 
 ### Е. Системний Моніторинг (DevOps/Admin)
-| Метод | Ендпоінт | Доступ | Призначення |
-|---|---|---|---|
-| `GET` | `/system_health` | Admin | Стан БД, Sidekiq, Redis, довжина черг. |
-| `GET` | `/audit_logs` | Admin | Незмінний журнал дій користувачів. |
+* `GET /system_health` (Admin) — Стан БД, Sidekiq, Redis, довжина черг.
+* `GET /audit_logs` (Admin) — Незмінний журнал дій користувачів.
 
 ---
 
 ## ⚠️ 3. Стандартизація Помилок (Error Handling)
 
-Кожна помилка повертається у передбачуваному JSON-форматі, що полегшує парсинг на фронтенді:
+Кожна помилка повертається у передбачуваному форматі з полями `code`, `message` та `details`, що полегшує парсинг на фронтенді.
 
-```json
-{
-  "error": {
-    "code": "validation_failed",
-    "message": "Validation failed: Email has already been taken",
-    "details": {
-      "email": ["has already been taken"]
-    }
-  }
-}
+**HTTP Статуси:**
+* `400 Bad Request`: Відсутній обов'язковий параметр або пошкоджений формат запиту.
+* `401 Unauthorized`: Токен відсутній, протермінований або інвалідований (змінено пароль).
+* `403 Forbidden`: Токен валідний, але не вистачає прав доступу до ресурсу.
+* `404 Not Found`: Ресурс не існує або належить іншій Організації (Scope Isolation).
+* `422 Unprocessable Entity`: Помилка валідації ActiveRecord при збереженні в базу.
