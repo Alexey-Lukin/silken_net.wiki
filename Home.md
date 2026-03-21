@@ -68,3 +68,9 @@
 * [08_01_University_R_and_D_Protocols](08_01_University_R_and_D_Protocols) (Chemistry & Physics)
 * [8_02_Cybernetic_and_Mathematical_Validation](8_02_Cybernetic_and_Mathematical_Validation) (FOTIUS Hub)
 * [08_03_Joint_Publications_and_IP_Strategy](08_03_Joint_Publications_and_IP_Strategy) (Strategy & IP)
+
+## 🚀 Модуль 09: Управління та Масштабування (The Path)
+*Операційна система проєкту, TRL та AI-інжиніринг.*
+* [09_01_AI_Native_Concurrent_Engineering](09_01_AI_Native_Concurrent_Engineering) (Shape Up та паралельні потоки)
+* [09_02_Strategic_Roadmap_and_TRL_Matrix](09_02_Strategic_Roadmap_and_TRL_Matrix) (Матриця готовності та фази)
+* [09_03_GitHub_Projects_and_Ops_Automation](09_03_GitHub_Projects_and_Ops_Automation) (Автоматизація через GitHub V2)
