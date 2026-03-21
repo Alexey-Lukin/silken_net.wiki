@@ -27,6 +27,7 @@
 * [02_02_Blind_Mate_Pogo_Pin_Interface](02_02_Blind_Mate_Pogo_Pin_Interface) (Сліпе підключення до коаксіального анкера)
 * [02_03_BQ25570_MPPT_Nano_Power](02_03_BQ25570_MPPT_Nano_Power) (Пряме живлення від EBFC)
 * [02_04_EDLC_Supercapacitor_Buffer](02_04_EDLC_Supercapacitor_Buffer) (Іоністор 0.47F)
+* [02_05_Queen_Hardware_and_Starlink](02_05_Queen_Hardware_and_Starlink)
 
 ## 🔵 Модуль 03: Прошивка та Edge AI (The Brain)
 *Логіка мікроконтролера STM32WLE5JC (Стан Нульового Лагу).*
