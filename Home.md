@@ -65,4 +65,6 @@
 
 ## 🎓 Модуль 08: Академічна Інтеграція (ChNU Research Hub)
 *Завдання для лабораторій ЧНУ (TRL 1-4).*
-* [08_01_University_R_and_D_Protocols](08_01_University_R_and_D_Protocols) (Хімія, Металургія, Ботаніка)
+* [08_01_University_R_and_D_Protocols](08_01_University_R_and_D_Protocols) (Chemistry & Physics)
+* [8_02_Cybernetic_and_Mathematical_Validation](8_02_Cybernetic_and_Mathematical_Validation) (FOTIUS Hub)
+* [08_03_Joint_Publications_and_IP_Strategy](08_03_Joint_Publications_and_IP_Strategy) (Strategy & IP)
