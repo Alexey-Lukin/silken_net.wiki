@@ -537,3 +537,81 @@ akash provider lease-status --dseq <DSEQ> --provider <provider-address> --from s
 - **`terraform/akash/`** — Infrastructure as Code (Akash)
 - **`config/deploy.yml`**, **`config/deploy.canopy.yml`** — Kamal конфіги
 - **`deploy/akash/deploy.yaml`** — Akash SDL
+
+---
+
+## 🌐 Масштабування до Планетарного Рівня — CoAP/UDP та Ingress
+
+> Цей розділ описує архітектурні ризики та рекомендації для переходу від сотень до **мільйонів** вузлів. Поточна архітектура (CoAP прямо в Rails) є коректною для TRL 5–6, але потребує еволюції перед Series D.
+
+### 🔴 Ризик-1: Conntrack Table Overflow (Linux Kernel)
+
+**Проблема:** CoAP працює на UDP. Google Cloud (та будь-який Linux-сервер) веде таблицю `conntrack` у ядрі для відстеження з'єднань. При мільйонах IoT-пакетів на годину таблиця переповнюється → ядро починає мовчки ігнорувати нові сигнали від дерев. Ліс "замовкає" без жодної помилки в логах.
+
+**Симптом:** `nf_conntrack: table full, dropping packet` у `/var/log/kern.log`.
+
+**Мітигація:**
+```bash
+# Збільшити ліміт (тимчасовий захід):
+sysctl -w net.netfilter.nf_conntrack_max=2000000
+sysctl -w net.netfilter.nf_conntrack_udp_timeout=30
+
+# Довгострокове рішення: Ingress Proxy перед Rails (розділ нижче)
+```
+
+### 🔴 Ризик-2: UDP Amplification (DDoS Вектор)
+
+**Проблема:** CoAP/UDP listener на порті 5683 без rate limiting може стати інструментом UDP-ампліфікаційної DDoS-атаки. Зловмисник підробляє IP жертви → надсилає CoAP запити на твій сервер → сервер відповідає великими пакетами на IP жертви.
+
+**Мітигація:**
+- Firewall: дозволяти UDP:5683 лише з відомих CIDR-блоків (IP-адреси Queen-шлюзів)
+- Rate limiting на рівні GCP Firewall Rules: `max-rate 1000 pps per source IP`
+- Валідація AES-CBC підпису у CoAP listener до будь-якої обробки
+
+### 🟡 Ризик-3: IP Exhaustion при Динамічних IP Шлюзів
+
+**Проблема:** Якщо Queen-шлюзи мають динамічні IP (мобільний інтернет через SIM7070G) → при мільйонах шлюзів таблиця маршрутизації та whitelist-правила стають некерованими.
+
+**Мітигація:** Аутентифікація Queen через AES-CBC підпис батча (вже реалізовано) + queen_uid у URI — IP не має значення. Firewall не потрібно прив'язувати до IP шлюзів.
+
+---
+
+### 🏗️ Series D Architecture Upgrade — Ingress Proxy + Kafka
+
+Для обробки **>1M пакетів/годину** від мільйонів дерев потрібна буферизована архітектура між мережею та Rails:
+
+```
+Поточна архітектура (TRL 5–6):
+  Queen → CoAP/UDP → lib/daemons/coap_listener.rb → Sidekiq → Rails
+
+Series D архітектура (>1M вузлів):
+  Queen → CoAP/UDP → [Ingress Proxy Rust/Go] → Kafka / Google Pub-Sub → [Rails Consumers]
+```
+
+#### Ingress Proxy (Rust або Go)
+
+- **Роль:** Ультралегкий stateless proxy. Приймає UDP, валідує AES-CBC підпис, збирає пакети в батчі, кидає в Kafka
+- **Мова:** Rust (tokio + bytes) або Go (net/udp + goroutines) — обидва дають < 1 мс latency при 100k req/s
+- **Rails не бачить сирого UDP** — тільки готові батчі з черги
+
+#### Kafka / Google Pub-Sub (Message Buffer)
+
+- **Роль:** Буфер між Proxy та Rails. Якщо Rails тимчасово перевантажений → пакети не губляться, вони чекають у черзі
+- **Throughput:** Kafka — до 1M msg/s на одному брокері; Pub-Sub — горизонтальна масштабованість без обмежень
+- **Партиціювання:** За `queen_uid` → гарантований порядок пакетів з одного шлюзу
+
+#### Read-Only PostgreSQL Replicas
+
+- **Правило:** Лише Primary DB пише. Усі аналітичні запити, Oracle-виклики, Grafana-дашборди, The Graph indexer — читають з Read-Only Replicas
+- **GCP конфігурація:** Cloud SQL → Add Read Replica (Terraform: `google_sql_database_instance` з `master_instance_name`)
+- **Rails конфігурація:** `connects_to(database: { writing: :primary, reading: :replica })`
+
+#### Статус
+
+| Компонент | Поточний стан | Необхідна дія |
+|-----------|--------------|--------------|
+| CoAP Listener | `lib/daemons/coap_listener.rb` (Ruby) | Достатньо до ~10k вузлів |
+| Ingress Proxy (Rust/Go) | 🔴 Не реалізовано | Series D milestone |
+| Kafka / Pub-Sub | 🔴 Не реалізовано | Series D milestone |
+| Read-Only Replicas | 🔴 Не налаштовано | Terraform: `google_sql_database_instance` replica |
+| conntrack tuning | 🟡 Не зроблено | Додати в Terraform `startup_script` |
