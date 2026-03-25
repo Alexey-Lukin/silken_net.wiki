@@ -31,6 +31,76 @@
 4. Запустити host-based тести (make -C firmware/test) без будь-якого ARM toolchain
 5. Запустити Wokwi-симуляцію для логіки сенсорів та пакетного формату
 
+### STM32CubeMX Pinout Configuration (6 Каналів Сенсора + SWD)
+
+> **Нотатка інтегрована (2026-03-25).** Покроковий протокол налаштування Pinout у STM32CubeIDE для кожного апаратного каналу вузла Soldier (STM32WLE5JC).
+
+#### Канальна Карта (Channel Map)
+
+| # | Назва Каналу | Периферія CubeMX | Шлях у CubeMX | Налаштування |
+|---|---|---|---|---|
+| SWD | Програматор (Оптичний Нерв) | SYS | `System Core → SYS → Debug` | **Serial Wire** (PA13=SWDIO, PA14=SWCLK → зелені) |
+| 1 | Delta T (Алгоритм Часу) | RTC | `Timers → RTC` | **Activate Clock Source** + **WakeUp** (STOP2 wake) |
+| 2 | Температура Кристала | ADC | `Analog → ADC` | **Temperature Sensor Channel** ✓ |
+| 3 | Голос Дерева / П'єзодиск | GPIO_EXTI | Клік на пін **PA0** → | **GPIO_EXTI0** (зовнішнє переривання) |
+| 4 | Глибина Резервуара (Vcap) | ADC | `Analog → ADC` | **Vrefint Channel** ✓ (одночасно з каналом 2) |
+| 5 | RSSI Біомаса / Фенологія | — | *Без конфігурації на вузлі* | Zero-Energy: вимірюється Queen на стороні Gateway |
+| 6 | Квантовий Шум (TRNG seed) | RNG | `Security → RNG` або `Computing → RNG` | **Activated** ✓ |
+
+> **Канал 5 (RSSI):** 868 МГц LoRa-хвилі поглинаються водою в листі. Взимку RSSI ≈ -80 dBm; навесні при розпусканні листя RSSI падає до ≈ -105 dBm. Зміна RSSI між виміряннями дозволяє Queen відстежувати фенологічний стан (листяний покрив) без жодного додаткового датчика на Soldier. Значення RSSI автоматично фіксується SX1262 при кожному RX-пакеті.
+
+#### Покрокова Конфігурація у STM32CubeIDE
+
+**Крок 1: Створення проєкту**
+1. `File → New → STM32 Project`
+2. Part Number: `STM32WLE5JC` → вибрати чип → Next
+3. Назва: `snet_core`, мова: **C**, тип: **STM32Cube** → Finish
+
+**Крок 2: Pinout & Configuration**
+
+```
+SWD Debugger:  System Core → SYS → Debug = "Serial Wire"
+               PA13 (SWDIO) та PA14 (SWCLK) стануть зеленими
+
+ADC Канали:    Analog → ADC
+               ☑ Temperature Sensor Channel  (Канал 2: внутр. температура)
+               ☑ Vrefint Channel             (Канал 4: напруга іоністора)
+
+RNG:           Security → RNG → ☑ Activated  (Канал 6: квантовий шум)
+
+SUBGHZ (LoRa): Connectivity → SUBGHZ → ☑ Activated  (внутрішня шина LoRa SX1262)
+
+RTC (Delta T): Timers → RTC
+               ☑ Activate Clock Source
+               ☑ WakeUp  (дозволяє STOP2 + RTC wake-up на мікроамперах)
+
+PA0 (Piezo):   Клік на пін PA0 на схемі → GPIO_EXTI0  (Канал 3)
+```
+
+**Крок 3: Clock Configuration**
+- Вкладка **Clock Configuration** → переконатися що джерело **MSI** (Multispeed Internal RC Oscillator)
+- Цільова частота: **~4 MHz** (енергозбереження — швидкість не потрібна)
+- Кнопка **Resolve Clock Issues** якщо з'явиться попередження
+
+**Крок 4: Генерація коду (Кенозис)**
+- `Ctrl+S` → "Do you want to generate code?" → **Yes**
+- Генерується `Core/Src/main.c` з HAL-ініціалізацією (~3000 рядків)
+
+#### USER CODE Zones — Дисципліна Розробки
+
+```c
+/* USER CODE BEGIN 2 */
+// Ваша логіка ініціалізації: ДІД-генерація, mruby VM init, завантаження ключів
+/* USER CODE END 2 */
+
+/* USER CODE BEGIN 3 */
+// Головний цикл: sense → pack → lorenz → encrypt → TX → STOP2
+/* USER CODE END 3 */
+```
+
+> ⚠️ **Критично:** Код поза `USER CODE BEGIN/END` зонами буде **стертий** при наступній регенерації конфігурації CubeMX. Вся бізнес-логіка Soldier — тільки всередині цих тегів.
+
+
 ### Host-Based Tests (без CubeIDE, без плат)
 
 ```bash
@@ -45,6 +115,54 @@ make -C firmware/test queen
 ```
 
 Компілятор: `gcc` (системний x86). Тести покривають: CIFO, AES, Lorenz, OTA, Mesh, CRC32, DID-генерацію.
+
+### Фізичне Підключення Апаратного Відладчика (ST-LINK-V3MINIE + FT232RL)
+
+> **Нотатка інтегрована (2026-03-25).** Протокол фізичної синхронізації відладчика на Breadboard перед першою прошивкою.
+
+#### Фаза 0: Заземлення (The Shield — Спільна Земля)
+
+**Правило спільної землі:** Перед підключенням будь-яких інформаційних каналів — всі GND на одній шині.
+
+```
+ST-LINK GND  ──────┐
+FT232RL GND  ──────┼──── Синя лінія Breadboard (─ GND)
+LoRa-E5 GND  ──────┘
+BQ25570 GND  ──────┘
+```
+
+#### Канал 1: ST-LINK-V3MINIE (SWD — Завантаження Коду)
+
+| ST-LINK пін | LoRa-E5 mini пін | Призначення |
+|---|---|---|
+| **SWCLK** | **CLK** | Тактовий сигнал SWD (синхронізація) |
+| **SWDIO** | **DIO** | Двонаправлений канал даних (код/регістри) |
+| **NRST** | **RST** | Апаратний скид після прошивки (опціонально) |
+| **T_VCC** | **3V3** | Референсна напруга (ST-LINK не живить плату, лише "чує" рівень) |
+
+> ⚠️ **T_VCC ≠ живлення:** ST-LINK через T_VCC тільки перевіряє рівень логіки. Плата LoRa-E5 живиться від BQ25570 VOUT (3.3V). Не підключати VCC від ST-LINK до 3V3 — конфлікт джерел живлення!
+
+#### Канал 2: FT232RL (UART — Читання Логів та Serial Console)
+
+> ⚠️ **КРИТИЧНО:** Перед підключенням переконатися, що перемичка (jumper) на FT232RL стоїть у позиції **3.3V** (не 5V). 5V миттєво пошкодить GPIO STM32WLE5JC.
+
+| FT232RL пін | LoRa-E5 mini пін | Призначення |
+|---|---|---|
+| **RX** | **TX** | Мікроконтролер передає → адаптер отримує |
+| **TX** | **RX** | Адаптер передає → мікроконтролер отримує |
+| **VCC** | *не підключати* | Залишити порожнім — LoRa-E5 вже живиться від BQ25570 |
+
+**Налаштування Serial Monitor (Mac/Linux):** baudrate = 115200, 8N1.
+
+#### Фінальне Підключення до Mac
+
+```
+MacBook USB-A/C ──── ST-LINK-V3MINIE (Type-C) ──── SWD: CLK+DIO+RST+T_VCC → LoRa-E5
+MacBook USB-A   ──── FT232RL                  ──── UART: TX→RX, RX→TX → LoRa-E5
+```
+
+Обидва USB-кабелі підключаються до Mac одночасно. STM32CubeIDE автоматично знаходить ST-LINK; для логів — `screen /dev/cu.usbserial-* 115200` або Serial Monitor у CubeIDE.
+
 
 ## 🎯 Мета (Objective)
 
@@ -337,6 +455,17 @@ HAL_RNG_GenerateRandomNumber(&hrng, &chaos_seed);
 
 Апаратний генератор випадкових чисел на основі теплового шуму кристала. Подається як `chaos_seed` до Атрактора Лоренца → робить кожну ітерацію унікальною навіть при однакових фізичних умовах.
 
+
+**RSSI (Канал 5 — Zero-Energy Фенологія):**
+
+> RSSI не вимірюється Soldier напряму. Значення RSSI (`rssi_byte`) автоматично фіксується на стороні **Queen (Gateway)** при кожному прийнятому пакеті SX1262. Без жодного додаткового датчика на дереві або мікроватів витрат:
+>
+> - **Взимку** (голе дерево): RSSI ≈ −80 dBm (сигнал майже ідеальний)
+> - **Навесні при розпусканні листя**: RSSI падає до ≈ −105 dBm — соковите листя (80% вода) поглинає 868 МГц хвилі
+> - **Аналіз на сервері**: сезонна динаміка RSSI → індекс листяного покриву → фенологічні дані для Proof of Growth
+>
+> Фізика: довжина хвилі 868 МГц (λ ≈ 34.5 см) ефективно поглинається полярними молекулами H₂O. Зміна RSSI на 20-25 dBm між зимою і піком вегетації — надійний сигнал стану біомаси.
+
 ---
 
 ### 1.5 Phase 1.5: DMA Audio Pipeline (TinyML)
@@ -473,7 +602,9 @@ Radio.Rx(500ms) → Максимум 600ms очікування
        ↓
 AES-256-ECB Decrypt → decrypted_rx_payload[]
        ↓
-Сценарій А: decrypted_rx_payload[0] == OTA_MARKER (0x99)
+Сценарій А: decrypted
+
+_rx_payload[0] == OTA_MARKER (0x99)
   → Валідація мінімального розміру (>= 6 байт)
   → chunk_idx, total_chunks (big-endian)
   → Bounds check: offset + chunk_size <= 1024
@@ -961,7 +1092,7 @@ z += dz * DT
 ```ruby
 z_val = Attractor.calculate_z_axis(seed, temp, acoustic)
 
-if z_val < CRITICAL_Z_MIN      # Стрес
+    # Стрес
   status = 1; growth_points = 1
 elsif z_val > CRITICAL_Z_MAX   # Аномалія
   status = 2; growth_points = 0
