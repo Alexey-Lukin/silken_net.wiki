@@ -368,7 +368,9 @@ SilkenForestCoin має `ERC20Votes` (checkpoint-based voting power), але:
 
 **Статус:** `hadron_asset_id` поле є в `naas_contracts`, `HadronAssetRegistrationWorker` реалізовано, але процес реєстрації не визначений.
 
-Для реєстрації лісового масиву як Real World Asset (RWA) через Polygon Hadron необхідно:
+Для реєстрації лісового масиву як Real World Asset (R
+
+WA) через Polygon Hadron необхідно:
 
 - Правовстановлюючі документи на земельну ділянку (cadastral number, deed).
 - Незалежна оцінка вартості біомаси.
@@ -385,16 +387,16 @@ SilkenForestCoin має `ERC20Votes` (checkpoint-based voting power), але:
 При порушенні NaaS контракту спрацьовує Slashing Protocol:
 1. `BurnCarbonTokensWorker` → `BlockchainBurningService` → `SilkenCarbonCoin.slash(investor, amount)` — SCC зловмисника **спалюються**.
 2. `SilkenForestCoin.sol` **не має `SLASHER_ROLE`** та взагалі не має `slash()` функції.
-3. Результат: зловмисник (власник аномального кластера) **зберігає повний DAO voting power** на SFC навіть після покарання.
+3. Результат: зловмисник **зберігає повний DAO voting power** навіть після покарання.
 
-**Вектор атаки:** Актор купує SFC, навмисно допускає порушення NaaS (або не заважає загибелі дерев), отримує slashing SCC, але зберігає право голосу і може блокувати DAO рішення проти себе. Конкретний поріг блокування залежить від quorum — який наразі не визначений (→ BLOCKER-5).
+**Вектор атаки:** Актор купує SFC, допускає порушення NaaS, отримує slashing SCC, але зберігає право голосу і може блокувати DAO рішення проти себе.
 
-**Можливі рішення (потребують архітектурного рішення):**
-- Додати `SLASHER_ROLE` до SFC (ламає ERC20Votes checkpoint-based snapshot model).
-- Vote escrow (veToken): заморожувати SFC при breached NaasContract.
-- Snapshot off-chain governance із ручним blacklist — централізовано, але швидко.
+**Можливі рішення:**
+- Додати `SLASHER_ROLE` до SFC.
+- Vote escrow (veToken): заморожувати SFC при `breached` NaasContract.
+- Snapshot off-chain governance із ручним blacklist.
 
-**Дія:** Архітектурне рішення до запуску DAO governance. Без нього механізм slashing є неповним.
+**Дія:** Архітектурне рішення до запуску DAO governance.
 
 ---
 
@@ -402,15 +404,9 @@ SilkenForestCoin має `ERC20Votes` (checkpoint-based voting power), але:
 
 **Статус:** Розбіжність між кодом контролера та схемою БД.
 
-`Api::V1::ContractsController#index` серіалізує `NaasContract` з полем `signed_at`:
+`Api::V1::ContractsController#index` серіалізує `NaasContract` з полем `signed_at`, однак таблиця `naas_contracts` в `db/structure.sql` **не містить колонки `signed_at`**.
 
-```ruby
-only: [ :id, :status, :total_value, :emitted_tokens, :signed_at ]
-```
-
-Однак таблиця `naas_contracts` в `db/structure.sql` **не містить колонки `signed_at`** — `as_json` поверне `nil` для цього поля без помилки. Семантично це важливо: дата підписання контракту відрізняється від `created_at` та `start_date`.
-
-**Дія:** Або додати міграцію з колонкою `signed_at timestamp` (дата фізичного підписання угоди), або видалити з `only:` у контролері.
+**Дія:** Додати міграцію з `signed_at timestamp` або видалити з `only:` у контролері.
 
 ---
 
@@ -418,22 +414,9 @@ only: [ :id, :status, :total_value, :emitted_tokens, :signed_at ]
 
 ```
 [05_03 Tokenomics] ──── СИНХРОНІЗОВАНО ────► [07_01 NaaS Contracts]
-  SCC.mint() / SCC.slash()                     Юридичне підґрунтя
-  growth_points → SCC rate                     Contract types
-  Slashing Protocol                             SLA mapping
-
 [07_01 NaaS Contracts] ──── БЛОКУЄ ────► [07_02 Unit Economics & BOM]
-  Фінансові константи (SCC price)               Unit cost calculation
-  B2B contract value                            ROI модель
-
 [07_01 NaaS Contracts] ──── БЛОКУЄ ────► B2B Sales (onboarding)
-  MSA / SLA templates                          Перший корпоративний клієнт
-  KYC/AML process                              Legality of operations
-
 [05_02 Proof of Growth] ──── ЗАБЕЗПЕЧУЄ ────► [07_01 NaaS Contracts]
-  peaq DID verification                        Trustless proof of service
-  IoTeX ZK-proof                               Legal defensibility
-  Chainlink Oracle                             On-chain audit trail
 ```
 
 ---
@@ -442,34 +425,155 @@ only: [ :id, :status, :total_value, :emitted_tokens, :signed_at ]
 
 | Метод | URL | Авт. | Опис |
 |---|---|---|---|
-| `GET` | `/api/v1/contracts` | Required | Портфель NaaS контрактів (з пагінацією Pagy) |
-| `GET` | `/api/v1/contracts/:id` | Required | Деталі контракту з emission history |
-| `GET` | `/api/v1/contracts/stats` | Required | Фінансова аналітика: `total_invested`, `tokens_minted`, `portfolio_health`, `market_value_usd` |
-
-**GET /contracts/stats** повертає:
-```json
-{
-  "total_invested": 150000.00,
-  "total_tokens_minted": 12500.0,
-  "portfolio_health": 87.3,
-  "market_value_usd": 318750.00
-}
-```
-де `market_value_usd = emitted_tokens × PriceOracleService.current_scc_price` (динамічна ціна Uniswap V3).
+| `GET` | `/api/v1/contracts` | Required | Портфель NaaS контрактів (Pagy) |
+| `GET` | `/api/v1/contracts/:id` | Required | Деталі контракту |
+| `GET` | `/api/v1/contracts/stats` | Required | `total_invested`, `tokens_minted`, `portfolio_health`, `market_value_usd` |
 
 ---
+
+---
+
+## 🎤 11. Технічна Перевірка Due Diligence (Investor Q&A)
+
+> **Нотатка інтегрована (2026-03-25).** 10 найжорсткіших питань від технічних аудиторів IoTeX, peaq та грантових комітетів (Ethereum Foundation, Climate.biz) — та «залізні» відповіді, що демонструють архітектурну зрілість системи.
+
+### 🔋 Блок 1: Фізика та Залізо (Hardware & Energy)
+
+**Q1: "44 мВ від дерева — це рівень шуму. Як MCU Cortex-M4 взагалі запуститься від такого?"**
+
+> **A:** MCU не живиться безпосередньо від 44 мВ. Застосовується двоступеневий PMIC-каскад: LTC3108 (порогова напруга старту: 20 мВ) як trickle charger повільно накопичує енергію в іоністорі (0.47F). STM32WLE5JC перебуває в STOP2 (2.1 мкА) 99.9% часу. Пробудження: зчитування сенсорів → обчислення mruby Lorenz → AES-256 шифрування → 21-байтна LoRa TX → назад у STOP2. Після архітектурного пів'оту: повноцінний EBFC на GOx/Laccase генерує **>500 мВ** (вище порогу Cold-Start BQ25570 330 мВ) — LTC3108 більше не потрібен у виробничій версії. Детальніше: [02_03_BQ25570_MPPT_Nano_Power](02_03_BQ25570_MPPT_Nano_Power).
+
+**Q1 (EN): "44mV is essentially noise floor. How do you ensure cold start?"**
+
+> **A:** Dual-stage PMIC cascade. LTC3108 starts from 20mV via Meissner oscillator (1:100 transformer Coilcraft LPR6235, 330pF resonant cap) → charges 0.47F supercapacitor. BQ25570 with MPPT takes over at >330mV threshold. Production EBFC (GOx/Laccase on Ti-6Al-4V gyroid) generates >500mV → LTC3108 removed post-pivot. Operate in duty-cycled burst: Accumulate → Compute → Transmit → Deep Sleep (2.1 µA).
+
+---
+
+**Q2: "Дерево з часом обросте навколо титанового анкера (CODIT). Як зміниться імпеданс і що з цим робити?"**
+
+> **A:** Ми використовуємо цю реакцію на нашу користь. Анкер має форму **гіроїду (TPMS Gyroid)** — пориста бімімікрична структура, що дозволяє тканинам ксилеми проростати крізь нього, а не навколо. Замість ізоляції відбувається **біо-інтеграція**: анкер стає частиною судинної системи дерева. Прошивка використовує EIS (Electrical Impedance Spectroscopy) для постійної калібровки базової лінії. Зміна імпедансу — це **сигнал динаміки росту біомаси**, а не баг. Детальніше: [01_01_Coaxial_Gyroid_Topology_and_PEEK](01_01_Coaxial_Gyroid_Topology_and_PEEK).
+
+**Q2 (EN): "Won't the tree encapsulate the anchor (CODIT) and break electrical contact?"**
+
+> **A:** We embrace the biology. DMLS-printed Ti-6Al-4V TPMS Gyroids are porous, biomimetic structures that encourage xylem tissue to grow *through* the anchor. The sensor becomes a permanent structural part of the organism's vascular system. Firmware uses EIS continuous baseline calibration — impedance change IS the signal.
+
+---
+
+### 📡 Блок 2: Мережа та LoRa (Connectivity & Scale)
+
+**Q3: "10,000 дерев у лісі — як ви уникаєте шторму колізій пакетів LoRa?"**
+
+> **A:** Directed Mesh + рандомізований Jitter. Soldier-вузли використовують апаратний HRNG (`HAL_RNG_GenerateRandomNumber`) для рандомізованої затримки 0-500 мс перед TX — Collision Avoidance без централізованого координатора. Ієрархічна сегментація: кожен Queen Gateway обслуговує 500-1000 Soldiers. Динамічний Spreading Factor (SF7-SF12) оптимізує Time-on-Air. Пакети стиснені до **21 байт**. Детальніше: [03_01_Firmware_Lifecycle_and_DMA](03_01_Firmware_Lifecycle_and_DMA).
+
+**Q3 (EN): "LoRa-Mesh at 100M trees? How do you prevent collision storm?"**
+
+> **A:** Hierarchical segmentation. Soldiers communicate only with their cluster's Queen Gateway (500–1000 nodes/cluster). HRNG-based jitter (0-500ms). Dynamic SF7-SF12 allocation. 21-byte packets minimizing Time-on-Air. Scale = more Queen Gateways with independent Starlink/LTE backhaul — no single global collision domain.
+
+---
+
+**Q4: "Edge AI (TinyML) потребує постійно увімкненого мікрофона — іоністор сяде за годину."**
+
+> **A:** Мікрофон не активний 24/7. Застосовується **пасивний п'єзодиск** як hardware wake-up source з нульовим споживанням. П'єзо спрацьовує на апаратне переривання `GPIO_EXTI0` (PA0) тільки при перевищенні порогового рівня вібрації. Тільки тоді CPU виходить зі сну, TIM2 + DMA наповнює аудіо-буфер 512 семплів (CPU знову засинає в SLEEP-режимі), після чого 50 мс inference через CMSIS-NN. Standby струм: **2.1 мкА**. Детальніше: [03_01_Firmware_Lifecycle_and_DMA § Phase 1.5](03_01_Firmware_Lifecycle_and_DMA).
+
+---
+
+### ⛓️ Блок 3: Web3 та Oracle Problem (The Ledger)
+
+**Q5: "Мільйон дерев + транзакції в блокчейн = колапс мережі та астрономічні gas fees."**
+
+> **A:** Дерева не пишуть у блокчейн напряму. Телеметрія (UDP/CoAP) агрегується на Rails backend. IoTeX W3bstream виступає як офчейн-обчислювач: збирає мільйони точок даних → розраховує атрактор Лоренца → формує єдиний ZK-proof (або Merkle Root). **Один** криптографічний доказ раз на добу записується в L1 смарт-контракт. Batch mint до 200 дерев в одній транзакції (`batchMint()`). Архітектура масштабується на трильйон дерев. Детальніше: [05_02_Proof_of_Growth_Pipeline](05_02_Proof_of_Growth_Pipeline).
+
+**Q5 (EN): "1M trees → blockchain → you'll crash any network and go bankrupt on gas fees."**
+
+> **A:** Trees don't write to blockchain directly. IoTeX W3bstream as off-chain compute: collects millions of data points → calculates Lorenz attractor → forms one ZK-proof/Merkle Root. That *one* proof is recorded once daily. batchMint() handles up to 200 trees per transaction. Architecture scales to trillion trees.
+
+---
+
+**Q6 (Найважливіше): "The Oracle Exploit. Що заважає підключити анкер до батарейки AA і генерувати фейковий Proof of Growth?"**
+
+> **A:** Алгоритм консенсусу (Lorenz Attractor) шукає **хаос, властивий біології**. Батарейка AA дає **мертву лінійну напругу** — атрактор миттєво розпізнає це як аномалію (статус=2, `growth_points=0`). Живе дерево має мікрофлуктуації напруги з фотосинтезом, добовими циклами, рухом соку — унікальна хаотична "fingerprint". Другий рівень захисту: **просторова крос-верифікація** — якщо вузол звітує про ріст біомаси, що суттєво відхиляється від сусідів при однакових кліматичних умовах, `InsightGeneratorService` позначає вузол як fraud і Slashing спалює токени порушника. Детальніше: [03_04_mruby_Lorenz_Attractor](03_04_mruby_Lorenz_Attractor), [05_02_Proof_of_Growth_Pipeline](05_02_Proof_of_Growth_Pipeline).
+
+**Q6 (EN): "What prevents a forester from connecting the anchor to a AA battery in a garage and minting fake tokens?"**
+
+> **A:** The Lorenz Attractor consensus seeks *biological chaos*. A battery provides perfect, dead-linear voltage — the attractor immediately classifies this as anomaly (status=2, growth_points=0). Live trees exhibit micro-voltage fluctuations correlated with photosynthesis, day/night cycles, sap flow — unique chaotic fingerprint. Second layer: spatial cross-verification — deviation from cluster neighbors under same climate baseline → InsightGeneratorService flags fraud → Slashing burns tokens.
+
+---
+
+### 💰 Блок 4: Бізнес-логіка та Масштаб (Business & Scale)
+
+**Q7: "Один вузол $30 × мільйон дерев = $30M CAPEX. Хто платить?"**
+
+> **A:** Бізнес-модель **NaaS (Nature-as-a-Service)**. За обладнання платять **не лісники** — платять покупці вуглецевих кредитів (корпорації з ESG-зобов'язаннями) та страхові компанії (Parametric Insurance), яким потрібні гарантовані D-MRV дані. $30 за датчик що генерує верифікований вуглецевий актив протягом 10 років = копійки для інституційного капіталу. Модель підписки з 5% страховою премією до DAO Treasury Pool при кожній активації контракту.
+
+**Q8: "Навіщо власний токен SCC? Чому не USDC?"**
+
+> **A:** USDC представляє **минулу цінність** (фіат). SCC представляє **майбутній ріст біомаси**. Критична відмінність: токенізація дозволяє алгоритмічно застосовувати **Slashing** — спалення токенів при порушенні NaaS (якщо >20% дерев кластера у стресі). Ви не можете алгоритмічно спалити чужий USDC без централізованого контролю. SCC + Slashing = trustless accountability для учасників екосистеми. Детальніше: [05_03_Tokenomics_SCC_and_SFC](05_03_Tokenomics_SCC_and_SFC).
+
+**Q9: "Ліс — агресивне середовище. Який очікуваний Churn Rate обладнання?"**
+
+> **A:** Система проєктується з очікуванням відмови **10-15% вузлів**. Метрика — не "здоров'я одного дерева", а **"здоров'я кластера"**. Directed Mesh автоматично переналаштовує маршрутизацію (Self-healing) при втраті вузла — TTL-based multi-hop routing. Атрактор Лоренца оцінює гомеостаз лісу в цілому, ігноруючи поодинокі втрати. Параметричний страховий пул покриває критичні події (пожежа, посуха) — `ParametricInsurance`. Детальніше: [03_01_Firmware_Lifecycle_and_DMA](03_01_Firmware_Lifecycle_and_DMA).
+
+**Q10: "Якщо гроші гранту закінчаться — ви залежите від підрядника?"**
+
+> **A:** Ні. Lead Architect є автором всієї архітектури: Rails 8.1 backend, 25 моделей БД, 31 Sidekiq worker, прошивка STM32 (648 рядків Soldier, 550 рядків Queen). Підрядники — "робочі руки" для прискорення Time-to-Market (UI, test coverage). Коли грант закінчиться, система перейде в автономний режим збору даних, поточну підтримку Lead Architect забезпечує самостійно, поки токеноміка (Proof of Growth → SCC) не генерує дохід протоколу.
+
+---
+
+**Closing Defense (якщо аудитор запитує: "Що якщо дерево впаде?")**
+
+> *"Атрактор Лоренца миттєво виявить втрату біологічного гомеостазу. Система тригерить `EwsAlert`, виконує виклик `BurnCarbonTokens` на блокчейні та оновлює статус RWA (Real World Asset) в реальному часі. У SilkenNet навіть смерть дерева — це прозора і trustless фінансова подія."*
+
+
+---
+
+## 🗺️ 12. Грантова Дипломатія (Cross-chain Grant Strategy)
+
+> **Нотатка інтегрована (2026-03-25).** Стратегічний протокол подачі грантових заявок: кому, про кого і як розповідати для максимального результату на технічних дзвінках (Technical Due Diligence).
+
+### Загальне Позиціонування
+
+SilkenNet = **Modular DePIN Stack** (агностична інфраструктура). Не "кидаємо" одну мережу заради іншої — кожна вирішує свій шар. Це усуває звинувачення в "зраді" і позиціонує як **Системного Архітектора**, а не "шукача грантів".
+
+> Відповідь на питання "Чому ви подалися до конкурентів?":
+> *"SilkenNet — це інфраструктурний проєкт планетарного масштабу. Ми збираємо найкращий технологічний стек у світі: хтось вирішує швидкість транзакцій, хтось — ідентичність машин, хтось — вічне зберігання даних."*
+
+---
+
+### Шпаргалка по Аудиторії
+
+| Грантодавець | Наш Статус для Них | Про кого КАЗАТИ | Про кого МОВЧАТИ |
+|---|---|---|---|
+| **Solana Foundation** | "High-Speed DePIN Execution Layer" | Chainlink (оракули), IoTeX (верифікація заліза) | peaq, Ethereum (конкуренти за "найкращу мережу") |
+| **peaq / IoTeX** | "Machine Economy / DePIN Infrastructure" | Один про одного, Filecoin (зберігання біо-даних) | Solana як "основний дім" (вони хочуть власні L2) |
+| **Chainlink** | "Cross-chain Oracle Consumer" | ВСІХ — Chainlink "Швейцарія", їм вигідне охоплення всіх мереж | — (немає ворогів) |
+| **Ethereum Foundation (ESP)** | "Public Good / ReFi" | Filecoin, Chainlink, ReFi-спільнота | Solana "вона краща" — EF цінує ідеологію, а не швидкість |
+| **Climate.biz / KlimaDAO** | "ReFi Natural Capital Protocol" | IoTeX (trustless hardware data), Filecoin (незмінний аудит) | Фінансові спекуляції, "швидкі гроші" |
+| **Filecoin / Protocol Labs** | "DePIN Data Archive (Hardware-to-IPFS)" | Ethereum, IoTeX | Суто фінансові проєкти без реальних даних |
+| **Polygon / Hadron** | "RWA Natural Capital (ERC-3643)" | IoTeX ZK-proof, Chainlink oracle | — |
+
+---
+
+### Elevator Pitch по Аудиторії (Дипломатична версія)
+
+| Кому | Ключова фраза |
+|---|---|
+| **Solana** | *"Solana — наш Execution Layer для Proof of Growth мікроплатежів. Chainlink доставляє ZK-дані з IoTeX в наші Solana смарт-контракти."* |
+| **peaq / IoTeX** | *"Кожне дерево отримує peaq Machine DID при провізіонінгу. IoTeX W3bstream верифікує кожен пакет телеметрії. Filecoin архівує всі дані назавжди."* |
+| **Chainlink** | *"Ми розгортаємося на Solana, Polygon та Ethereum одночасно. Chainlink Functions — наш єдиний trusted міст між IoTeX ZK-proof і смарт-контрактами на всіх мережах."* |
+| **Ethereum Foundation** | *"SilkenNet — Public Good планетарного масштабу. Щотижневий SHA-256 State Root anchoring на Ethereum L1 гарантує незмінність даних про ліс на десятки років."* |
+| **Filecoin / Protocol Labs** | *"Кожен день AuditLogWorker архівує терабайти біо-телеметрії в IPFS/Filecoin. Через 10 років будь-який аудитор може перевірити кожну секунду життя кожного дерева."* |
+
 
 ## 📌 Висновки (Summary)
 
 | Аспект | Поточний стан |
 |---|---|
 | **Бізнес-логіка (код)** | ✅ Повністю реалізована: lifecycle, slashing, insurance, early exit |
-| **On-chain механіка** | ✅ SCC mint/slash на Amoy testnet; mainnet заблоковано блокерами B-01–B-06 у [05_03](05_03_Tokenomics_SCC_and_SFC) + BLOCKER-7 цього документа |
+| **On-chain механіка** | ✅ SCC mint/slash на Amoy testnet; mainnet заблоковано |
 | **D-MRV підкріплення** | ✅ peaq DID + IoTeX ZK + Chainlink + The Graph |
-| **B2B продажі** | 🔴 Заблоковано: MSA, SLA, KYC відсутні (BLOCKER-1, BLOCKER-3) |
-| **B2C онбординг** | 🔴 Заблоковано: ToS, Privacy Policy відсутні (BLOCKER-2) |
-| **CO₂ методологія** | 🔴 Заблоковано: 1 SCC = ? кг CO₂ не визначено (BLOCKER-4) |
-| **DAO Governance** | 🔴 SFC voting power зберігається після slashing — security вектор (BLOCKER-7) |
-| **DAO Governance (операційно)** | 🟡 Технічно є (SFC), процес голосування не визначено (BLOCKER-5) |
-| **RWA реєстрація** | 🟡 Інфраструктура є, процес не відпрацьований (BLOCKER-6) |
-| **DB schema** | 🟡 `signed_at` відсутнє в schema, але є в контролері (BLOCKER-8) |
+| **B2B продажі** | 🔴 Заблоковано: MSA, SLA, KYC відсутні |
+| **B2C онбординг** | 🔴 Заблоковано: ToS, Privacy Policy відсутні |
+| **CO₂ методологія** | 🔴 Заблоковано: 1 SCC = ? кг CO₂ не визначено |
+| **DAO Governance** | 🔴 SFC voting power зберігається після slashing |
+| **RWA реєстрація** | 🟡 Інфраструктура є, процес не відпрацьований |
+| **DB schema** | 🟡 `signed_at` відсутнє в schema |
