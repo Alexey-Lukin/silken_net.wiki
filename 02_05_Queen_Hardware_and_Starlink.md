@@ -426,12 +426,84 @@ Starlink Mini — компактний термінал LEO-супутника �
 | **Phase 1** | LTE-M (наземні вишки) | ❌ | Там де є 4G | ~370 мВт | ~$10–30 (SIM) |
 | **Phase 2.5** | Starlink DTC (Київстар) | ❌ | Розширене (DTC footprint) | ~370 мВт | ~$10–30 (SIM) |
 | **Phase 3** | Starlink Mini | ✅ ($599 одноразово) | Глобальне | 20–40 Вт | ~$50/міс |
+| **Phase 4 (Backup)** | Helium Network (HNT) | ❌ | Там де є роутери Helium (~15 км) | ~37 мВт (SF9) | частки цента/пакет |
 
 **Рекомендація:** Розпочати з Phase 1, перейти на Phase 2.5 (без апаратних змін!) для лісів поза 4G-покриттям. Phase 3 — лише для Амазонії, Тайги, Африки де DTC недоступний.
 
 **Перевірка DTC-покриття для Черкаського бору:**
 1. [Starlink Coverage Map](https://www.starlink.com/map) → фільтр "Direct to Cell"
 2. Запит до Київстар корпоративний: "Чи підтримує SIM LTE-M з'єднання через Starlink DTC?"
+
+---
+
+## 🌐 6.1 Helium Network (HNT) — Резервна Нервова Система
+
+**Проблема:** Queen — єдина точка відмови між лісом та інтернетом. При пожежі, повені або втраті живлення — зв'язок з кластером обривається повністю. Усі Солдати продовжують генерувати дані, але ніхто не слухає.
+
+**Рішення:** [Helium Network](https://www.helium.com/) — найбільша у світі децентралізована мережа LoRaWAN. Сотні тисяч роутерів у 180+ країнах, встановлених звичайними людьми на балконах та дахах.
+
+### Архітектура Helium Fallback
+
+```
+[Нормальна робота]
+  Soldier ──LoRa──▶ Queen (власна) ──CoAP──▶ Rails Backend
+
+[Queen недоступна (пожежа / відключення живлення)]
+  Soldier ──LoRa──▶ 🌐 Будь-який Helium роутер у радіусі 15 км
+                         │ (відкрита мережа, чужий пристрій)
+                         ▼
+                    Helium Network (LNS)
+                         │
+                         ▼
+                    api.silkennet.com (через Helium HTTP Integration)
+```
+
+### Умови активації Fallback
+
+Солдат переходить у режим Helium fallback автоматично при відсутності ACK від Queen протягом N циклів (конфігурується). Логіка в `firmware/soldier/main.c`:
+
+```c
+// Псевдокод — пропозиція для майбутнього циклу
+// HELIUM_FALLBACK_THRESHOLD: 3 цикли (~3 години без ACK від Queen)
+// Стиснення: замість 16-байт повного payload → 8 байт (DID:4 + lambda:2 + status:1 + CRC:1)
+#define HELIUM_FALLBACK_THRESHOLD 3     // пропущені ACK перед активацією fallback
+#define HELIUM_PAYLOAD_SIZE       8     // стиснений пакет: DID + lambda_exponent + status + CRC8
+
+if (queen_ack_timeout_count >= HELIUM_FALLBACK_THRESHOLD) {
+    // Перемикаємо DevEUI/AppKey на Helium credentials (з захищеної зони Flash)
+    // lora_payload_compressed: [DID:4][lambda_exp:2][bio_status:1][CRC8:1]
+    Send_Via_Helium_LoRaWAN(lora_payload_compressed, HELIUM_PAYLOAD_SIZE);
+    queen_ack_timeout_count = 0;
+}
+```
+
+### Економіка Helium
+
+- **Вартість:** кожен переданий пакет (Data Credit, DC) = $0.00001 USD
+- **Оплата:** з Treasury DAO — Солдати, що звертаються до Helium, оплачують мікротранзакції токенами IOT з Гаманця кластера
+- **Формат пакету:** той самий 21-байтний payload (можливо стиснутий до 12 байт через lambda-summary замість повного Lorenz)
+
+### Що потрібно для реалізації
+
+| Крок | Дія | Де |
+|------|-----|----|
+| DevEUI / AppKey | Зареєструвати кожен Soldat у [Helium Console](https://console.helium.com/) | Helium |
+| HTTP Integration | Налаштувати webhook → `https://api.silkennet.com/api/v1/telemetry/helium` | Helium Console |
+| Firmware | Додати LoRaWAN stack (OTAA join) як fallback шлях поруч із raw AES LoRa | `firmware/soldier/main.c` |
+| Rails | Новий endpoint `POST /api/v1/telemetry/helium` → `UnpackHeliumTelemetryWorker` | Rails API |
+| BOM | Helium credentials (DevEUI + AppKey) зберігати в `HardwareKey` моделі | Backend |
+
+### Статус Helium Fallback
+
+| Компонент | Стан |
+|-----------|------|
+| Концепт і архітектура | ✅ Визначено (цей документ) |
+| Firmware зміни | 🔴 Не реалізовано |
+| Rails endpoint | 🔴 Не реалізовано |
+| Реєстрація у Helium Console | 🔴 Не виконано |
+| BOM (credentials storage) | 🟡 Потребує уточнення схеми |
+
+> **Стратегічна цінність:** Helium перетворює систему на фізично невбивану мережу. Навіть якщо всі Королеви згорять у лісовій пожежі — Солдати продовжуватимуть передавати сигнали SOS через чужі роутери. Для pitch deck: _"The forest cannot go dark — it has a global backup nervous system."_
 
 ---
 
