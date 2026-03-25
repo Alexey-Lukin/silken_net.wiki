@@ -6,6 +6,60 @@
 
 > **⚠️ SSOT Sync:** Цей документ синхронізовано з кодбейсом станом на 2026-03-22. Кожна мережа з топології має відповідний Ruby-сервіс, Sidekiq-воркер та RSpec-специфікацію.
 
+---
+
+## 🏗️ 0. Модульний DePIN Стек: Рольова Карта (The Protocol Symphony)
+
+> **Нотатка інтегрована (2026-03-25).** Архітектурне обґрунтування: ЧОМУ кожна мережа існує у стеку SilkenNet і яку унікальну функцію вона виконує. Це доповнення до таблиці імплементації (розділ 1).
+
+SilkenNet не обирає один блокчейн. Система використовує модульний DePIN стек, де **кожна мережа вирішує конкретну проблему**, недосяжну для інших. Це не "ми скрізь" — це "ми використовуємо найкращий інструмент для кожного шару".
+
+```
+Фізичний ліс
+     │ (EBFC → LoRa → Queen Gateway → Rails API)
+     ▼
+┌────────────────────────────────────────────────────────────────────┐
+│ L1: Identity      peaq         — ХТО це? (DID машини, паспорт дерева) │
+│ L2: Verification  IoTeX        — це ПРАВДА? (ZK-proof, hardware trust) │
+│ L3: Oracle/Bridge Chainlink    — З'ЄДНАТИ (мультичейн доставка даних) │
+│ L4: Execution     Solana       — ПЛАТИТИ (мікроплатежі, висока TPS)    │
+│ L5: Memory        Filecoin     — ПАМ'ЯТАТИ (вічний незмінний архів)    │
+│ L6: Finality      Polygon+L1   — ЮРИДИЧНО ЗАФІКСУВАТИ (RWA, SCC токен) │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+| Шар | Мережа | Унікальна Роль | Чому саме ця мережа? |
+|---|---|---|---|
+| **Ідентичність** | **peaq** | Паспорт дерева — Machine DID | Найкраще заточений під економіку машин (DePIN). Кожне дерево при провізіонінгу отримує незмінний `did:peaq:0x...` — ідентифікатор, що впізнається у будь-якій мережі |
+| **Верифікація** | **IoTeX (W3bstream)** | Детектор брехні — ZK-proof | Hardware-to-Cloud довіра. W3bstream перевіряє, що дані прийшли саме з фізичного STM32, а не з симулятора. Без цього токени — просто цифри, з цим — Real World Assets |
+| **Оракул/Міст** | **Chainlink** | Нервова система — CCIP/Functions | "Швейцарія" крипто. Забирає ZK-proof і верифіковані дані атрактора Лоренца з Rails backend та "розливає" по Solana, Polygon, Ethereum одночасно через CCIP |
+| **Виконання** | **Solana** | Швидкі гроші — мікроплатежі | Єдина мережа, яка витримає потік від 100M+ дерев без захмарних комісій. Proof of Growth відбувається тут: кожен мм росту = транзакція |
+| **Зберігання** | **Filecoin/IPFS** | Вічна пам'ять | `AuditLogWorker` щодня архівує всі сирі дані телеметрії в IPFS/Filecoin. Через 10 років інституційний інвестор може перевірити кожну секунду життя дерева за яке він купив SCC |
+| **Фіналізація** | **Polygon + Ethereum L1** | Юридична фіксація — RWA | Polygon: SCC/SFC мінтинг (ERC-20), параметричне страхування (ERC-3643 для KYC). Ethereum L1: щотижневий SHA-256 state root anchoring — рівень безпеки вартістю сотні млрд $ |
+
+### Відповідь на питання "Навіщо стільки мереж?"
+
+> Коли аудитор або інвестор запитає: *"Навіщо вам 12 блокчейнів?"*, ваша відповідь:
+>
+> **«SilkenNet — це агностична інфраструктура. Ми не обираємо між Solana та Ethereum. peaq знає, ХТО це. IoTeX знає, що це ПРАВДА. Filecoin ПАМ'ЯТАЄ це назавжди. Solana ПЛАТИТЬ за це миттєво. Chainlink З'ЄДНУЄ це в одне ціле. Polygon ЮРИДИЧНО ФІКСУЄ цінність. Ethereum ГАРАНТУЄ незмінність на десятки років. Разом — це Протокол Життя, вищий за будь-який окремий блокчейн.»**
+
+### Permissionless Integration (Без Гранту)
+
+Жодна з цих інтеграцій не потребує дозволу від засновників протоколів. Всі SDK відкриті:
+
+```ruby
+# Rails 8.1 як Диригент — Blockchain::Orchestrator
+# Підключення через відкриті SDK/бібліотеки:
+# - ethers.rb / eth gem    → Polygon, Ethereum
+# - solana-web3.js         → Solana (через Node.js bridge або HTTP API)
+# - chainlink-ruby          → Chainlink Functions (або HTTP API)
+
+# Оплата газу для 100 дерев (старт): ~$100 на всі мережі разом
+```
+
+> **Для грантових заявок:** Коли ви кажете "ми використовуємо стек Solana + peaq + Chainlink + IoTeX + Filecoin", інженери розуміють: ви не винаходите велосипед, ви будуєте хмарочос з найкращих у світі матеріалів.
+
+
 ## ✅ Статус (Status)
 
 * **Поточний TRL:** TRL 8 (Мультичейн архітектура повністю спроєктована. Структурний скелет усіх 12 мереж присутній у кодбейсі. Всі сервіси мають RSpec-покриття.)
@@ -429,7 +483,9 @@ beta  = BigDecimal("8") / BigDecimal("3")
 
 | Компонент | Файл |
 |-----------|------|
-| Серверний Lorenz | `app/services/silken_net/attractor.rb` (BigDecimal, 18-digit precision) |
+| Серверний Lorenz | `app/services/silken_net/attractor
+
+.rb` (BigDecimal, 18-digit precision) |
 | Dual Computation Integrity | Device Z vs Server Z — divergence > 30% → fraud |
 | Fraud Guard | `InsightGeneratorService` (flagging) |
 
@@ -500,8 +556,6 @@ TokenomicsEvaluatorWorker (щогодини, cron: 0 * * * *)
 
 ### SilkenCarbonCoin.sol (SCC)
 
-Токен утиліти (Utility Token), що представляє реальне депонування вуглецю деревом.
-
 | Параметр | Значення |
 |----------|----------|
 | **Файл** | `contracts/SilkenCarbonCoin.sol` |
@@ -509,254 +563,110 @@ TokenomicsEvaluatorWorker (щогодини, cron: 0 * * * *)
 | **Ролі** | `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE`, `SLASHER_ROLE` |
 
 **Ключові функції:**
-- `mint(address to, uint256 amount, string memory treeDid)` — Базовий мінтинг з прив'язкою до унікального DID дерева (запобігання подвійній емісії). Емітує `CarbonMinted`.
-- `batchMint(address[] recipients, uint256[] amounts, string[] treeDids)` — Оптимізація газу. До 200 дерев за один виклик. Валідує рівність довжин масивів.
-- `slash(address investor, uint256 amount)` — Каральна функція. Спалює токени інвестора при порушенні NaaS контракту. Емітує `TokenSlashed`.
-- `pause() / unpause()` — Екстрене заморожування всіх трансферів.
+- `mint(address to, uint256 amount, string memory treeDid)` — Базовий мінтинг. Емітує `CarbonMinted`.
+- `batchMint(address[] recipients, uint256[] amounts, string[] treeDids)` — До 200 дерев за один виклик.
+- `slash(address investor, uint256 amount)` — Спалює токени при порушенні. Емітує `TokenSlashed`.
+- `pause() / unpause()` — Екстрене заморожування.
 
 ### SilkenForestCoin.sol (SFC)
-
-Токен управління (Governance/DAO Token).
 
 | Параметр | Значення |
 |----------|----------|
 | **Файл** | `contracts/SilkenForestCoin.sol` |
 | **Стандарт** | ERC-20 + `AccessControl` + `Pausable` + `ERC20Permit` + `ERC20Votes` |
-| **Ролі** | `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` (без `SLASHER_ROLE`) |
+| **Ролі** | `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` |
 
 **Ключові функції:**
-- `mint(address to, uint256 amount, string memory clusterId)` — Мінтинг з прив'язкою до кластера. Емітує `ForestMinted`.
-- `batchMint(address[] recipients, uint256[] amounts, string[] clusterIds)` — Batch варіант.
-- Gasless approvals через EIP-712 підписи (`ERC20Permit`).
-- Governance voting power через `ERC20Votes` — делегація та snapshot.
+- `mint(address to, uint256 amount, string memory clusterId)` — Мінтинг з прив'язкою до кластера.
+- `batchMint(...)` — Batch варіант.
+- Gasless approvals через EIP-712 (`ERC20Permit`).
+- Governance voting power (`ERC20Votes`).
 
 ---
 
 ## ⚓ 4. Абсолютна Фіналізація (Ethereum State Root Anchoring)
 
-Оскільки основні операції відбуваються на Polygon та інших мережах, існує теоретичний ризик катастрофічного збою L2-мережі або компрометації мосту. Щоб гарантувати довгострокову цінність (на десятки років), Gaia 2.0 використовує технологію **State Anchoring**.
-
 | Параметр | Значення |
 |----------|----------|
 | **Воркер** | `EthereumAnchorWorker` (Sidekiq щопонеділка о 03:00 UTC) |
 | **Сервіс** | `Ethereum::StateAnchorService` |
-| **Unique** | `unique_for: 1.hour` |
 | **RPC** | `ALCHEMY_ETHEREUM_RPC_URL` |
-
-**Алгоритм:** Бекенд збирає поточний стан усієї екосистеми (загальна пропозиція SCC, хеш останніх транзакцій, поточний timestamp) і стискає це в один 32-байтний хеш:
 
 ```ruby
 state_root = Digest::SHA256.hexdigest("#{total_scc_supply}:#{chain_hash}:#{timestamp}")
 ```
 
-**Запис:** Цей `bytes32` хеш відправляється смарт-контракту на Ethereum Mainnet (L1).
-
-**Економіка:** Завдяки тому, що записується лише 32 байти раз на тиждень, плата за газ є мінімальною, але ми отримуємо рівень безпеки (Finality) мережі Ethereum вартістю в сотні мільярдів доларів. Будь-яка невідповідність баз даних може бути виявлена і доведена криптографічно.
+Цей `bytes32` хеш записується в смарт-контракт на Ethereum Mainnet раз на тиждень. Рівень безпеки Ethereum (сотні мільярдів $) за мінімальну плату за газ.
 
 ---
 
 ## 🔌 5. Конфігурація Credentials та ENV
 
-Сервіси Gaia 2.0 використовують два механізми зберігання секретів:
+### Rails Encrypted Credentials
 
-### Rails Encrypted Credentials (`config/credentials.yml.enc`)
+| Credential | Сервіс |
+|------------|--------|
+| `streamr_stream_id`, `streamr_api_key` | Streamr |
+| `filecoin_api_key` | Filecoin/Pinata |
+| `peaq_node_url`, `peaq_signing_key` | peaq |
+| `iotex_w3bstream_url`, `iotex_api_key` | IoTeX |
+| `the_graph_api_url` | The Graph |
+| `hadron_api_key` | Polygon Hadron |
 
-| Credential | Сервіс | Опис |
-|------------|--------|------|
-| `streamr_stream_id` | Streamr | ID потоку Brubeck |
-| `streamr_api_key` | Streamr | Bearer token для API |
-| `filecoin_api_key` | Filecoin | Pinata API key |
-| `peaq_node_url` | peaq | Substrate node URL |
-| `peaq_signing_key` | peaq | Ed25519 seed для підпису DID |
-| `iotex_w3bstream_url` | IoTeX | W3bstream endpoint URL |
-| `iotex_api_key` | IoTeX | Bearer token для W3bstream |
-| `the_graph_api_url` | The Graph | Subgraph GraphQL endpoint |
-| `hadron_api_key` | Polygon Hadron | Hadron Identity Platform API key |
+### Environment Variables
 
-### Environment Variables (ENV)
-
-| Variable | Сервіс | Опис |
-|----------|--------|------|
-| `ALCHEMY_POLYGON_RPC_URL` | Polygon, Chainlink, KlimaDAO, Etherisc, Toucan | Polygon EVM RPC endpoint |
-| `ALCHEMY_ETHEREUM_RPC_URL` | Ethereum L1 | Ethereum Mainnet RPC endpoint |
-| `CELO_RPC_URL` | Celo | Celo network RPC endpoint |
-| `SOLANA_RPC_URL` | Solana | Solana RPC (default: Devnet) |
-| `ORACLE_PRIVATE_KEY` | Polygon, Chainlink, Celo, KlimaDAO | EVM oracle wallet private key |
-| `ETHEREUM_ANCHOR_PRIVATE_KEY` | Ethereum L1 | Dedicated L1 anchoring wallet |
-| `ETHEREUM_ANCHOR_CONTRACT` | Ethereum L1 | State root contract address |
-| `CHAINLINK_FUNCTIONS_ROUTER` | Chainlink | Functions Router contract address |
-| `CHAINLINK_SUBSCRIPTION_ID` | Chainlink | Functions subscription ID |
-| `CARBON_COIN_CONTRACT_ADDRESS` | Polygon, KlimaDAO | SCC contract address |
-| `KLIMA_RETIREMENT_CONTRACT` | KlimaDAO | KlimaDAO retirement contract |
-| `CELO_CUSD_CONTRACT_ADDRESS` | Celo | cUSD ERC-20 contract address |
-| `SOLANA_FEE_PAYER_PUBKEY` | Solana | Fee payer public key |
-| `SOLANA_USDC_MINT_ADDRESS` | Solana | USDC SPL token mint address |
-| `SOLANA_WALLET_KEYPAIR` | Solana | Base64-encoded keypair for signing |
-| `HADRON_API_URL` | Polygon Hadron | Hadron API base URL |
-| `FILECOIN_GATEWAY_URL` | Filecoin | IPFS gateway for reads |
-| `FILECOIN_PINNING_API_URL` | Filecoin | Pinata API for writes |
+| Variable | Сервіс |
+|----------|--------|
+| `ALCHEMY_POLYGON_RPC_URL` | Polygon, Chainlink, KlimaDAO |
+| `ALCHEMY_ETHEREUM_RPC_URL` | Ethereum L1 |
+| `CELO_RPC_URL` | Celo |
+| `SOLANA_RPC_URL` | Solana |
+| `ORACLE_PRIVATE_KEY` | EVM oracle wallet |
+| `ETHEREUM_ANCHOR_PRIVATE_KEY` | L1 anchoring wallet |
+| `CARBON_COIN_CONTRACT_ADDRESS` | SCC contract |
+| `CHAINLINK_FUNCTIONS_ROUTER` | Chainlink |
+| `CHAINLINK_SUBSCRIPTION_ID` | Chainlink |
+| `KLIMA_RETIREMENT_CONTRACT` | KlimaDAO |
+| `SOLANA_USDC_MINT_ADDRESS` | Solana USDC |
+| `FILECOIN_PINNING_API_URL` | Pinata |
 
 ---
 
 ## 🏗️ 6. Shared Infrastructure Layer
 
-### Web3 Utility Services (`app/services/web3/`)
-
-| Утиліта | Файл | Призначення |
-|---------|------|-------------|
-| `Web3::HttpClient` | `web3/http_client.rb` | Централізований HTTP клієнт (HTTPX) для всіх зовнішніх API. Thread-safe persistent connections. |
-| `Web3::RpcConnectionPool` | `web3/rpc_connection_pool.rb` | Thread-cached `Eth::Client` per Sidekiq thread. Запобігає повторним TCP/TLS handshake. `fallback:` URL для testnet. |
-| `Web3::WeiConverter` | `web3/wei_converter.rb` | BigDecimal конверсія human-readable ↔ wei (18 decimals). Запобігає precision loss у фінансових операціях. |
-
-### Допоміжні Протоколи (Не частина 12-Chain топології)
-
-| Протокол | Сервіс | Призначення | Статус |
-|----------|--------|-------------|--------|
-| **Etherisc DIP** | `Etherisc::ClaimService` | Децентралізоване параметричне страхування (USDC payouts) | ✅ Real |
-| **Toucan Protocol** | `Toucan::BridgeService` | SCC ↔ TCO2 мост для глобальних carbon credit pools | ✅ Real |
-| **dClimate** | `Dclimate::VerificationService` | Супутникова верифікація (double-consensus) | ⚠️ Mock |
-| **Ed25519 Crypto** | `Ed25519Crypto::SigningService` | Ed25519 підписи для peaq та Solana | ✅ Real |
-| **Puro.earth** | — (worker `PuroEarthPassportWorker` існує) | D-MRV Biomass Passport для Biochar CORC | 🔴 Not Implemented |
+| Утиліта | Призначення |
+|---------|-------------|
+| `Web3::HttpClient` | Централізований HTTP клієнт (HTTPX), thread-safe |
+| `Web3::RpcConnectionPool` | Thread-cached `Eth::Client` per Sidekiq thread |
+| `Web3::WeiConverter` | BigDecimal конверсія human-readable ↔ wei |
 
 ---
 
 ## 📊 7. Повна Матриця Сервісів та Черг
 
-| # | Мережа | Рівень | Сервіс | Воркер | Черга | Retry | Cron |
-|---|--------|--------|--------|--------|-------|-------|------|
-| 1 | Streamr | Data | `Streamr::BroadcasterService` | `StreamrBroadcastWorker` | `low` | 3 | — |
-| 2 | Filecoin | Data | `Filecoin::ArchiveService` | `FilecoinArchiveWorker` | `low` | 5 | — |
-| 2b | Filecoin | Data | `Filecoin::VerificationService` | — | — | — | — |
-| 3 | peaq | Verification | `Peaq::DidRegistryService` | `PeaqRegistrationWorker` | `web3` | 5 | — |
-| 4 | IoTeX | Verification | `Iotex::W3bstreamVerificationService` | `IotexVerificationWorker` | `web3_critical` | 5 | — |
-| 5 | The Graph | Verification | `TheGraph::QueryService` | — (read-only) | — | — | — |
-| 6 | Polygon | Finance | `BlockchainMintingService` | `MintCarbonCoinWorker` | `web3_critical` | 5 | — |
-| 6b | Polygon | Finance | `BlockchainBurningService` | `BurnCarbonTokensWorker` | `critical` | 5 | — |
-| 6c | Polygon | Finance | `ChainAuditService` | — (on-demand) | — | — | — |
-| 6d | Polygon | Finance | `PriceOracleService` | — (on-demand) | — | — | — |
-| 6e | Polygon | Finance | `MintingRollbackService` | — (error handler) | — | — | — |
-| 7 | Hadron | Finance | `Polygon::HadronComplianceService` | `HadronAssetRegistrationWorker` | `web3_low` | 5 | — |
-| 8 | Solana | Finance | `Solana::MintingService` | `SolanaMicroRewardWorker` | `web3` | 3 | — |
-| 9 | Celo | Finance | `Celo::CommunityRewardService` | `CeloRewardWorker` | `web3` | 3 | — |
-| 10 | KlimaDAO | Finance | `KlimaDao::RetirementService` | `KlimaRetirementWorker` | `web3_low` | 3 | — |
-| 11 | Chainlink | Finality | `Chainlink::OracleDispatchService` | `ChainlinkDispatchWorker` | `web3_critical` | 5 | — |
-| 12 | Ethereum L1 | Finality | `Ethereum::StateAnchorService` | `EthereumAnchorWorker` | `web3_low` | 3 | `0 3 * * 1` |
-
-### Sidekiq Cron Schedule (config/sidekiq.yml)
-
-| Розклад | Cron | Воркер | Призначення |
-|---------|------|--------|-------------|
-| Tokenomics Evaluation | `0 * * * *` (щогодини) | `TokenomicsEvaluatorWorker` | Сканує wallets ≥ 10,000 growth\_points → мінтинг |
-| Daily Aggregation | `0 1 * * *` (01:00 UTC) | `DailyAggregationWorker` | AI-інсайти per tree → stress\_index |
-| Cluster Health | `0 2 * * *` (02:00 UTC) | `ClusterHealthCheckWorker` | Перевірка NaaS → Slashing або Celo reward |
-| Ethereum Anchor | `0 3 * * 1` (Пн 03:00 UTC) | `EthereumAnchorWorker` | SHA-256 state root → Ethereum L1 |
+| # | Мережа | Рівень | Воркер | Черга | Retry | Cron |
+|---|--------|--------|--------|-------|-------|------|
+| 1 | Streamr | Data | `StreamrBroadcastWorker` | `low` | 3 | — |
+| 2 | Filecoin | Data | `FilecoinArchiveWorker` | `low` | 5 | — |
+| 3 | peaq | Verification | `PeaqRegistrationWorker` | `web3` | 5 | — |
+| 4 | IoTeX | Verification | `IotexVerificationWorker` | `web3_critical` | 5 | — |
+| 5 | The Graph | Verification | — (read-only) | — | — | — |
+| 6 | Polygon | Finance | `MintCarbonCoinWorker` | `web3_critical` | 5 | — |
+| 6b | Polygon | Finance | `BurnCarbonTokensWorker` | `critical` | 5 | — |
+| 7 | Hadron | Finance | `HadronAssetRegistrationWorker` | `web3_low` | 5 | — |
+| 8 | Solana | Finance | `SolanaMicroRewardWorker` | `web3` | 3 | — |
+| 9 | Celo | Finance | `CeloRewardWorker` | `web3` | 3 | — |
+| 10 | KlimaDAO | Finance | `KlimaRetirementWorker` | `web3_low` | 3 | — |
+| 11 | Chainlink | Finality | `ChainlinkDispatchWorker` | `web3_critical` | 5 | — |
+| 12 | Ethereum L1 | Finality | `EthereumAnchorWorker` | `web3_low` | 3 | `0 3 * * 1` |
 
 ---
 
-## 📂 8. Структура Файлів (File Map)
+## 📊 8. Відкриті Питання для Наступного Циклу
 
-```
-app/services/
-├── streamr/
-│   └── broadcaster_service.rb          # [Level 1] P2P real-time broadcast
-├── filecoin/
-│   ├── archive_service.rb              # [Level 1] IPFS/Pinata archive
-│   └── verification_service.rb         # [Level 1] CID integrity check
-├── peaq/
-│   └── did_registry_service.rb         # [Level 2] Machine DID (Substrate/Ed25519)
-├── iotex/
-│   └── w3bstream_verification_service.rb # [Level 2] ZK-proof generation
-├── the_graph/
-│   └── query_service.rb               # [Level 2] GraphQL subgraph queries
-├── polygon/
-│   └── hadron_compliance_service.rb    # [Level 3] KYC/RWA (ERC-3643)
-├── solana/
-│   └── minting_service.rb             # [Level 3] USDC micro-rewards
-├── celo/
-│   └── community_reward_service.rb     # [Level 3] cUSD ReFi rewards
-├── klima_dao/
-│   └── retirement_service.rb           # [Level 3] ESG carbon retirement
-├── chainlink/
-│   └── oracle_dispatch_service.rb      # [Level 4] Decentralized oracle bridge
-├── ethereum/
-│   └── state_anchor_service.rb         # [Level 4] Weekly L1 state root
-├── web3/
-│   ├── http_client.rb                  # Shared: HTTP transport layer (HTTPX)
-│   ├── rpc_connection_pool.rb          # Shared: Thread-cached Eth::Client
-│   └── wei_converter.rb               # Shared: BigDecimal Wei conversion
-├── blockchain_minting_service.rb       # [Level 3] Polygon batch SCC/SFC mint
-├── blockchain_burning_service.rb       # [Level 3] Polygon slashing/burn
-├── chain_audit_service.rb              # [Level 3] DB ↔ Chain consistency
-├── price_oracle_service.rb             # [Level 3] Uniswap V3 SCC/USDC price
-├── minting_rollback_service.rb         # [Level 3] Sidekiq retry exhaustion refund
-├── dclimate/
-│   └── verification_service.rb         # [Extra] Satellite verification (MOCK)
-├── etherisc/
-│   └── claim_service.rb               # [Extra] Parametric insurance (DIP)
-├── toucan/
-│   └── bridge_service.rb              # [Extra] SCC ↔ TCO2 bridge
-└── ed25519_crypto/
-    └── signing_service.rb             # [Extra] Ed25519 for peaq/Solana
-
-contracts/
-├── SilkenCarbonCoin.sol                # SCC (ERC-20 + AccessControl + Pausable)
-└── SilkenForestCoin.sol                # SFC (ERC-20 + Votes + Permit)
-
-subgraph/
-├── schema.graphql                      # CarbonMintEvent, SlashingEvent, etc.
-├── subgraph.yaml                       # polygon-amoy, event handlers
-└── src/mapping.ts                      # Event → Entity mapping logic
-
-spec/services/
-├── streamr/broadcaster_service_spec.rb
-├── filecoin/archive_service_spec.rb
-├── filecoin/verification_service_spec.rb
-├── peaq/did_registry_service_spec.rb
-├── iotex/w3bstream_verification_service_spec.rb
-├── the_graph/query_service_spec.rb
-├── polygon/hadron_compliance_service_spec.rb
-├── solana/minting_service_spec.rb
-├── celo/community_reward_service_spec.rb
-├── klima_dao/retirement_service_spec.rb
-├── chainlink/oracle_dispatch_service_spec.rb
-├── ethereum/state_anchor_service_spec.rb
-├── blockchain_minting_service_spec.rb
-├── blockchain_burning_service_spec.rb
-├── chain_audit_service_spec.rb
-├── price_oracle_service_spec.rb
-├── minting_rollback_service_spec.rb
-├── web3/http_client_spec.rb
-├── web3/rpc_connection_pool_spec.rb
-├── web3/wei_converter_spec.rb
-├── dclimate/verification_service_spec.rb
-├── etherisc/claim_service_spec.rb
-└── toucan/bridge_service_spec.rb
-```
-
----
-
-## 📋 9. Аудит Відповідності (Compliance Audit)
-
-### Кодбейс ↔ SSOT Topology
-
-| Вимога SSOT | Статус у Кодбейсі | Деталі |
-|-------------|-------------------|--------|
-| 12 мереж у топології | ✅ 12/12 | Кожна мережа має сервіс, воркер, спеку |
-| 4 рівні (Data, Verification, Finance, Finality) | ✅ Відображено | Namespace організація відповідає рівням |
-| Proof of Growth pipeline (7 кроків) | ✅ Повний | Sensor → Lorenz → peaq → IoTeX → Chainlink → Hadron → Polygon |
-| SCC/SFC Smart Contracts | ✅ Написані | `contracts/SilkenCarbonCoin.sol`, `contracts/SilkenForestCoin.sol` |
-| The Graph Subgraph | ✅ Написаний | `subgraph/` (schema + mapping + yaml) |
-| Guard Clauses (trustless) | ✅ 5 guards | IoTeX → Chainlink → Hadron → Balance → Lock |
-| Ethereum State Root (weekly) | ✅ Cron | `0 3 * * 1` + `unique_for: 1.hour` |
-| RSpec покриття | ✅ 100% | 29 service specs + 22 integration flows |
-| Treasury Management | 🔴 Missing | Guard тільки для MATIC (Polygon), немає для SOL/CELO |
-| Subgraph event name | 🔴 Bug | `Slashed` vs `TokenSlashed` mismatch |
-
-### Відкриті Питання для Наступного Циклу
-
-1. **Treasury Management Service** — Централізований моніторинг балансів 4 oracle wallets (MATIC, SOL, CELO, ETH) з PagerDuty alerts
-2. **Subgraph Fix** — Виправити event name mismatch у `subgraph.yaml`
-3. **Solana Mainnet Switch** — Перехід з `simulateTransaction` на `sendTransaction`
-4. **Strict Mode для Hadron/Chainlink** — Вимкнути simulation fallbacks у Production
-5. **PuroEarth PassportService** — Створити сервіс для Biochar CORC (Afterlife Economy)
-6. **dClimate Real API** — Замінити mock на реальний dClimate satellite API
+1. **Treasury Management Service** — Централізований моніторинг балансів oracle wallets
+2. **Subgraph Fix** — `Slashed` → `TokenSlashed` у `subgraph.yaml`
+3. **Solana Mainnet Switch** — `simulateTransaction` → `sendTransaction`
+4. **Strict Mode** для Hadron/Chainlink simulation fallbacks у Production
+5. **PuroEarth PassportService** — Biochar CORC (Afterlife Economy)
+6. **dClimate Real API** — Замінити mock на реальний satellite API
