@@ -18,7 +18,13 @@
 
 ## 🛑 Блокери (Blockers / Needs Action)
 
-- **Database Locking:** При одночасному надходженні тисяч пакетів телеметрії, оновлення балансу `Wallet` вимагає `pessimistic locks` (`lock!("FOR UPDATE")`), щоб уникнути race conditions при нарахуванні балів росту. Моніторити Connection Pool.
+- ~~**Database Locking:** При одночасному надходженні тисяч пакетів телеметрії, оновлення балансу `Wallet` вимагає `pessimistic locks` (`lock!("FOR UPDATE")`), щоб уникнути race conditions при нарахуванні балів росту. Моніторити Connection Pool.~~ ✅ **ВИРІШЕНО** у [commit 59352473](https://github.com/Alexey-Lukin/silken_net/commit/59352473b7f2ce630532a2ec9e941cbf7d721c99):
+  - `Wallet#credit!` — додано `with_lock` (SELECT ... FOR UPDATE) для захисту від race conditions
+  - `Wallet#lock_funds!` — додано `with_lock` для усунення TOCTOU race condition
+  - `Wallet#release_locked_funds!` — додано `with_lock` для консистентності
+  - `TelemetryUnpackerService#commit_telemetry` — кредитування Wallet винесено поза основну транзакцію для мінімізації часу утримання лока (мс замість повної тривалості транзакції)
+  - Prometheus: додано gauge-метрики пулу з'єднань БД (size / connections / idle / waiting)
+  - Тести: 10 нових RSpec-специфікацій, що верифікують pessimistic locking поведінку
 - **Partition Automation:** Таблиці `telemetry_logs` та `gateway_telemetry_logs` партиціоновані вручну по місяцях. Необхідний `PartitionMaintenanceWorker` для автоматичного створення нових партицій наперед.
 - **HardwareKey Decrypt Cache:** При мільйонах пакетів/хв десеріалізація зашифрованих ключів AR Encryption створює навантаження на CPU. Рекомендується Redis-кеш binary_key з TTL 5-15 хв + інвалідація при `rotate_key!`.
 
