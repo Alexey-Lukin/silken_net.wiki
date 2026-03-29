@@ -1,8 +1,41 @@
-# 04_04 — Phlex UI & Tailwind: Design System SSOT
+# 04_04: Phlex UI & Tailwind (Design System SSOT)
 
-> **Module:** 04_04 · **TRL:** 9 · **Epoch:** Cycle 1 · **Status:** Operational  
-> Reverse-shaped from live codebase. Single Source of Truth for the Gaia 2.0 design system.  
-> Stack: **Rails 8.1 · Phlex · Tailwind CSS 4 · TailwindMerge · Stimulus · Turbo 8**  
+## 🎯 Мета (Objective)
+
+Зафіксувати повну специфікацію дизайн-системи Gaia 2.0 як Єдине Джерело Істини (SSOT). Документ описує **Phlex-компоненти**, **Tailwind CSS токени**, **Stimulus-контролери**, **Turbo-інтеграцію** та правила доступності. Слугує єдиним авторитетним джерелом для всіх UI-рішень в межах Rails 8.1 моноліту. Зворотньо виведено (Reverse Shaping) з живого кодбейсу.
+
+## ✅ Статус (Status)
+
+- **Поточний TRL:** TRL 9 — Operational. Reverse-shaped from live codebase.
+- **Stack:** Rails 8.1 · Phlex · Tailwind CSS 4 · TailwindMerge · Stimulus · Turbo 8
+- **Пов'язані модулі:**
+  - Бізнес-логіка → [`04_02_Business_Logic_and_Services`](04_02_Business_Logic_and_Services)
+  - REST API → [`04_03_REST_API_v1_Reference`](04_03_REST_API_v1_Reference)
+  - Моделі → [`04_01_Data_Models_and_Entities`](04_01_Data_Models_and_Entities)
+  - Прошивка → [`03_01_Firmware_Lifecycle_and_DMA`](03_01_Firmware_Lifecycle_and_DMA)
+
+## 🛑 Блокери (Blockers / Needs Action)
+
+- ~~**🔴 BLOCKER-01: `map` контролер — відсутній `disconnect()` (Memory Leak при Turbo Drive навігації).**
+  `map_controller.js` не мав `disconnect()` методу. Leaflet map instance не знищувалась при Turbo Drive-навігації → витік пам'яті при кожному переході між сторінками. Маркери накопичувались у пам'яті браузера.~~ ✅ **ВИРІШЕНО** у кодбейсі: `map_controller.js` має `disconnect()` що викликає `this.map.off()`, `this.map.remove()`, скидає `this.markers = {}` та очищає `resizeTimeout`. `matrix_rain_controller.js` — коректно очищає `clearInterval` + `removeEventListener` у `disconnect()`.
+
+- **🟠 BLOCKER-02: Відсутні RSpec-тести для `PhotoCard`, `DataTable`, `Pagination`.**
+  Документ (§10) декларує 134 приклади в 13 файлах, але три з 11 Shared UI компонентів не мають spec-файлів:
+  - `spec/views/shared/ui/photo_card_spec.rb` — **ВІДСУТНІЙ** (`PhotoCard` — ActiveStorage, hover overlay, editable delete)
+  - `spec/views/shared/ui/data_table_spec.rb` — **ВІДСУТНІЙ** (`DataTable` — configurable columns, empty state, block rendering)
+  - `spec/views/shared/ui/pagination_spec.rb` — **ВІДСУТНІЙ** (`Pagination` — Pagy prev/next, URL helper)
+
+  **Дія:** Створити три spec-файли із покриттям props, edge cases (nil, empty), accessibility attributes.
+
+- **🟡 BLOCKER-03: Legacy `2xs`/`3xs` fontSize аліаси в `tailwind.config.js` не зареєстровані в `CUSTOM_TEXT_SCALE`.**
+  `config/tailwind.config.js` розширює `theme.fontSize` через:
+  ```js
+  "2xs": ["0.625rem", { lineHeight: "0.875rem" }],  /* 10px — збігається з `tiny` */
+  "3xs": ["0.5rem",   { lineHeight: "0.75rem"  }],  /* 8px  — збігається з `micro` */
+  ```
+  Ці аліаси генерують класи `text-2xs` / `text-3xs`, що **не зареєстровані** у `ApplicationComponent::CUSTOM_TEXT_SCALE = %w[micro mini tiny compact]`. Якщо компонент комбінує `text-2xs` з `text-status-*`, TailwindMerge трактує обидва як `text-*` конфлікт і видаляє один із класів.
+
+  **Дія:** Або додати `"2xs"` та `"3xs"` до `CUSTOM_TEXT_SCALE`, або видалити legacy аліаси з `tailwind.config.js` на користь семантичних `micro`/`tiny`.
 
 ---
 
@@ -22,7 +55,6 @@
 8. [Turbo Integration (Streams & Frames)](#8-turbo-integration-streams--frames)
 9. [Accessibility Checklist](#9-accessibility-checklist)
 10. [Testing & Lookbook](#10-testing--lookbook)
-11. [Blockers (Needs Action)](#11-blockers-needs-action)
 
 ---
 
@@ -116,7 +148,6 @@ class ApplicationComponent < Phlex::HTML
   include Phlex::Rails::Helpers::AssetPath
   include Phlex::Rails::Helpers::FormAuthenticityToken
   include ActionView::RecordIdentifier  # dom_id / dom_class helpers for Turbo targets
-  include ActionView::RecordIdentifier
 
   delegate :time_ago_in_words, :number_to_human_size,
            to: :"ActionController::Base.helpers"
@@ -141,7 +172,7 @@ end
 ### Key Design Decisions
 
 | Decision | Rationale |
-|----------|-----------|
+|---|---|
 | `delegate :time_ago_in_words` to `ActionController::Base.helpers` | Turbo broadcast contexts have no Rails view context; this ensures helpers work in background workers |
 | `CUSTOM_TEXT_SCALE` registration | Prevents TailwindMerge from treating `text-tiny` (font-size) and `text-status-warning-text` (color) as conflicting classes |
 | No DB queries in `initialize` | All data must be passed as constructor args; components are pure render functions |
@@ -153,13 +184,14 @@ end
 **Files:** `app/assets/tailwind/application.css` · `config/tailwind.config.js`
 
 The token system works in two layers:
+
 1. **CSS custom properties** (defined in `application.css`) hold the actual values and switch between light/dark modes.
 2. **Tailwind config** maps semantic class names to the CSS variables — Tailwind generates utility classes like `bg-gaia-surface`, `text-status-danger-text`, etc.
 
 ### 3.1 Surface, Text & Primary Tokens (`gaia-*`)
 
 | Token | Tailwind Class | Light `#` | Dark `#` | Use Case |
-|-------|---------------|-----------|----------|----------|
+|---|---|---|---|---|
 | `--color-gaia-surface` | `bg-gaia-surface` | `#ffffff` | `#000000` | Card, panel, form backgrounds |
 | `--color-gaia-surface-alt` | `bg-gaia-surface-alt` | `#f3f4f6` | `#0a0a0a` | Table headers, secondary panels |
 | `--color-gaia-text` | `text-gaia-text` | `#111827` | `#10b981` | Primary body text |
@@ -173,7 +205,7 @@ The token system works in two layers:
 All AASM state rendering uses these tokens — never raw Tailwind colors.
 
 | Token Pair | Light Bg / Text | Dark Bg / Text | AASM States |
-|------------|----------------|----------------|-------------|
+|---|---|---|---|
 | `status-danger` / `status-danger-text` | `#fee2e2` / `#991b1b` | `#7f1d1d` / `#fecaca` | `failed`, `active` (EwsAlert only — see note), `breached`, `deceased`, `faulty` |
 | `status-danger-accent` | `#dc2626` | `#ef4444` | Accent values, LED indicators |
 | `status-warning` / `status-warning-text` | `#fef3c7` / `#92400e` | `#78350f` / `#fde68a` | `pending`, `issued`, `triggered`, `updating`, `dormant` |
@@ -185,14 +217,14 @@ All AASM state rendering uses these tokens — never raw Tailwind colors.
 ### 3.3 Blockchain Token Colors (`token-*`)
 
 | Token | Tailwind Class | Light | Dark | Use Case |
-|-------|---------------|-------|------|----------|
+|---|---|---|---|---|
 | `--color-token-carbon` | `text-token-carbon` | `#047857` | `#059669` | SilkenCarbonCoin (SCC) |
 | `--color-token-forest` | `text-token-forest` | `#b45309` | `#d97706` | SilkenForestCoin (SFC) |
 
 ### 3.4 Form Input Tokens (`gaia-input-*`)
 
 | Token | Tailwind Class | Light | Dark |
-|-------|---------------|-------|------|
+|---|---|---|---|
 | `--color-gaia-input-bg` | `bg-gaia-input-bg` | `#ffffff` | `#09090b` |
 | `--color-gaia-input-border` | `border-gaia-input-border` | `#d1d5db` | `rgba(16,185,129,0.3)` |
 | `--color-gaia-input-text` | `text-gaia-input-text` | `#111827` | `#d1fae5` |
@@ -201,7 +233,7 @@ All AASM state rendering uses these tokens — never raw Tailwind colors.
 ### 3.5 Color Usage Rules
 
 | ✅ Do | ❌ Never |
-|-------|---------|
+|---|---|
 | `bg-gaia-surface` | `bg-white` / `bg-black` (in shared components) |
 | `text-gaia-text` | `text-gray-900` / `text-emerald-400` (in shared components) |
 | `border-gaia-border` | `border-gray-200` / `border-emerald-900` (in shared components) |
@@ -214,13 +246,13 @@ All AASM state rendering uses these tokens — never raw Tailwind colors.
 
 ## 4. Typography Scale
 
-**Defined in:** `app/assets/tailwind/application.css` `@theme` block  
+**Defined in:** `app/assets/tailwind/application.css` `@theme` block
 **Registered in:** `ApplicationComponent::CUSTOM_TEXT_SCALE`
 
 Custom terminal-aesthetic font sizes that eliminate all `text-[Npx]` arbitrary values:
 
 | CSS Token | Utility Class | Size | Line Height | Use Case |
-|-----------|--------------|------|-------------|----------|
+|---|---|---|---|---|
 | `--font-size-micro` | `text-micro` | 8px | 1rem | Micro labels, file sizes, role badges, watermarks |
 | `--font-size-mini` | `text-mini` | 9px | 1rem | Uppercase nav items, status badge text |
 | `--font-size-tiny` | `text-tiny` | 10px | 1rem | Small labels, metadata, section headings |
@@ -233,7 +265,7 @@ Standard Tailwind sizes continue to apply for larger text (e.g., `text-xs`, `tex
 Defined in `@layer base` inside `application.css`:
 
 | Element | Size | Weight | Letter Spacing |
-|---------|------|--------|----------------|
+|---|---|---|---|
 | `h1` | `1.875rem` | `300` (light) | `0.05em` |
 | `h2` | `1.5rem` | `300` (light) | `0.05em` |
 | `h3` | `1.25rem` | `400` (normal) | — |
@@ -242,7 +274,7 @@ Defined in `@layer base` inside `application.css`:
 ### Font Families
 
 | Family | Fonts |
-|--------|-------|
+|---|---|
 | `font-mono` | JetBrains Mono → Fira Code → SF Mono → Cascadia Code → system mono |
 | `font-sans` | Inter → system-ui → -apple-system → … |
 
@@ -264,6 +296,7 @@ end
 ### Examples
 
 **Static + conditional classes:**
+
 ```ruby
 # Status-driven styling
 span(class: tokens(
@@ -281,6 +314,7 @@ a(class: tokens(
 ```
 
 **Prop-driven class override (shared components):**
+
 ```ruby
 def initialize(status:, **attrs)
   @status = status
@@ -308,7 +342,7 @@ Without it, `tokens("text-tiny text-emerald-500")` could produce broken output b
 These are the framework-level building blocks used across all domain views.
 
 | Component | File | Key Props | Purpose |
-|-----------|------|-----------|---------|
+|---|---|---|---|
 | **StatusBadge** | `status_badge.rb` | `status:`, `id:`, `class:` | AASM state → semantic color badge (20+ states) |
 | **StatCard** | `stat_card.rb` | `label:`, `value:`, `sub:`, `danger:`, `class:` | Dashboard metric card with optional danger highlight |
 | **DataTable** | `data_table.rb` | `columns:`, `empty_message:`, `class:`, `&block` | Table wrapper with configurable column headers |
@@ -324,12 +358,12 @@ These are the framework-level building blocks used across all domain views.
 #### StatusBadge — State Mapping
 
 | AASM States | Semantic Style |
-|-------------|----------------|
+|---|---|
 | `pending`, `issued` | `bg-status-warning text-status-warning-text` |
 | `processing`, `triggered`, `updating` | `+ animate-pulse` |
 | `confirmed`, `fulfilled` | `bg-status-success text-status-success-text` |
 | `sent`, `paid`, `maintenance` | `bg-status-info text-status-info-text` |
-| `failed`, `active`(EwsAlert), `breached`, `deceased`, `faulty` | `bg-status-danger text-status-danger-text` |
+| `failed`, `active` (EwsAlert), `breached`, `deceased`, `faulty` | `bg-status-danger text-status-danger-text` |
 | `acknowledged` | `bg-status-active text-status-active-text` |
 | `idle`, `draft`, `expired`, `offline`, `resolved`, `cancelled`, `dormant`, `removed` | `bg-status-neutral text-status-neutral-text` |
 
@@ -338,7 +372,7 @@ These are the framework-level building blocks used across all domain views.
 #### Skeleton — Variants
 
 | Variant | Lines | Use Case |
-|---------|-------|----------|
+|---|---|---|
 | `:balance` | 3 (label, amount, sub) | Wallet balance lazy-load frame |
 | `:card` | 3 (title, body, sub) | Metadata/blockchain identity frame |
 | `:stats` | 3 | Dashboard stat cards |
@@ -351,7 +385,7 @@ These are the framework-level building blocks used across all domain views.
 ### 6.2 Shared IoT Components (`app/views/shared/iot/`)
 
 | Component | File | Key Props | Purpose |
-|-----------|------|-----------|---------|
+|---|---|---|---|
 | **MetricValue** | `metric_value.rb` | `value:`, `unit:`, `precision:` | Sensor numeric display with configurable decimal precision; handles `nil` and `BigDecimal` |
 
 ```ruby
@@ -364,7 +398,7 @@ render Views::Shared::IoT::MetricValue.new(value: lorenz_z, unit: "σ", precisio
 ### 6.3 Shared Web3 Components (`app/views/shared/web3/`)
 
 | Component | File | Key Props | Purpose |
-|-----------|------|-----------|---------|
+|---|---|---|---|
 | **Address** | `address.rb` | `address:`, `fallback:` | Ethereum address with `PREFIX_LENGTH=6` / `SUFFIX_LENGTH=4` truncation + clipboard copy button (uses `clipboard` Stimulus controller) |
 
 ```ruby
@@ -381,13 +415,13 @@ Domain components are page-level and are **not** expected to be reused outside t
 #### Navigation
 
 | Component | File | Props | Description |
-|-----------|------|-------|-------------|
+|---|---|---|---|
 | `Navigation::Sidebar` | `navigation/sidebar.rb` | `current_path:`, `ews_alert_count:` | Full app navigation sidebar with 4 section groups (Strategic, Forest Ops, Neural Network, Administration), active state highlighting, EWS alert badge, status pulse |
 
 #### Dashboard
 
 | Component | File | Props | Description |
-|-----------|------|-------|-------------|
+|---|---|---|---|
 | `Dashboard::Home` | `dashboard/home.rb` | `stats:`, `events:` | Main dashboard: 4 stat cards, geospatial map panel, live event feed |
 | `Dashboard::Map` | `dashboard/map.rb` | `trees:` | Leaflet map wrapper with tree marker streaming via Turbo/Stimulus |
 | `Dashboard::MapNode` | `dashboard/map_node.rb` | `tree:` | Hidden Stimulus target node for live map updates |
@@ -396,14 +430,14 @@ Domain components are page-level and are **not** expected to be reused outside t
 #### Trees
 
 | Component | File | Props | Description |
-|-----------|------|-------|-------------|
+|---|---|---|---|
 | `Trees::Index` | `trees/index.rb` | `trees:`, `pagy:` | Paginated tree list |
 | `Trees::Show` | `trees/show.rb` | `tree:`, `latest_log:`, `recent_logs:`, `maintenance_history:` | Full tree detail: biometric matrix (radial SVG), impedance history chart, economic panel, hardware security vault, maintenance ledger |
 
 #### Wallets
 
 | Component | File | Props | Description |
-|-----------|------|-------|-------------|
+|---|---|---|---|
 | `Wallets::Index` | `wallets/index.rb` | `wallets:`, `pagy:` | Paginated wallet list |
 | `Wallets::Show` | `wallets/show.rb` | `wallet:`, `transactions:`, `pagy:` | Wallet detail with lazy-loaded balance frame, transaction ledger, on-chain actions |
 | `Wallets::BalanceDisplay` | `wallets/balance_display.rb` | `wallet:` | SCC balance card with locked/available/ESG-retired breakdown; Turbo target `wallet_balance_{id}` |
@@ -414,14 +448,14 @@ Domain components are page-level and are **not** expected to be reused outside t
 #### Telemetry
 
 | Component | File | Props | Description |
-|-----------|------|-------|-------------|
+|---|---|---|---|
 | `Telemetry::LiveStream` | `telemetry/live_stream.rb` | — | Live telemetry HUD: Matrix Rain canvas background (Stimulus), sticky `<thead>`, `turbo_stream_from "telemetry_stream"` |
 | `Telemetry::LogEntry` | `telemetry/log_entry.rb` | `log:` | Single decoded telemetry row inserted by `UnpackTelemetryWorker` |
 
 #### Oracle Visions
 
 | Component | File | Props | Description |
-|-----------|------|-------|-------------|
+|---|---|---|---|
 | `OracleVisions::Index` | `oracle_visions/index.rb` | `forecasts:`, `clusters:` | AI forecast list + simulation panel |
 | `OracleVisions::ForecastCard` | `oracle_visions/forecast_card.rb` | `forecast:` | Individual Lorenz attractor forecast card |
 | `OracleVisions::SimulationPanel` | `oracle_visions/simulation_panel.rb` | `clusters:` | What-If simulation form with range sliders; submits to `simulate_api_v1_oracle_visions_path` into a Turbo Frame |
@@ -429,7 +463,7 @@ Domain components are page-level and are **not** expected to be reused outside t
 #### Firmware OTA
 
 | Component | File | Props | Description |
-|-----------|------|-------|-------------|
+|---|---|---|---|
 | `Firmwares::Index` | `firmwares/index.rb` | `firmwares:`, `pagy:` | Firmware list |
 | `Firmwares::New` | `firmwares/new.rb` | — | New firmware upload form |
 | `Firmwares::Form` | `firmwares/form.rb` | `firmware:` | Firmware form fields |
@@ -439,7 +473,7 @@ Domain components are page-level and are **not** expected to be reused outside t
 #### Other Domain Components
 
 | Namespace | Components | Key Props |
-|-----------|-----------|-----------|
+|---|---|---|
 | `Alerts` | `Index`, `Row`, `Badge` | `alert:` (severity × status matrix) |
 | `Clusters` | `Grid`, `Item`, `Show` | `cluster:`, `trees:` |
 | `Gateways` | `Index`, `Item`, `Show` | `gateway:` |
@@ -464,11 +498,11 @@ Domain components are page-level and are **not** expected to be reused outside t
 
 ## 7. Stimulus Controllers
 
-**File location:** `app/javascript/controllers/`  
+**File location:** `app/javascript/controllers/`
 **Auto-registration:** `eagerLoadControllersFrom("controllers", application)` via importmap
 
 | Controller | File | `data-controller` | Purpose |
-|------------|------|-------------------|---------|
+|---|---|---|---|
 | **theme** | `theme_controller.js` | `theme` | Dark/light mode toggle |
 | **clipboard** | `clipboard_controller.js` | `clipboard` | Copy-to-clipboard for Web3 addresses |
 | **map** | `map_controller.js` | `map` | Leaflet.js geospatial tree map |
@@ -476,10 +510,11 @@ Domain components are page-level and are **not** expected to be reused outside t
 
 ### 7.1 `theme` Controller
 
-**Targets:** `icon`  
+**Targets:** `icon`
 **Actions:** `toggle`
 
 Manages dark/light theme:
+
 1. Reads `localStorage.getItem("theme")` on `connect()`
 2. Falls back to `window.matchMedia("(prefers-color-scheme: dark)")`
 3. Toggles `.dark` class on `document.documentElement`
@@ -499,7 +534,7 @@ Manages dark/light theme:
 
 ### 7.2 `clipboard` Controller
 
-**Values:** `content` (String — the text to copy)  
+**Values:** `content` (String — the text to copy)
 **Targets:** `button`
 
 Copies `contentValue` to clipboard via `navigator.clipboard.writeText()` with `document.execCommand("copy")` fallback. Shows `✓` checkmark for 2 seconds as visual feedback.
@@ -521,14 +556,15 @@ Copies `contentValue` to clipboard via `navigator.clipboard.writeText()` with `d
 Initializes a Leaflet.js map with CartoDB Dark Matter tiles (cyberpunk aesthetic). Maintains a `markers` hash (`DID → L.Marker`) for incremental updates.
 
 **Key lifecycle:**
+
 - `connect()` — initializes map, sets default center (Cherkasy: 49.4444, 32.0598); initializes `this.markers = {}` (DID string → `L.Marker` instance) and `this.markerLayer = L.layerGroup()`
+- `disconnect()` — ✅ **реалізовано**: викликає `this.map.off()`, `this.map.remove()`, скидає `this.markers = {}`, очищає `this.resizeTimeout` — Leaflet map коректно знищується при Turbo Drive навігації
 - `nodeTargetConnected(element)` — called automatically by Turbo/Stimulus when a `<div data-map-target="node">` is added to the DOM via Turbo Stream; extracts `data-lat/lng/did/stress/charge` and calls `updateMarker()`
 
-> **Note:** The `map` controller currently has **no `disconnect()` method**. This means the Leaflet map instance is not explicitly destroyed on Turbo Drive navigation, which is a contributing factor to BLOCKER-01 (see [Section 11](#11-blockers-needs-action)).
-
 **Marker color logic:**
+
 | Condition | Color | Glow |
-|-----------|-------|------|
+|---|---|---|
 | `stress > 0.8` or `status === "removed"` | `#ef4444` (red) | `rgba(239,68,68,0.8)` |
 | `stress > 0.4` or `charge < 30` | `#eab308` (yellow) | `rgba(234,179,8,0.6)` |
 | Default (healthy) | `#10b981` (emerald) | `rgba(16,185,129,0.5)` |
@@ -554,11 +590,12 @@ Canvas-based Matrix digital rain effect using hex characters (`0-9A-F`).
 Real-time DOM updates delivered over `ActionCable` (Solid Cable).
 
 | Stream | Subscribed In | Updated By |
-|--------|---------------|-----------|
+|---|---|---|
 | `"telemetry_stream"` | `Telemetry::LiveStream` | `UnpackTelemetryWorker` (queue: `uplink`) |
 | `@wallet, :transactions` | `Wallets::Show` | `BlockchainMintingService` / TX workers |
 
 **Pattern:**
+
 ```ruby
 # Subscribe (in component view_template)
 turbo_stream_from @wallet, :transactions
@@ -577,12 +614,13 @@ Turbo::StreamsChannel.broadcast_prepend_to(
 Used to defer expensive data fetches until after the initial page paint.
 
 | Frame | Used In | Source URL |
-|-------|---------|-----------|
+|---|---|---|
 | `wallet_balance_frame_{id}` | `Wallets::Show` | `balance_api_v1_wallet_path(@wallet)` |
 | `wallet_metadata_frame_{id}` | `Wallets::Show` | `metadata_api_v1_wallet_path(@wallet)` |
 | `simulation_results` | `OracleVisions::SimulationPanel` | Turbo form target |
 
 **Skeleton pattern:**
+
 ```ruby
 turbo_frame_tag "wallet_balance_frame_#{@wallet.id}",
                 src: balance_api_v1_wallet_path(@wallet),
@@ -596,7 +634,7 @@ end
 Named DOM targets used by Sidekiq workers to inject real-time content:
 
 | Target ID | Component | Updated By |
-|-----------|-----------|-----------|
+|---|---|---|
 | `wallet_balance_{id}` | `Wallets::BalanceDisplay` | `BlockchainMintingService` |
 | `transactions_ledger` | `Wallets::Show` | TX confirmation workers |
 | `telemetry_feed` | `Telemetry::LiveStream` | `UnpackTelemetryWorker` |
@@ -610,7 +648,7 @@ Named DOM targets used by Sidekiq workers to inject real-time content:
 All components are audited against this checklist:
 
 | Rule | Implementation |
-|------|---------------|
+|---|---|
 | `role` on semantic elements | `role="table"` on tables, `role="status"` on badges, `role="navigation"` on sidebar, `role="group"` on StatCard |
 | `aria-label` on interactive elements | All `<button>` and `<a>` elements have descriptive `aria_label:` |
 | `aria-current="page"` | Active nav items in `Navigation::Sidebar` |
@@ -640,7 +678,7 @@ class: "transition-colors duration-300"   # theme switches
 ### RSpec Component Tests
 
 | Spec File | Examples | Coverage |
-|-----------|----------|----------|
+|---|---|---|
 | `spec/views/shared/ui/status_badge_spec.rb` | 25 | All AASM states, semantic tokens, accessibility |
 | `spec/views/shared/ui/stat_card_spec.rb` | 7 | Props, danger mode, class override |
 | `spec/views/shared/ui/action_badge_spec.rb` | 8 | Pattern matching, semantic styles |
@@ -654,7 +692,11 @@ class: "transition-colors duration-300"   # theme switches
 | `spec/views/components/wallets/transaction_row_spec.rb` | 14 | Token types, hash truncation |
 | `spec/views/components/wallets/balance_display_spec.rb` | 8 | Balance rendering, Turbo target |
 | `spec/views/components/actuators/card_spec.rb` | 16 | Status LED, matrix rendering |
-| **Total** | **134** | **0 failures** |
+| `spec/views/shared/ui/photo_card_spec.rb` | — | ⚠️ **ВІДСУТНІЙ** (BLOCKER-02) |
+| `spec/views/shared/ui/data_table_spec.rb` | — | ⚠️ **ВІДСУТНІЙ** (BLOCKER-02) |
+| `spec/views/shared/ui/pagination_spec.rb` | — | ⚠️ **ВІДСУТНІЙ** (BLOCKER-02) |
+
+**Total (наявні):** **134** · **0 failures**
 
 ### Lookbook (Component Explorer)
 
@@ -663,7 +705,7 @@ Lookbook provides a live preview of all components at `http://localhost:3000/loo
 **Preview files:** `spec/components/previews/`
 
 | Preview | Scenarios |
-|---------|-----------|
+|---|---|
 | `StatusBadgePreview` | All AASM states, Transaction lifecycle, Interactive |
 | `StatCardPreview` | Default, Danger, Minimal, Interactive |
 | `ActionBadgePreview` | All 4 action types, Interactive |
@@ -687,5 +729,5 @@ Lookbook provides a live preview of all components at `http://localhost:3000/loo
 
 ---
 
-*Document auto-generated via Reverse Shaping (Cycle 1) from:*  
+_Document reverse-shaped (Cycle 1) from:_
 `app/views/components/` · `app/views/shared/` · `app/javascript/controllers/` · `config/tailwind.config.js` · `app/assets/tailwind/application.css` · `docs/COMPONENTS.md` · `docs/FRONTEND_GUIDELINES.md`
