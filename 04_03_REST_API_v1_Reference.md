@@ -1,9 +1,44 @@
-# 04_03 REST API v1 Reference
+# 04_03: REST API v1 Reference (Довідник REST API)
 
-> **Статус:** TRL 4 — Повна синхронізація контрактів API з кодовою базою  
-> **Джерело:** Reverse Shaping з `config/routes.rb` та `app/controllers/api/v1/`  
-> **Базовий URL:** `https://<host>/api/v1`  
-> **Формат відповідей:** JSON (якщо не вказано інше)
+## 🎯 Мета (Objective)
+
+Зафіксувати повний контракт REST API v1 як Єдине Джерело Істини (SSOT). Документ описує всі **79 ендпоінтів**, механізми автентифікації, ролеву модель доступу, формати запитів/відповідей та типовий lifecycle взаємодії прошивки Gateway з бекендом.
+
+## ✅ Статус (Status)
+
+- **Поточний TRL:** TRL 4 — Повна синхронізація контрактів API з кодовою базою.
+- **Джерело:** Reverse Shaping з `config/routes.rb` та `app/controllers/api/v1/`
+- **Базовий URL:** `https://<host>/api/v1`
+- **Формат відповідей:** JSON (якщо не вказано інше)
+- **Пов'язані модулі:**
+  - Бізнес-логіка → [`04_02_Business_Logic_and_Services`](04_02_Business_Logic_and_Services)
+  - Схема БД → [`04_01_Data_Models_and_Entities`](04_01_Data_Models_and_Entities)
+  - Прошивка → [`03_01_Firmware_Lifecycle_and_DMA`](03_01_Firmware_Lifecycle_and_DMA)
+  - Токеноміка → [`05_03_Tokenomics_SCC_and_SFC`](05_03_Tokenomics_SCC_and_SFC)
+
+## 🛑 Блокери (Blockers / Needs Action)
+
+- **🔴 P0 Blocker 1: Злочин проти REST — GET Payload Trap (`GET /api/v1/gateways/:id/telemetry`).**
+  Секція 6 (lifecycle Gateway) описувала ендпоінт №3 як `GET /api/v1/gateways/:id/telemetry → передати накопичену телеметрію`. Використовувати HTTP `GET` для **запису/передачі** даних — грубе порушення протоколу:
+  1. `GET`-запити логуються разом з усіма параметрами (витік даних у Nginx / Load Balancer).
+  2. URL має жорсткий ліміт (~2048 символів) — 21-байтовий зашифрований пакет туди не влізе → `414 URI Too Long`.
+  3. `GET` може кешуватися проміжними проксі.
+  **Виправлено в документі (Секція 6):** Основний канал передачі телеметрії від Gateway до бекенду — **CoAP/UDP на порт 5683** (daemon). HTTP-ендпоінт `GET /api/v1/gateways/:id/telemetry` — лише для **читання** збереженої телеметрії (Dashboard). Якщо потрібен HTTP fallback для telemetry uplink, має бути строго `POST /api/v1/gateways/:id/telemetry`.
+
+- **🔴 P0 Blocker 2: Передача AES-ключа по мережі — Zero-Trust Violation (`POST /api/v1/provisioning/register`).**
+  Поточна реалізація: `HardwareKeyService.provision` генерує AES-ключ на сервері через `SecureRandom.hex` і повертає його у JSON-відповіді (`"aes_key": "2B7E..."`). Це порушення Zero-Trust:
+  1. Навіть через TLS — ключ існує в пам'яті сервера, логах, payload відповіді.
+  2. MITM-перехоплювач на етапі provisioning отримує повний доступ до шифрування дерева.
+  **Рекомендоване рішення:** Сервер приймає унікальний серійник (STM32 UID або Public Key). Обидві сторони (залізо та бекенд) математично **деривують однаковий AES-ключ (KDF)** без передачі по мережі. Або: шлюз генерує ключ, шифрує його RSA-публічним ключем сервера і надсилає зашифрованим. **Поточна реалізація залишається прийнятною для TRL 4 (лабораторний стенд), але БЛОКУЄ вихід на Production.**
+
+- **🟠 P1 Warning 1: Відсутня авторизація Chainlink Oracle — Bypass Risk (`POST /api/v1/oracle_callbacks`).**
+  Поточна реалізація: ендпоінт відкритий без автентифікації, безпека забезпечується лише унікальністю `chainlink_request_id`. Децентралізовані оракули не тримають Bearer-токени — вони підписують payload криптографічно.
+  **Якщо не виправити:** будь-хто може надіслати фейковий callback → `MintCarbonCoinWorker.perform_async` → безпідставний мінтинг SCC.
+  **Рекомендоване рішення:** Валідувати HMAC-підпис у заголовку `X-Chainlink-Signature` перед обробкою callback. Додатково: обмеження доступу на рівні network firewall до IP-адрес Chainlink DON.
+
+- **🟠 P1 Warning 2: Refresh Lifecycle для прошивки Gateway — M2M Auth Gap (`POST /api/v1/login`).**
+  Bearer-токен, отриманий при `POST /api/v1/login`, має вбудований термін дії (`generates_token_for(:api_access, ...)`). Якщо шлюз логіниться "одноразово" і токен протухає через N днів — дерево в лісі не може ввести логін і пароль.
+  **Рекомендоване рішення:** Або механізм `Refresh Token` для API-клієнтів (`POST /api/v1/auth/refresh`), або безстрокові M2M (Machine-to-Machine) токени, прив'язані до апаратного підпису (DID + Ed25519). Приклад: `POST /api/v1/auth/m2m_token` — шлюз підписує свій DID апаратним ключем.
 
 ---
 
@@ -21,6 +56,7 @@ Authorization: Bearer <token>
 - Реалізація: `User.find_by_token_for(:api_access, token)` — Rails 8 `generates_token_for`.
 - Токен має вбудований термін дії (визначається в моделі User).
 - **Обмеження на вхід:** rate limit — 5 спроб за 1 хвилину (HTTP 429 при перевищенні).
+- ⚠️ **P1 Warning:** токен протухає. Для прошивки Gateway, що працює роками без operator, потрібен M2M Refresh механізм (див. Блокери).
 
 ### 1.2 Session Cookie (для браузерного Dashboard)
 
@@ -38,7 +74,7 @@ Authorization: Bearer <token>
 | `/api/v1/reset_password` | GET, PATCH | Форма та обробка нового пароля |
 | `/api/v1/oracle_callbacks` | POST | Chainlink DON callback (machine-to-machine) |
 
-> **Примітка:** `/api/v1/oracle_callbacks` навмисно виключено з автентифікації — це машинний зворотній виклик від Chainlink Oracle Network. Безпека забезпечується на рівні: (1) унікальний непередбачуваний `chainlink_request_id` у кожному запиті, (2) ендпоінт лише оновлює стан наявного запису (не створює нові), (3) рекомендується обмеження доступу на рівні мережевого firewall до IP-адрес Chainlink DON.
+> **Примітка:** `/api/v1/oracle_callbacks` навмисно виключено з автентифікації — це машинний зворотній виклик від Chainlink Oracle Network. Безпека забезпечується на рівні: (1) унікальний непередбачуваний `chainlink_request_id` у кожному запиті, (2) ендпоінт лише оновлює стан наявного запису (не створює нові), (3) рекомендується валідація `X-Chainlink-Signature` HMAC та обмеження доступу на рівні мережевого firewall до IP-адрес Chainlink DON (⚠️ P1 Warning 1 — ще не реалізовано в коді).
 
 ---
 
@@ -158,7 +194,7 @@ Authorization: Bearer <token>
 | **📡 Шлюзи та Телеметрія** | | | | | |
 | 31 | GET | `/api/v1/gateways` | `gateways#index` | 🔑 Auth | Список Gateway (Queens) |
 | 32 | GET | `/api/v1/gateways/:id` | `gateways#show` | 🔑 Auth | Деталі Gateway |
-| 33 | GET | `/api/v1/gateways/:id/telemetry` | `telemetry#gateway_history` | 🔑 Auth | Телеметрія Gateway |
+| 33 | GET | `/api/v1/gateways/:id/telemetry` | `telemetry#gateway_history` | 🔑 Auth | **Читання** збереженої телеметрії Gateway (Dashboard) |
 | 34 | GET | `/api/v1/telemetry/live` | `telemetry#live` | 🔑 Auth | Live-стрім телеметрії (HTML/Turbo) |
 | **💎 Гаманці та Контракти** | | | | | |
 | 35 | GET | `/api/v1/wallets` | `wallets#index` | 🔑 Auth | Список гаманців організації |
@@ -197,7 +233,7 @@ Authorization: Bearer <token>
 | 63 | GET | `/api/v1/blockchain_transactions` | `blockchain_transactions#index` | 🔑 Auth | Список блокчейн-транзакцій |
 | 64 | GET | `/api/v1/blockchain_transactions/:id` | `blockchain_transactions#show` | 🔑 Auth | Деталі транзакції |
 | 65 | GET | `/api/v1/blockchain_transactions/:id/on_chain` | `blockchain_transactions#on_chain` | 🔑 Auth | On-chain верифікація (Turbo Frame) |
-| 66 | POST | `/api/v1/oracle_callbacks` | `oracle_callbacks#create` | 🌐 Public | Chainlink Oracle callback |
+| 66 | POST | `/api/v1/oracle_callbacks` | `oracle_callbacks#create` | 🌐 Public ⚠️ | Chainlink Oracle callback (потрібна HMAC валідація) |
 | **🔔 Сповіщення** | | | | | |
 | 67 | GET | `/api/v1/notifications/settings` | `notifications#settings` | 🔑 Auth | Поточні канали сповіщень |
 | 68 | PATCH | `/api/v1/notifications/settings` | `notifications#update_settings` | 🔑 Auth | Оновити канали сповіщень |
@@ -213,7 +249,7 @@ Authorization: Bearer <token>
 | 75 | GET | `/api/v1/audit_logs/:id` | `audit_logs#show` | 👑 Admin | Деталі події аудиту |
 | **⚡ Ініціація Пристроїв** | | | | | |
 | 76 | GET | `/api/v1/provisioning/new` | `provisioning#new` | 🌿 Forester | Форма реєстрації пристрою |
-| 77 | POST | `/api/v1/provisioning/register` | `provisioning#register` | 🌿 Forester | **Реєстрація нового вузла (Tree/Gateway)** |
+| 77 | POST | `/api/v1/provisioning/register` | `provisioning#register` | 🌿 Forester | **Реєстрація нового вузла (Tree/Gateway)** ⚠️ |
 | **⚙️ Системний Моніторинг** | | | | | |
 | 78 | GET | `/api/v1/system_health` | `system_health#show` | 👑 Admin | Стан CoAP/Sidekiq/DB |
 | 79 | GET | `/api/v1/system_audits` | `system_audits#index` | 🔑 Auth | Аудит синхронізації DB↔Blockchain |
@@ -227,6 +263,7 @@ Authorization: Bearer <token>
 | 🌿 Forester | Роль `forester` або вище |
 | 👑 Admin | Роль `admin` або `super_admin` |
 | 👑👑 SuperAdmin | Лише роль `super_admin` |
+| ⚠️ | Є відкритий Blocker/Warning (см. секцію Блокери) |
 
 ---
 
@@ -269,11 +306,13 @@ Authorization: Bearer <token>
 
 > **Rate Limit:** 5 запитів за 1 хвилину. При перевищенні — HTTP 429.
 
+> **⚠️ P1 Warning 2 — M2M Refresh Gap:** токен має термін дії. Для прошивки Gateway (яка не може інтерактивно ввести логін) потрібен механізм оновлення: `POST /api/v1/auth/m2m_token` (підпис DID апаратним ключем) або `Refresh Token` flow. Без цього — Gateway відключиться після закінчення терміну дії токена.
+
 ---
 
 ### 5.2 POST `/api/v1/provisioning/register` — Реєстрація Вузла (Ключовий для Gateway)
 
-**Призначення:** Ініціація нового Soldier (дерева) або Queen (шлюзу). Повертає AES-ключ та DID для прошивки.
+**Призначення:** Ініціація нового Soldier (дерева) або Queen (шлюзу). Повертає DID для прошивки.
 
 **Доступ:** `Authorization: Bearer <token>` з роллю `forester` або вище.
 
@@ -315,7 +354,7 @@ Authorization: Bearer <token>
 | `latitude` | Float | ✅ | Широта GPS |
 | `longitude` | Float | ✅ | Довгота GPS |
 
-**Success Response `201 Created`:**
+**Success Response `201 Created` (поточна реалізація TRL 4):**
 
 ```json
 {
@@ -330,7 +369,9 @@ Authorization: Bearer <token>
 }
 ```
 
-> **Важливо:** `aes_key` повертається **лише один раз** при реєстрації. Зберігайте його в захищеній пам'яті мікроконтролера (Flash Option Bytes або OTP-region). Деталі реалізації зберігання та використання AES-ключа у прошивці: `docs/FIRMWARE.md`. Повторний запит для того ж `hardware_uid` поверне HTTP 409.
+> **⚠️ P0 Blocker 2 — Zero-Trust Violation:** `aes_key` повертається у відповіді по мережі — це порушення Zero-Trust навіть через TLS. **Прийнятно для лабораторного стенду (TRL 4), БЛОКУЄ Production.** Цільова архітектура: обидві сторони деривують AES-ключ через KDF з `hardware_uid` (STM32 UID), не передаючи його по мережі. Або: шлюз генерує ключ та надсилає його зашифрованим RSA-публічним ключем сервера.
+
+> **`aes_key` повертається лише один раз** при реєстрації. Зберігайте його в захищеній пам'яті мікроконтролера (Flash Option Bytes або OTP-region). Деталі: `docs/FIRMWARE.md`. Повторний запит для того ж `hardware_uid` поверне HTTP 409.
 
 **Conflict Response `409 Conflict`:**
 
@@ -374,7 +415,9 @@ Authorization: Bearer <token>
 
 ---
 
-### 5.4 GET `/api/v1/gateways/:id/telemetry` — Телеметрія Gateway (Queen)
+### 5.4 GET `/api/v1/gateways/:id/telemetry` — Читання Телеметрії Gateway (Queen)
+
+> **Важливо:** Цей ендпоінт призначений **лише для читання** збереженої телеметрії (Dashboard / Monitoring). Основний канал **запису** телеметрії від Gateway до бекенду — **CoAP/UDP на порт 5683** (daemon). Помилкове уявлення, що `GET /api/v1/gateways/:id/telemetry` передає телеметрію на сервер — виправлено (⚠️ P0 Blocker 1).
 
 **Query Parameters:**
 
@@ -506,6 +549,14 @@ Authorization: Bearer <token>
 ### 5.8 POST `/api/v1/oracle_callbacks` — Chainlink Oracle Callback
 
 **Доступ:** 🌐 Публічний (без автентифікації — machine-to-machine).
+
+> **⚠️ P1 Warning 1 — Відсутня авторизація Chainlink:** поточна реалізація не перевіряє `X-Chainlink-Signature` HMAC. Будь-хто може надіслати фейковий callback з валідним `chainlink_request_id` і ініціювати `MintCarbonCoinWorker`. **Рекомендовано:** додати валідацію HMAC-підпису та обмежити доступ до IP Chainlink DON на рівні мережевого firewall.
+
+**Request Headers (цільова реалізація):**
+
+| Заголовок | Опис |
+|---|---|
+| `X-Chainlink-Signature` | HMAC-SHA256 підпис тіла запиту, ключ — спільний секрет Chainlink DON |
 
 **Request Body:**
 
@@ -702,26 +753,32 @@ Authorization: Bearer <token>
 
 ## 6. Приклад Взаємодії Gateway (Queen) з API
 
-Нижче наведено типовий lifecycle запитів від прошивки Gateway:
+Нижче наведено типовий lifecycle запитів від прошивки Gateway.
 
-```
+> **Примітка:** Основний канал **передачі телеметрії** від Queen до Backend — **CoAP/UDP на порт 5683** (CoAP listener daemon). HTTP API використовується для управління, реєстрації та звітності. Плутанина між "читанням телеметрії через GET" та "записом телеметрії" задокументована як ⚠️ P0 Blocker 1.
+
+```text
 1. [Одноразово] POST /api/v1/login
    → отримати Bearer token для подальших запитів
+   ⚠️ P1 Warning 2: токен має термін дії — потрібен M2M refresh механізм для обладнання без оператора.
 
 2. [Одноразово] POST /api/v1/provisioning/register
-   → отримати DID та AES-ключ для кожного нового Soldier
+   → передати STM32 UID. Відповідь містить DID.
+   ⚠️ P0 Blocker 2: поточна реалізація повертає AES-ключ у відповіді (Zero-Trust Violation для Production).
+   Цільова архітектура: обидві сторони деривують AES-ключ через KDF без передачі по мережі.
 
-3. [Регулярно] GET /api/v1/gateways/:id/telemetry
-   → передати накопичену телеметрію (альтернативно: CoAP PUT на порт 5683)
+3. [Регулярно] CoAP PUT → порт 5683 (основний канал передачі телеметрії)
+   → 21-байтовий зашифрований AES-GCM пакет від кожного Soldier → Queen → бекенд.
+   GET /api/v1/gateways/:id/telemetry — лише для ЧИТАННЯ збереженої телеметрії (Dashboard).
+   ⚠️ P0 Blocker 1: НЕ використовувати GET для запису/передачі телеметрії.
 
 4. [За потребою] GET /api/v1/oracle_visions/stream_config?cluster_id=7
-   → отримати токен підписки на ActionCable/SolidCable стрім
+   → отримати токен підписки на ActionCable/SolidCable стрім.
 
 5. [Автоматично] POST /api/v1/oracle_callbacks
-   → Chainlink автоматично викликає цей endpoint після верифікації даних
+   → Chainlink викликає цей endpoint після верифікації даних.
+   ⚠️ P1 Warning 1: потрібна валідація HMAC-підпису в заголовку X-Chainlink-Signature.
 ```
-
-> **Примітка:** Основний канал передачі телеметрії від Queen до Backend — **CoAP/UDP на порт 5683** (через CoAP listener daemon). HTTP API використовується для управління, реєстрації та звітності.
 
 ---
 
@@ -732,6 +789,7 @@ Authorization: Bearer <token>
 | `Authorization` | ✅ (для захищених ендпоінтів) | `Bearer <token>` |
 | `Content-Type` | ✅ (для POST/PATCH з body) | `application/json` або `multipart/form-data` |
 | `Accept` | Опційно | `application/json` (за замовчуванням) |
+| `X-Chainlink-Signature` | ⚠️ Рекомендовано для `/oracle_callbacks` | HMAC-SHA256 підпис body (ще не реалізовано) |
 
 ---
 
@@ -744,3 +802,5 @@ Authorization: Bearer <token>
 | `docs/MODELS.md` | Опис 25 моделей даних |
 | `docs/TOKENOMICS.md` | Токеноміка SCC/SFC, Proof of Growth |
 | `docs/LOGIC.md` | 31+ Sidekiq workers та їх черги |
+| `04_02_Business_Logic_and_Services` | Повний реєстр сервісів та воркерів (SSOT) |
+| `04_01_Data_Models_and_Entities` | Схема БД та ActiveRecord-моделі |
