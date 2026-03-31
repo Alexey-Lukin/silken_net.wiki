@@ -39,17 +39,17 @@
 
 ## 🟣 Модуль 04: Серверне Ядро (Web2 Backend)
 *Rails 8.1 Omakase, моделі даних та бізнес-логіка.*
-* [04_01_Data_Models_and_Entities](04_01_Data_Models_and_Entities) (User, Tree, Cluster, EwsAlert)
-* [04_02_Business_Logic_and_Services](04_02_Business_Logic_and_Services) (29 Сервісів та 26 Sidekiq Workers)
-* [04_03_REST_API_v1_Reference](04_03_REST_API_v1_Reference) (Специфікація 24 ендпоінтів та аутентифікації)
-* [04_04_Phlex_UI_and_Tailwind](04_04_Phlex_UI_and_Tailwind) (Design Tokens та компоненти)
+* [04_01_Data_Models_and_Entities](04_01_Data_Models_and_Entities)
+* [04_02_Business_Logic_and_Services](04_02_Business_Logic_and_Services)
+* [04_03_REST_API_v1_Reference](04_03_REST_API_v1_Reference)
+* [04_04_Phlex_UI_and_Tailwind](04_04_Phlex_UI_and_Tailwind)
 
 ## 🟠 Модуль 05: Web3 та Економіка (The Ledger)
 *Блокчейн-інтеграції, ZK-докази та токеноміка.*
-* [05_01_Multichain_Architecture](05_01_Multichain_Architecture) (12 паралельних мереж)
-* [05_02_Proof_of_Growth_Pipeline](05_02_Proof_of_Growth_Pipeline) (peaq DID → IoTeX ZK → Chainlink)
-* [05_03_Tokenomics_SCC_and_SFC](05_03_Tokenomics_SCC_and_SFC) (Смарт-контракти на Polygon)
-* [05_04_Ethereum_L1_State_Anchor](05_04_Ethereum_L1_State_Anchor) (Щотижнева фіналізація State Root)
+* [05_01_Multichain_Architecture](05_01_Multichain_Architecture)
+* [05_02_Proof_of_Growth_Pipeline](05_02_Proof_of_Growth_Pipeline)
+* [05_03_Tokenomics_SCC_and_SFC](05_03_Tokenomics_SCC_and_SFC)
+* [05_04_Ethereum_L1_State_Anchor](05_04_Ethereum_L1_State_Anchor)
 
 ## ⚙️ Модуль 06: DevOps та Інфраструктура (The Matrix)
 *Деплой, моніторинг та децентралізовані обчислення.*
