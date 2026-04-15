@@ -1,14 +1,24 @@
 # 05_04: Ethereum L1 State Anchor (Щотижнева фіналізація)
 
-**Модуль:** 05_04 — Ethereum L1: Weekly State Root Anchoring  
-**Пов'язані модулі:** [05_01 Multichain Architecture](BLOCKCHAIN_DEVELOPMENT.md) · [05_02 Proof of Growth Pipeline](TOKENOMICS.md) · [05_03 Tokenomics SCC/SFC](TOKENOMICS.md)  
-**Поточний TRL:** 8 (Механізм якорування імплементовано та синхронізовано з SSOT)  
-**Цільовий TRL:** 9 (Production-ready з повним gas management та аудит-трейлом у БД)  
-**Статус Аудиту:** Reverse Shaping завершено — документ синхронізовано з кодбейсом станом на 2026-03-23
+## 🎯 Мета
+
+Зафіксувати механізм щотижневої фіналізації стану Gaia 2.0 в Ethereum Mainnet. Один раз на тиждень `EthereumAnchorWorker` обчислює 32-байтний SHA-256 `state_root` із глобального стану PostgreSQL та записує його в смарт-контракт `StateRootAnchor`. Після запису стан вважається криптографічно незмінним.
 
 ---
 
-## Огляд
+## ✅ Статус
+
+- **Поточний TRL:** TRL 8 — Механізм якорування повністю імплементовано.
+- **Цільовий TRL:** TRL 9 — Production-ready з повним gas management та аудит-трейлом у БД.
+- **Синхронізація:** 2026-04-15
+- **Пов'язані модулі:**
+  - Мультичейн → [`05_01_Multichain_Architecture`](05_01_Multichain_Architecture)
+  - Proof of Growth → [`05_02_Proof_of_Growth_Pipeline`](05_02_Proof_of_Growth_Pipeline)
+  - Токеноміка → [`05_03_Tokenomics_SCC_and_SFC`](05_03_Tokenomics_SCC_and_SFC)
+
+---
+
+## 💡 Огляд
 
 Ethereum L1 State Anchor — це **фінальна печатка** всього стану системи Gaia 2.0. Один раз на тиждень (щопонеділка о 03:00 UTC) `EthereumAnchorWorker` запускає `Ethereum::StateAnchorService`, який:
 
@@ -20,7 +30,7 @@ Ethereum L1 State Anchor — це **фінальна печатка** всьог
 
 ---
 
-## Статус Імплементації
+## 📋 Статус Імплементації
 
 | Компонент | Файл | Статус |
 |-----------|------|--------|
@@ -35,9 +45,7 @@ Ethereum L1 State Anchor — це **фінальна печатка** всьог
 
 ---
 
-## 🛑 Блокери (Blockers / Needs Action)
-
-> ⚠️ **Scope:** Цей розділ містить виключно аудит без рефакторингу (Shape Up: Rabbit Holes / No Gos).
+## 🛑 Відкриті Блокери
 
 ### 🔴 BLOCKER-1: Smart Contract відсутній у репозиторії
 
@@ -70,15 +78,18 @@ Ethereum L1 State Anchor — це **фінальна печатка** всьог
 - **Де в коді:** `Ethereum::StateAnchorService#anchor_to_l1!` — рядок `client.transact(...)`.
 - **Потрібно:** Додати `max_fee_per_gas`, `max_priority_fee_per_gas` через ENV або Chainlink Gas Oracle. Встановити safety cap.
 
-### 🔴 BLOCKER-4: Відсутність перевірки балансу oracle-гаманця
+### 🟡 BLOCKER-4: Відсутність перевірки балансу oracle-гаманця (частково вирішено)
 
-**Статус:** Критичний. Транзакція впаде без чіткого повідомлення.
+**Статус:** Частково вирішено через Treasury monitoring (PR #253).
 
 `BlockchainMintingService` (Polygon) має явний guard clause: `raise if balance < 0.05 MATIC`. `Ethereum::StateAnchorService` **не перевіряє баланс ETH** на гаманці `ETHEREUM_ANCHOR_PRIVATE_KEY` перед відправленням L1-транзакції.
 
-- **Вплив:** Якщо баланс < gas_price × gas_limit, транзакція впаде з помилкою від RPC (не від нашого коду). Retry-механізм (3 спроби) витратить ці спроби без толку.
-- **Де в коді:** `Ethereum::StateAnchorService#anchor_to_l1!` — немає `balance_check` перед `client.transact`.
-- **Потрібно:** `raise InsufficientBalanceError if eth_balance < MIN_ETH_BALANCE` (аналог `0.01 ETH`).
+**Покращення [PR #253]:** `Treasury::MonitorService` (cron кожні 15 хв) тепер моніторить баланс ETH на `ETHEREUM_ANCHOR_PRIVATE_KEY` гаманці з порогом `0.01 ETH`. При balance < threshold:
+- Prometheus gauge `ORACLE_BALANCE{network="ethereum"}` < threshold
+- `ORACLE_BALANCE_RATIO{network="ethereum"}` < 1.0
+- `EwsAlert.create(alert_type: :system_fault, severity: :critical)` — оперативне сповіщення
+
+**Залишається:** Inline guard clause в `StateAnchorService#anchor_to_l1!` (raise перед transact) ще не додано — покладаємося на proactive моніторинг.
 
 ### 🟡 BLOCKER-5: ENV-змінна `ALCHEMY_ETHEREUM_RPC_URL` не задокументована в `.env.example`
 
