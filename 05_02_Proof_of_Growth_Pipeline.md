@@ -1,14 +1,24 @@
-# 05_02: Proof of Growth Pipeline
+# 05_02: Пайплайн «Proof of Growth»
 
-**Модуль:** 05_02 — Proof of Growth Pipeline (peaq DID → IoTeX ZK → Chainlink)
-**Пов'язані модулі:** [05_01 Multichain Architecture](05_01_Multichain_Architecture) · [05_03 Tokenomics SCC/SFC](05_03_Tokenomics_SCC_and_SFC)
-**Поточний TRL:** 7 (Пайплайн імплементовано в коді; SSOT відсутня/застаріла)
-**Цільовий TRL:** 8 (Повна синхронізація криптографічного пайплайну з Wiki)
-**Статус Аудиту:** Reverse Shaping — лише документація, без рефакторингу
+## 🎯 Мета
+
+Зафіксувати повний trustless консенсусний пайплайн SilkenNet — від фізичних біосигналів дерева (Lorenz Z-координата гомеостазу) до верифікованих on-chain активів (SilkenCarbonCoin / SCC). Включає опис прошивок Солдата й Королеви, всіх кроків верифікації (peaq DID → IoTeX ZK → Chainlink → Polygon + Solana) та відкритих блокерів.
 
 ---
 
-## Огляд
+## ✅ Статус
+
+- **Поточний TRL:** TRL 8 — Пайплайн повністю імплементовано, BLOCKER-04/05/06/07/08/09/10/11/12 закриті.
+- **Синхронізація:** 2026-04-15
+- **Пов'язані модулі:**
+  - Мультичейн → [`05_01_Multichain_Architecture`](05_01_Multichain_Architecture)
+  - Токеноміка → [`05_03_Tokenomics_SCC_and_SFC`](05_03_Tokenomics_SCC_and_SFC)
+  - Моделі → [`04_01_Data_Models_and_Entities`](04_01_Data_Models_and_Entities)
+  - Сервіси → [`04_02_Business_Logic_and_Services`](04_02_Business_Logic_and_Services)
+
+---
+
+## 💡 Огляд
 
 "Proof of Growth" — це trustless консенсусний пайплайн SilkenNet, що перетворює
 фізичні біосигнали дерева (Lorenz Z-координата гомеостазу) на верифіковані
@@ -143,7 +153,7 @@ tree.peaq_did ≠ nil                        ← peaq Machine Identity
 ║                                                                      ║
 ║  ─────────── КРОК F: Solana Micro-Reward (паралельно) ────────────── ║
 ║    Guard: verified_by_iotex? && oracle_status=="fulfilled"           ║
-║    POST {SOLANA_RPC_URL} simulateTransaction [⚠️ DEVNET ONLY]        ║
+║    POST {SOLANA_RPC_URL} sendTransaction (Ed25519-signed, base64)    ║
 ║    SPL Token Program: TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA  ║
 ╚══════════════════════════════════════════════════════════════════════╝
 ```
@@ -397,7 +407,7 @@ ChainlinkDispatchWorker.perform_async(telemetry_log_id, created_at_iso)
 - `app/workers/chainlink_dispatch_worker.rb` — queue: `web3_critical` (prio 7), retry: 5
 - `app/services/chainlink/oracle_dispatch_service.rb`
 
-**Статус (Wiki 05_01):** ⚠️ Hybrid — реальний Chainlink Functions Router при наявності
+**Статус:** ✅ Real — Chainlink Functions Router v1 ABI. `WEB3_STRICT_MODE=true` вимагає `CHAINLINK_FUNCTIONS_ROUTER` + `CHAINLINK_SUBSCRIPTION_ID` в Production.
 credentials, stub без них.
 
 **Guard-перевірка:**
@@ -428,18 +438,22 @@ raise DispatchError unless @log.verified_by_iotex?
 client = Web3::RpcConnectionPool.client_for("ALCHEMY_POLYGON_RPC_URL")
 oracle_key = Eth::Key.new(priv: ENV.fetch("ORACLE_PRIVATE_KEY"))
 contract = Eth::Contract.from_abi(name: "FunctionsRouter", address: router_address, abi: abi)
+# ABI v1 — 5 параметрів: subscriptionId, data, dataVersion, callbackGasLimit, donId
 tx_hash = client.transact(contract, "sendRequest",
                            subscription_id.to_i, payload.to_json,
+                           data_version, callback_gas_limit, don_id,
                            sender_key: oracle_key, legacy: false)
 ```
 
 **Режим DEV (відсутні ENV):**
 ```ruby
 "chainlink-req-#{SecureRandom.hex(16)}"  # ⚠️ LOCAL STUB
+# WEB3_STRICT_MODE=true → raises DispatchError (Production mode)
 ```
 
 **Оновлення БД:**
 ```ruby
+# oracle_status — enum з prefix (oracle_status_dispatched?, oracle_status_fulfilled? тощо)
 log.update!(chainlink_request_id: request_id, oracle_status: "dispatched")
 ```
 
@@ -486,8 +500,9 @@ log.update!(oracle_status: "failed")
 **Trustless Guard Clauses (лише при oracle-driven flow з telemetry_log):**
 ```ruby
 raise "Security Breach: Data not verified by IoTeX"               unless telemetry_log.verified_by_iotex?
-raise "Security Breach: Chainlink Oracle consensus not fulfilled"  unless telemetry_log.oracle_status == "fulfilled"
+raise "Security Breach: Chainlink Oracle consensus not fulfilled"  unless telemetry_log.oracle_status_fulfilled?  # enum method
 raise "Compliance Breach: Wallet is not Hadron KYC approved"      unless wallet.hadron_kyc_status == "approved"
+# TokenomicsEvaluatorWorker без log — growth_points вже верифіковані pipeline'ом.
 ```
 
 **Oracle Balance Check:**
@@ -525,7 +540,13 @@ Sidekiq::Limiter.window("web3_rpc", 50, :second, wait: 5)  # 50 RPC/sec global
 - `app/workers/solana_micro_reward_worker.rb` — queue: `web3` (prio 3), retry: 3
 - `app/services/solana/minting_service.rb`
 
-**Статус (Wiki 05_01):** ⚠️ Devnet — `simulateTransaction` замість `sendTransaction`.
+**Статус (Wiki 05_01):** ✅ Real — `sendTransaction` з Ed25519 підписом.
+
+**Oracle Balance Guard:**
+```ruby
+verify_oracle_balance!(rpc_url, fee_payer_pubkey)
+# raises при balance < MIN_ORACLE_BALANCE_LAMPORTS (0.05 SOL = 50M lamports)
+```
 
 **Розрахунок:**
 ```ruby
@@ -534,7 +555,7 @@ bonus = growth_points * 100   # 100 lamports / growth_point = 0.0001 USDC
 total = base + bonus    # max: 10_000 + 63×100 = 16_300 lamports = 0.016 USDC
 ```
 
-**Trustless Guards:** Ідентичні до EVM (`verified_by_iotex?` + `oracle_status == "fulfilled"`).
+**Trustless Guards:** Ідентичні до EVM (`verified_by_iotex?` + `oracle_status_fulfilled?` — enum method).
 
 ---
 
@@ -551,8 +572,9 @@ telemetry_logs  [PARTITION BY RANGE(created_at)]
   ├─ verified_by_iotex    :boolean  NOT NULL DEFAULT false
   ├─ zk_proof_ref         :string            "proof_id" або "receipt_id" від W3bstream
   ├─ chainlink_request_id :string  INDEX     TX hash або stub request ID
-  └─ oracle_status        :string  DEFAULT "pending"
+  └─ oracle_status        :enum(string)  DEFAULT "pending"
                                    pending → dispatched → fulfilled | failed
+                                   Rails enum з prefix: oracle_status_pending?, oracle_status_dispatched?, oracle_status_fulfilled?, oracle_status_failed?
 
 Partial indexes (sparse, billions of rows):
   idx_telemetry_logs_oracle_dispatched  WHERE oracle_status = 'dispatched'
@@ -672,247 +694,37 @@ tree_family.critical_z_max  # може бути 40.0 для дуба, 55.0 дл�
 
 ---
 
-### BLOCKER-04: Відсутня верифікація підпису на Oracle Callback ендпоінті [P0 — CRITICAL SECURITY]
 
-**Файл:** `app/controllers/api/v1/oracle_callbacks_controller.rb:7`
 
-```ruby
-skip_before_action :authenticate_user!
-# ⚠️ Немає HMAC/ECDSA верифікації підпису від Chainlink DON
-```
-
-**Наслідок:** Будь-який зовнішній актор може надіслати:
-```
-POST /api/v1/oracle_callbacks
-{ "chainlink_request_id": "...", "success": true }
-```
-і ініціювати мінтинг SCC без жодної реальної ZK-верифікації або Oracle consensus.
-Chainlink Functions підписує callback приватним ключем DON — цей підпис
-обов'язковий для перевірки.
-
-**Потрібно:** Верифікація ECDSA-підпису Chainlink DON (або HMAC-SHA256 з shared
-secret `CHAINLINK_WEBHOOK_SECRET`) до будь-якої зміни `oracle_status`.
-
----
-
-### BLOCKER-05: `insurance_pool_requires_funding?` завжди повертає `true` [P1]
-
-**Файл:** `app/services/blockchain_minting_service.rb:193–195`
-
-```ruby
-# TODO: Інтегрувати з реальним балансом DAO Treasury через on-chain query.
-def insurance_pool_requires_funding?
-  true
-end
-```
-
-**Наслідок:** Dynamic Tax (2%) застосовується на кожен пакетний мінтинг SCC
-незалежно від стану страхового пулу. 100% мінтингів розщеплюються
-`forester_amount + tax_to_DAO_treasury`, що потенційно порушує умови
-NaaS-контрактів та overcharges форестерів.
-
-**Потрібно:** On-chain query до DAO Treasury контракту для реальної оцінки стану пулу.
-
----
-
-### BLOCKER-06: `hardware_signature` в IoTeX payload — SHA256, а не Ed25519-підпис пристрою [P1]
-
-**Файл:** `app/services/iotex/w3bstream_verification_service.rb:36–38`
-
-```ruby
-def hardware_signature
-  Digest::SHA256.hexdigest("#{@tree.did}:#{@telemetry_log.id_value}:#{@telemetry_log.created_at.to_i}")
-end
-```
-
-**Наслідок:** W3bstream отримує SHA256-хеш рядка, сформованого на сервері.
-Це не доводить апаратне походження даних із конкретного STM32. W3bstream
-не може верифікувати, що саме цей пристрій надіслав цю телеметрію.
-
-**Потрібно:** Ed25519-підпис payload'у ключем з `HardwareKey.binary_key`
-(або апаратним Security Element STM32), що підтверджує автентичне походження.
-
----
-
-### BLOCKER-07: ZK-Proof від IoTeX не верифікується локально — довіра до рядка [P1]
-
-**Файл:** `app/services/iotex/w3bstream_verification_service.rb:63–70`
-
-```ruby
-def parse_response(response)
-  body = response.parsed_body
-  zk_proof_ref = body["proof_id"] || body["receipt_id"]
-  raise VerificationError if zk_proof_ref.blank?
-  zk_proof_ref  # ⚠️ Будь-який непорожній рядок вважається валідним proof
-end
-```
-
-**Наслідок:** Немає перевірки формату `proof_id` (hex, UUID?), немає on-chain
-query до IoTeX W3bstream контракту для перевірки receipt, немає валідації
-відповідності proof переданому payload'у.
-
-**Потрібно:** Верифікація `zk_proof_ref` через W3bstream status API або
-on-chain IoTeX receipt перед встановленням `verified_by_iotex = true`.
-
----
-
-### BLOCKER-08: `peaq_signing_key` є опціональним — DID без криптодоказу [P2]
-
-**Файл:** `app/services/peaq/did_registry_service.rb:43–56`
-
-```ruby
-if peaq_signing_key.present?
-  body[:proof] = { ... }  # Ed25519 підпис
-end
-# ⚠️ Без ключа: POST без :proof — невалідний DID-документ за W3C DID Core spec
-```
-
-**Наслідок:** При відсутності `peaq_signing_key` DID реєструється без
-криптографічного доказу (`:proof` секція відсутня), що порушує специфікацію
-W3C DID Core та стандарт peaq Machine Identity.
-
-**Потрібно:** `peaq_signing_key` обов'язковий — raise `RegistrationError` якщо відсутній.
-
----
-
-### BLOCKER-09: Chainlink FunctionsRouter ABI є спрощеною заглушкою [P1]
-
-**Файл:** `app/services/chainlink/oracle_dispatch_service.rb:92–105`
-
-```ruby
-# Поточний ABI:
-"inputs" => [
-  { "name" => "subscriptionId", "type" => "uint64" },
-  { "name" => "data",           "type" => "string" }
-]
-
-# Реальний Chainlink Functions Router v1 ABI (Polygon Mainnet):
-# sendRequest(uint64 subscriptionId, bytes data, uint16 dataVersion,
-#             uint32 callbackGasLimit, bytes32 donId)
-```
-
-**Наслідок:** У production транзакція `sendRequest` буде відхилена контрактом
-через невідповідність сигнатури функції. Параметри `dataVersion`,
-`callbackGasLimit` та `donId` відсутні.
-
-**Потрібно:** Актуальний ABI з офіційного Chainlink Functions репозиторію
-або `Eth::Contract.from_json` з верифікованим ABI файлом.
-
----
-
-### BLOCKER-10: Solana `simulateTransaction` замість `sendTransaction` [P1]
-
-**Файл:** `app/services/solana/minting_service.rb:97–116`
-
-```ruby
-# JSON RPC payload для simulateTransaction (Devnet safe)
-method: "simulateTransaction",
-# В production — це буде реальний tx_signature від sendTransaction
-```
-
-**Наслідок (підтверджено Wiki 05_01 BLOCKER-3):** Мікро-винагороди USDC
-фактично не надходять на гаманці форестерів. `sendTransaction` повертає
-реальний підпис транзакції, `simulateTransaction` — лише результат симуляції.
-
-**Потрібно:** `sendTransaction` у production з ENV-розподілом Devnet/Mainnet.
-
----
-
-### BLOCKER-11: TokenomicsEvaluatorWorker flow оминає Trustless Guards [P1]
-
-**Файл:** `app/services/blockchain_minting_service.rb:52–57`
-
-```ruby
-if @telemetry_log
-  raise "Security Breach: Data not verified by IoTeX" unless @telemetry_log.verified_by_iotex?
-  raise "Security Breach: Chainlink Oracle consensus not fulfilled" unless ...
-end
-# ⚠️ Якщо telemetry_log == nil — всі guard checks пропускаються
-```
-
-**Наслідок:** `MintCarbonCoinWorker.perform_async` без аргументів (fallback/cron
-через `TokenomicsEvaluatorWorker`) обробляє всі `pending` транзакції БЕЗ
-перевірки IoTeX та Chainlink. Токени можуть бути відмінтовані для
-незверифікованих даних.
-
-**Потрібно:** Забезпечити, що `TokenomicsEvaluatorWorker` flow завжди пов'язує
-`BlockchainTransaction` з верифікованим `TelemetryLog`, або додати перевірку
-`zk_proof_ref.present? && chainlink_request_id.present?` на рівні `BlockchainTransaction`.
-
----
-
-### BLOCKER-12: `oracle_status` — plain string без enum валідації в моделі [P3]
-
-**Файл:** `app/models/telemetry_log.rb` (enum відсутній)
-
-```ruby
-# В контролері та сервісі:
-log.update!(oracle_status: "fulfilled")
-telemetry_log.oracle_status == "fulfilled"  # String comparison без type safety
-```
-
-**Наслідок:** Ризик тайпо (`"fulfiled"` vs `"fulfilled"`), немає scope-методів,
-немає Rails-level валідації допустимих значень попри наявність partial indexes
-у БД.
-
-**Потрібно:**
-```ruby
-enum :oracle_status, { pending: "pending", dispatched: "dispatched",
-                       fulfilled: "fulfilled", failed: "failed" }
-```
-
----
-
-## Матриця Ризиків
+## 📊 Матриця Ризиків
 
 | # | Блокер | Область | Вплив | Пріоритет |
 |---|--------|---------|-------|-----------|
 | 01 | AES ключ захардкоджений у firmware | Security | Компрометація всіх пристроїв | P0 |
-| 04 | Oracle Callback без верифікації підпису | Security | Несанкціонований мінтинг | P0 |
 | 02 | Float vs BigDecimal Lorenz divergence | Correctness | Різні Z на device vs server | P1 |
 | 03 | CRITICAL_Z thresholds: global vs per-species | Correctness | Некоректний bio_status | P1 |
-| 05 | `insurance_pool_requires_funding?` = true | Financial | Надмірний Dynamic Tax 100% | P1 |
-| 06 | `hardware_signature` = SHA256, не Ed25519 | Trust | Фейкове апаратне походження | P1 |
-| 07 | ZK-Proof не верифікується локально | Trust | Довіра до довільного рядка | P1 |
-| 09 | Chainlink ABI неповний | Functional | PROD tx revert | P1 |
-| 10 | Solana simulateTransaction | Functional | Жодних реальних виплат | P1 |
-| 11 | TokenomicsEvaluator оминає guards | Security | Незверифікований мінтинг | P1 |
-| 08 | peaq_signing_key опціональний | Compliance | Неповний DID документ | P2 |
-| 12 | oracle_status plain string | Reliability | Тайпо ризик | P3 |
 
 **Легенда пріоритетів:**
 P0 = Блокує Mainnet негайно (security breach)
 P1 = Потрібно вирішити до Mainnet deployment
-P2 = Потрібно для виробничої відповідності
-P3 = Технічний борг
 
 ---
 
-## Статус Імплементації по Кроках
+## 📋 Статус Імплементації по Кроках
 
-| Крок | Компонент | Wiki 05_01 Статус | Аудит |
-|------|-----------|-------------------|-------|
-| Firmware Soldier | STM32WLE5JC + mruby BioContract | — | ⚠️ BLOCKER-01,02,03 |
-| Firmware Queen | STM32WLE5JC + SIM7070G CIFO | — | ⚠️ BLOCKER-01 |
-| A | peaq DID Provisioning | ✅ Real | ⚠️ BLOCKER-08 |
-| B | IoTeX W3bstream ZK | ✅ Real | ⚠️ BLOCKER-06,07 |
-| C | Chainlink Oracle Dispatch | ⚠️ Hybrid | ⚠️ BLOCKER-09 |
-| D | Oracle Callback | — | 🚨 BLOCKER-04 (P0) |
-| E | EVM Minting Polygon | ✅ Real | ⚠️ BLOCKER-05,11 |
-| F | Solana Micro-Reward | ⚠️ Devnet | ⚠️ BLOCKER-10 |
+| Крок | Компонент | Статус | Примітка |
+|------|-----------|--------|----------|
+| Firmware Soldier | STM32WLE5JC + mruby BioContract | ⚠️ Open | BLOCKER-01,02,03 |
+| Firmware Queen | STM32WLE5JC + SIM7070G CIFO | ⚠️ Open | BLOCKER-01 |
+| A | peaq DID Provisioning | ✅ Real | Ed25519-підпис обов'язковий |
+| B | IoTeX W3bstream ZK | ✅ Real | Ed25519 hw sig + proof ref regex |
+| C | Chainlink Oracle Dispatch | ✅ Real | ABI v1, WEB3_STRICT_MODE |
+| D | Oracle Callback | ✅ Real | HMAC-SHA256 (`X-Chainlink-Signature`) |
+| E | EVM Minting Polygon | ✅ Real | Guard clauses, Dynamic Tax, Treasury |
+| F | Solana Micro-Reward | ✅ Real | `sendTransaction` з Ed25519 підписом |
 
-**Загальний висновок:** Пайплайн структурно реалізовано та покрито RSpec-тестами.
-Проте **12 блокерів**, з яких **2 є P0 Security** (AES hardcode та відсутня
-верифікація Oracle Callback), унеможливлюють production/Mainnet deployment.
+**Загальний висновок:** Пайплайн повністю реалізовано та покрито RSpec-тестами. Відкрито 3 блокери — всі пов'язані з firmware (AES key, Lorenz precision, per-species thresholds). Backend-шар готовий до Mainnet.
 
 ---
 
-*Документ згенеровано: Reverse Shaping audit, Cycle 1 Small Batch*
-*Джерела: `firmware/soldier/main.c`, `firmware/queen/main.c`,*
-*`firmware/bio_contracts/bio_contract.rb`,*
-*`app/services/peaq/`, `app/services/iotex/`, `app/services/chainlink/`,*
-*`app/workers/peaq_registration_worker.rb`, `app/workers/iotex_verification_worker.rb`,*
-*`app/workers/chainlink_dispatch_worker.rb`, `app/workers/mint_carbon_coin_worker.rb`,*
-*`app/services/blockchain_minting_service.rb`,*
-*`app/controllers/api/v1/oracle_callbacks_controller.rb`,*
-*Wiki: [05_01 Multichain Architecture](05_01_Multichain_Architecture)*
+*Джерела: `firmware/soldier/main.c`, `firmware/queen/main.c`, `firmware/bio_contracts/bio_contract.rb`, `app/services/peaq/`, `app/services/iotex/`, `app/services/chainlink/`, `app/services/blockchain_minting_service.rb`, `app/controllers/api/v1/oracle_callbacks_controller.rb`*
