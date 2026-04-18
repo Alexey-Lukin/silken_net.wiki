@@ -503,8 +503,8 @@
   - [ ] Супруненко (ПЗАС) — PN-verification, Convolution Method
   - [ ] Онищенко (Декан) — stochastic B&B, Petri nets
   - [ ] Ярмілко — Embedded Systems, ECDH key exchange
-  - [ ] Порублів — Discrete Math, reliability
-  - [ ] Косенук — RF/FEC/compliance
+  - [ ] Порубльов — Discrete Math, reliability
+  - [ ] Косенюк — RF/FEC/compliance
   - [ ] Бушин — CNN/BSP/DMLS physics
   - [ ] Осауленко — Portfolio management
   - [ ] Любченко — GA/Neural Networks
