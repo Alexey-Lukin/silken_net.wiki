@@ -12,7 +12,7 @@
 
 _Фундаментальні правила роботи екосистеми та системні шари._
 
-- [00\_01\_System\_Architecture\_and\_Layers](00_01_System_Architecture_and_Layers.md) (7 рівнів: від Hardware до Ethereum L1 Finality)
+- [00_01_System_Architecture_and_Layers](00_01_System_Architecture_and_Layers.md) (7 рівнів: від Hardware до Ethereum L1 Finality)
 - [00\_02\_Project\_Vision\_and\_Roadmap](00_02_Project_Vision_and_Roadmap.md) (Місія та фази масштабування)
 - [00\_03\_AI\_Native\_Concurrent\_Engineering](00_03_AI_Native_Concurrent_Engineering.md) (Парадигма управління та TRL)
 
