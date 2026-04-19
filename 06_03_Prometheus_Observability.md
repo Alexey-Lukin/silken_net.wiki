@@ -1,539 +1,611 @@
-# 06_03: Спостережуваність Prometheus (Метрики, Grafana, Alerting)
+# 10_02 — Action Plan Tracker (Залишок робіт)
 
-## 🎯 Мета
-
-Зафіксувати стек спостережуваності (Observability): які інструменти збору помилок (Sentry) та метрик (Prometheus) реально імплементовані в коді, які кастомні бізнес-метрики збираються, і чи існує конфігурація для їх збору та візуалізації (Prometheus Server, Grafana).
-
-Документ чітко розділяє три шари спостережуваності:
-
-| Шар | Інструмент | Статус |
-|-----|------------|--------|
-| **APM / Error Tracking** | Sentry | ✅ Реалізовано в коді |
-| **Time-series / Metrics** | Prometheus (`prometheus-client`) + Grafana Alloy | ✅ `/metrics` endpoint існує, ✅ Alloy scrapes + remote_write → Grafana Cloud |
-| **Logs** | GCP Cloud Logging + Structured JSON | ✅ Реалізовано (WARNING+, JSON з Sentry correlation) |
-| **Visualization** | Grafana Cloud | ✅ **Доступна через SaaS (дашборди — операційна задача)** |
-| **Alerting** | Grafana Cloud Alerting | ✅ **Доступний через SaaS (правила — операційна задача)** |
+> **Створено:** 2026-04-18 (Аудит 35 документів `00_00` → `09_03`)
+> **Останнє оновлення:** 2026-04-19 Сесія 10 (Очищення трекера)
+> **Принцип:** Цей документ містить ТІЛЬКИ незавершені задачі. Виконана робота задокументована у відповідних docs (`00_00` → `10_01`).
 
 ---
 
-## ✅ Статус
+## 🛣️ Software / Backend / DevOps
 
-- **Поточний TRL:** TRL 6 — бібліотеки встановлені, 10 кастомних метрик реалізовані та інструментовані, структуровані JSON-логи активні; Grafana Alloy sidecar налаштований для scrape + remote_write до Grafana Cloud (BLOCKERs 1-3 вирішені); TRL 7 підтверджується після першого реального деплою з метриками в Grafana Cloud
-- **Пов'язані модулі:**
-  - Розгортання → [`06_01_Deployment_Kamal_Terraform`](06_01_Deployment_Kamal_Terraform)
-  - Akash → [`06_02_Akash_Network_Integration`](06_02_Akash_Network_Integration)
-  - Бізнес-логіка → [`04_02_Business_Logic_and_Services`](04_02_Business_Logic_and_Services)
+#### S1.1 — GitHub Secrets заповнення
+- **P0** | `06_01` | Блокує весь CI/CD pipeline
+- **Опис:** 12 критичних секретів не встановлені: `GCP_SA_KEY`, `DATABASE_PASSWORD`, `DATABASE_URL`, `SSH_PRIVATE_KEY`, тощо
+- [ ] Створити список необхідних секретів (checklist)
+- [ ] Заповнити GitHub repository secrets
+- [ ] Верифікувати CI pipeline проходить
 
----
+#### S1.5 — Kamal IP placeholders
+- **P2** | `06_01` | Операційна задача після `terraform apply`
+- **Опис:** `192.168.0.1` та `<CANOPY_SERVER_IP>` — плейсхолдери в Kamal config
+- [ ] Підставити реальні IP після `terraform apply`
+- [ ] Верифікувати Kamal deploy з реальними IP
 
-## 🛑 Блокери
+#### S2.1 — Верифікація метрик після deploy
+- **P0** | `06_03`
+- **Опис:** `/metrics` endpoint працює (10+ метрик), скрейпиться Grafana Alloy sidecar → Grafana Cloud. Інфраструктура налаштована (prometheus.rb, middleware, Alloy sidecar, Terraform vars). Потрібна верифікація після першого Akash deploy
+- [ ] Верифікувати що метрики збираються (після першого Akash deploy)
 
-> Без вирішення цих пунктів система летить "наосліп" у Mainnet.
+#### S2.2 — Grafana Cloud dashboards
+- **P0** | `06_03` | Операційна задача в Grafana Cloud UI
+- **Опис:** Grafana Cloud SaaS — метрики доступні, дашборди створюються в UI
+- [ ] Dashboard: Sidekiq queues (9 черг, size + latency)
+- [ ] Dashboard: Web3 RPC errors by network
+- [ ] Dashboard: Telemetry ingest rate + fraud detection
+- [ ] Dashboard: Treasury / Oracle balance monitoring
+- [ ] Dashboard: Database connection pool stats
 
-### ✅ BLOCKER-1: Prometheus Server — вирішено через Grafana Cloud SaaS (OBS.1)
+#### S2.3 — Grafana Cloud alerting rules
+- **P0** | `06_03` | Операційна задача в Grafana Cloud UI
+- **Опис:** Grafana Cloud Alerting замінює потребу в self-hosted Alertmanager
+- [ ] Alert: `web3_critical` queue depth > 100
+- [ ] Alert: `silkennet_telemetry_fraud_detected_total` rate > 0
+- [ ] Alert: `silkennet_rpc_errors_total` rate > 10/min
+- [ ] Alert: Oracle balance < threshold
+- [ ] Alert: Sidekiq queue latency > 5 min
+- [ ] Налаштувати notification channel (Slack / Email / PagerDuty)
 
-**Статус:** ✅ Вирішено. Grafana Alloy sidecar (`alloy` сервіс в Akash SDL) скрейпить `/metrics` endpoint кожні 15 секунд і пушить метрики в Grafana Cloud через Prometheus remote_write.
+#### ✅ S2.4 — RSpec тести для Prometheus метрик (Виконано)
+- **P1** | `06_03` | Потребує PostgreSQL
+- **Опис:** 5 нових метрик реалізовано та інструментовано. Задокументовано в `06_03` розділ 2.4. RSpec тести додано.
+- [x] Додати RSpec тести для нових метрик
+- **Результат:** 22 тести в `spec/initializers/prometheus_spec.rb` (реєстрація, інкрементування, доступність констант) + 14 тестів в worker specs (SLASHING_EVENTS_TOTAL, OTA_CHUNKS_SENT_TOTAL, EWS_ALERTS_TOTAL, ORACLE_DISPATCH_DURATION, COAP_PACKETS_RECEIVED_TOTAL)
 
-Замість розгортання self-hosted Prometheus Server, обрано SaaS підхід:
-- **Grafana Alloy** (`grafana/alloy:latest`) — легковажний agent, 3-й мікросервіс в Akash SDL (поряд з `web` та `job`)
-- **Scrape**: `web:80/metrics` по внутрішній мережі Akash (Basic Auth)
-- **Push**: `prometheus.remote_write` → Grafana Cloud endpoint (HTTPS)
-- **Config**: `deploy/akash/config.alloy` (River format), кодується в Base64 через Terraform `filebase64()` і передається як ENV
+#### ✅ S3.1 — Guard clause RSpec тести (Виконано)
+- **P1** | `04_02` | Аудит завершено, тести додано
+- **Опис:** Аудит завершено. Архітектура коректна by design (задокументовано в `04_02`). Oracle-driven flow: IoTeX + Chainlink guards ENFORCED. Batch emission: guards bypassed intentionally. `hadron_kyc_status` завжди перевіряється
+- [x] Додати RSpec тести для обох сценаріїв (oracle-driven + batch emission)
+- **Результат:** 20+ тестів у `spec/services/blockchain_minting_service_spec.rb` (oracle-driven guard clauses, batch emission bypass, Hadron KYC enforcement у обох flow, Prometheus метрики при guard rejection) + 8 тестів у `spec/workers/iotex_verification_worker_spec.rb` та `spec/workers/chainlink_dispatch_worker_spec.rb`
 
-```
-Grafana Alloy (Akash) ──scrapes──→ Rails web:80/metrics (кожні 15s, Basic Auth)
-      │
-      └──remote_write──→ Grafana Cloud (Prometheus endpoint, HTTPS)
-                              │
-                              ├──→ Grafana Dashboards (PromQL)
-                              └──→ Grafana Alerting (правила алертів)
-```
+#### S3.2 — dClimate Real API verification
+- **P1** | `05_01` | Сервіс реалізований, потрібна staging верифікація
+- **Опис:** `Dclimate::VerificationService` реалізований з реальним API (NASA FIRMS через dClimate). Fire detection (FRP ≥ 10 MW, confidence ≥ 50%), cloud obscuration fallback, metadata extraction — все працює. Потрібна верифікація з реальним ключем
+- [ ] Верифікувати з реальним API ключем в staging
+- [ ] End-to-end тест з `DclimateVerificationWorker`
 
-**Файли:**
-- `deploy/akash/config.alloy` — конфігурація Alloy (scrape + remote_write)
-- `deploy/akash/deploy.yaml` / `deploy.yaml.tpl` — `alloy` сервіс (0.5 CPU, 512Mi RAM)
-- `terraform/akash/variables.tf` — 5 нових змінних (Grafana Cloud credentials)
-- `terraform/akash/main.tf` — `filebase64()` для config injection
+#### S3.3 — PuroEarth REST API інтеграція
+- **P1** | `05_01`, `05_03` | On-chain anchoring є, REST API — TODO
+- **Опис:** `PuroEarth::PassportService` реалізований. SHA-256 payload hashing + Polygon anchoring працює. Потрібна інтеграція з реальним Puro.earth REST API (поточно: тільки on-chain anchoring)
+- [ ] Інтеграція з реальним Puro.earth API
+- [ ] Верифікувати end-to-end flow: мертве дерево → `MaintenanceRecord` → passport → on-chain
 
----
+#### S3.5 — Subgraph contract address
+- **P2** | `05_03` | Блокує deploy subgraph
+- **Опис:** SFC events (ForestMinted, GovernanceSlashed) додано до subgraph. Задокументовано в `05_03` розділ Subgraph. Але contract address — placeholder
+- [ ] ⚠️ Замінити placeholder `0x0000...0000` на реальну адресу SFC контракту у `subgraph.yaml`
 
-### ✅ BLOCKER-2: Grafana — вирішено через Grafana Cloud SaaS (OBS.1)
+#### INF.2 — Docker image registry для Akash providers
+- **P2** | `06_02` BLOCKER-4
+- **Опис:** SDL reference `europe-west1-docker.pkg.dev/.../silken_net:latest`. Akash providers без GCP credentials → pull fails "unauthorized"
+- [ ] Mirror image до Docker Hub або GHCR (public або з token)
+- [ ] Оновити SDL image reference
+- [ ] CI workflow для автоматичного mirror
 
-**Статус:** ✅ Вирішено. Grafana Cloud надає повнофункціональні дашборди та PromQL-запити.
+#### INF.3 — TLS termination
+- **P2** | `06_02` BLOCKER-5
+- **Опис:** SDL відкриває HTTP (port 80), CoAP UDP (5683), та port 443 (додано Сесія 6). Але TLS termination не налаштовано. Browsers block WebSocket from HTTPS → HTTP
+- [ ] Налаштувати TLS (Akash ingress `*.ingress.akash.pub` або Cloudflare)
 
-Метрики, що надходять через remote_write від Alloy sidecar, автоматично доступні в Grafana Cloud для побудови дашбордів. Залишається операційна задача: створити конкретні дашборди в Grafana Cloud UI.
+#### S4.3 — Akash SDL secrets
+- **P3** | `06_02`
+- **Опис:** `REQUIRED_SECRET_NOT_SET` для 4 критичних змінних
+- [ ] Заповнити в `deploy/akash/deploy.yaml`
+- [ ] Верифікувати startup
 
-**Критичні дашборди (операційна задача):**
-
-| Подія | Метрика | Дашборд |
-|-------|---------|---------|
-| Alchemy RPC починає відхиляти запити | `silkennet_rpc_errors_total{network="polygon"}` | Web3 RPC Errors by Network |
-| Sidekiq `web3_critical` черга переповнюється | `silkennet_web3_queue_size{queue="web3_critical"}` | Sidekiq Queues (9 черг, size + latency) |
-| Атака підробленими DID | `silkennet_telemetry_fraud_detected_total` | Telemetry Ingest + Fraud Detection |
-| Слешинг кластерів | `silkennet_scc_slashed_total` | Treasury / Token Economics |
-
----
-
-### ✅ BLOCKER-3: Alertmanager — вирішено через Grafana Cloud Alerting (OBS.1)
-
-**Статус:** ✅ Вирішено. Grafana Cloud включає вбудовану систему алертів (Grafana Alerting), яка замінює потребу в self-hosted Alertmanager.
-
-Після створення дашбордів у Grafana Cloud — алерти налаштовуються через Grafana Alerting UI:
-- Alert rules на базі PromQL
-- Notification channels (Slack, Email, PagerDuty, Telegram)
-- Silence / mute rules
-- Escalation policies
-
-**Мінімальні алерти (операційна задача — створити в Grafana Cloud UI):**
-
-```yaml
-# Приклад правил (створюються в Grafana Cloud UI, не в коді)
-- alert: Web3QueueCritical
-  expr: silkennet_web3_queue_size{queue="web3_critical"} > 500
-  for: 5m
-  annotations:
-    summary: "Критична Web3 черга переповнена — мінтинг SCC заблокований"
-
-- alert: TelemetryIngestDown
-  expr: rate(silkennet_telemetry_processed_total[10m]) == 0
-  for: 10m
-  annotations:
-    summary: "Телеметрія з дерев зупинилась — CoAP/LoRa канал недоступний"
-
-- alert: RpcErrorSpike
-  expr: rate(silkennet_rpc_errors_total[5m]) > 10
-  for: 2m
-  annotations:
-    summary: "RPC помилки: {{ $labels.network }} / {{ $labels.error_type }}"
-```
-
----
-
-### ✅ BLOCKER-4: `SENTRY_DSN` додано до `.kamal/secrets` (Виправлено)
-
-**Статус:** Виправлено. `SENTRY_DSN` додано до `.kamal/secrets` та `config/deploy.yml env.secret`. Для Akash деплоїв — задається в SDL env vars.
-
-Sentry тепер активний у production. Всі помилки Sidekiq, збої Web3 та виключення Rails надсилаються до Sentry.
+#### S4.5 — Multi-replica sticky sessions
+- **P3** | `06_02`
+- **Опис:** ActionCable/Turbo потребують sticky sessions при >1 репліці
+- [ ] Визначити load balancing strategy
+- [ ] Реалізувати sticky sessions або shared ActionCable adapter
 
 ---
 
-### ✅ BLOCKER-5: Усі 9 Sidekiq черг моніторяться Prometheus (Виправлено)
+## 🔧 Firmware
 
-**Статус:** Виправлено. `refresh_sidekiq_gauges` розширено для всіх 9 черг.
+### 🔴 P0 — Критичні
 
-`PrometheusCollector` middleware тепер моніторить усі 9 черг:
-```ruby
-ALL_QUEUES = %w[uplink alerts critical downlink default web3_critical web3 web3_low low]
-```
+#### FW.1 — Hardcoded AES-256 Key
+- `03_01`, `03_02`, `03_05`, `05_02` | `firmware/soldier/main.c:66-67`, `firmware/queen/main.c:81-82`
+- **Опис:** Один і той самий ключ на ВСІХ вузлах мережі. Злам одного пристрою = компрометація всієї мережі
+- **Рішення:** Per-device provisioning через HKDF, Factory Flashing pipeline
+- [ ] Дизайн HKDF key derivation protocol
+- [ ] Backend: provisioning endpoint (POST `/api/v1/provisioning/register` вже існує)
+- [ ] Firmware: змінити key storage з hardcoded → Flash-based
+- [ ] Firmware: RDP Level 2 activation як final step
+- [ ] End-to-end тест provisioning flow
 
-| Черга | Пріоритет | Воркери | Статус |
-|-------|-----------|---------|--------|
-| `uplink` | 1 (найвищий) | `UnpackTelemetryWorker` | ✅ Моніториться |
-| `alerts` | 2 | `EwsAlertWorker` | ✅ Моніториться |
-| `critical` | 3 | `SlashingProtocolWorker` | ✅ Моніториться |
-| `downlink` | 4 | `OtaTransmissionWorker` | ✅ Моніториться |
-| `default` | 5 | Агрегація, health checks | ✅ Моніториться |
-| `web3_critical` | 6 | Мінтинг, Oracle, ZK | ✅ Моніториться |
-| `web3` | 7 | Celo, Solana, peaq | ✅ Моніториться |
-| `web3_low` | 8 | L1 anchoring, KlimaDAO | ✅ Моніториться |
-| `low` | 9 (найнижчий) | Audit logging, analytics | ✅ Моніториться |
+#### FW.2 — AES-256-ECB без MAC/MIC
+- `03_05` | `firmware/soldier/main.c:747`, `firmware/queen/main.c:781`
+- **Опис:** Детерміністичний шифротекст, replay/bit-flip attacks можливі. Немає автентифікації пакетів
+- **Рішення (рекомендоване):** **AES-256-CCM** (апаратно підтримується STM32WLE5JC) з новим 24-байтним пакетом: `[DID:4][SensorData:8][FrameCounter:4][MIC:4][Reserved:4]`. Frame Counter у RTC Backup Domain як Nonce. MIC апаратно генерується CCM. Вирішує BLOCKER-2 та BLOCKER-3 одночасно
+- **Альтернативи:** AES-256-GCM, AES-256-CTR + HMAC-SHA256 MIC (4-byte suffix)
+- [ ] Верифікувати `CRYP_AES_CCM` підтримку на цільовій ревізії STM32WLE5JC
+- [ ] Дизайн 24-байтного пакету (8 байт sensor data vs поточних 16 — оптимізувати поля)
+- [ ] Firmware Soldier: CCM encrypt + Frame Counter інкремент + MIC append
+- [ ] Firmware Queen: CCM decrypt + Frame Counter validation (anti-replay)
+- [ ] Backend: оновити `TelemetryUnpackerService` для 24-байтного формату
+- [ ] LoRa airtime budget verification (24B vs 16B при SF10/DR2)
+- [ ] Тести
 
----
+#### FW.3 — Queen AT Command Blocking (~25 сек)
+- `03_01`, `03_02`
+- **Опис:** Queen "сліпа" до LoRa пакетів під час CoAP flush. Single-packet buffer — пакети втрачаються
+- **Рішення:** UART DMA interrupt-driven + ring buffer
+- [ ] Переписати `Flush_Cache_To_Rails()` на UART DMA
+- [ ] Замінити single-packet buffer на ring buffer
+- [ ] Додати CoAP response parsing (замість blind HAL_Delay)
+- [ ] Тести
 
-## ✅ Статус Імплементації
+#### FW.4 — TinyML `Run_Inference()` закоментований
+- `03_03` | `main.c:355`, `silken_net_audio_model.h` відсутній
+- **Опис:** `Run_Inference()` закоментована; model header відсутній
+- **Блокує:** Acoustic detection (chainsaw, cavitation, wind)
+- [ ] Тренування моделі (4 класи: silence/wind/cavitation/chainsaw)
+- [ ] Генерація `silken_net_audio_model.h`
+- [ ] DSP preprocessing (FFT/MFCC або вбудований у модель)
+- [ ] Verify Tensor Arena size (< 54 KB)
+- [ ] Розкоментувати `Run_Inference()`
+- [ ] Host-based тести
 
-| Компонент | Файл | Статус |
-|-----------|------|--------|
-| `sentry-ruby` gem | `Gemfile` | ✅ 6.5.0 |
-| `sentry-rails` gem | `Gemfile` | ✅ 6.5.0 (auto-instruments Rails) |
-| `sentry-sidekiq` gem | `Gemfile` | ✅ 6.5.0 (auto-instruments Sidekiq) |
-| `prometheus-client` gem | `Gemfile` | ✅ 4.2.5 |
-| Sentry initializer | `config/initializers/sentry.rb` | ✅ Повністю налаштований |
-| Prometheus initializer | `config/initializers/prometheus.rb` | ✅ 5 Counters + 2 Gauges визначені |
-| `/metrics` endpoint | `app/middleware/prometheus_collector.rb` | ✅ Реалізований (IP allowlist + Basic Auth) |
-| Middleware registration | `config/application.rb` | ✅ `config.middleware.use PrometheusCollector` |
-| `SCC_MINTED_TOTAL` instrumentation | `app/services/blockchain_minting_service.rb` | ✅ Реалізовано |
-| `SCC_SLASHED_TOTAL` instrumentation | `app/services/blockchain_burning_service.rb` | ✅ Реалізовано |
-| `RPC_ERRORS_TOTAL` instrumentation | `app/workers/application_web3_worker.rb` | ✅ Реалізовано (4 точки) |
-| `TELEMETRY_PROCESSED_TOTAL` instrumentation | `app/services/telemetry_unpacker_service.rb` | ✅ Реалізовано |
-| `TELEMETRY_FRAUD_DETECTED_TOTAL` instrumentation | `app/services/telemetry_unpacker_service.rb` | ✅ Реалізовано (2 точки) |
-| Sentry context у workers | `app/workers/unpack_telemetry_worker.rb`, `app/workers/gateway_telemetry_worker.rb` | ✅ `Sentry.set_tags()` |
-| Prometheus Server | `deploy/akash/deploy.yaml` (alloy сервіс) | ✅ **Grafana Alloy sidecar → Grafana Cloud** |
-| Grafana | Grafana Cloud SaaS | ✅ **Доступна (дашборди — операційна задача)** |
-| Alertmanager | Grafana Cloud Alerting | ✅ **Доступний (правила — операційна задача)** |
-| `SENTRY_DSN` у secrets | `.kamal/secrets`, Akash SDL env | ✅ Додано |
-| Grafana Alloy config | `deploy/akash/config.alloy` | ✅ Scrape + remote_write |
-| Grafana Alloy SDL service | `deploy/akash/deploy.yaml` (`alloy` сервіс) | ✅ 0.5 CPU, 512Mi RAM |
-| Terraform Grafana Cloud vars | `terraform/akash/variables.tf` | ✅ 5 змінних (3 sensitive) |
-| Prometheus scrape config | `deploy/akash/config.alloy` | ✅ `web:80/metrics`, 15s, Basic Auth |
-| Grafana dashboards | Grafana Cloud UI | 🟡 Операційна задача |
+### 🟠 P1 — Важливі
 
----
+#### FW.5 — Lorenz Attractor: delta_t/vcap не передаються
+- `03_04`, `05_02`
+- **Опис:** Spec: `calculate_state(delta_t, vcap)`, реалізація: `calculate_state(chaos_seed, temp, acoustic)`
+- [ ] Архітектурне рішення: прийняти "snapshot" модель АБО змінити firmware inputs
+- [ ] Задокументувати рішення в `03_04`
+- [ ] Реалізувати (якщо зміна)
 
-## 🛡️ Частина I: APM — Sentry Error Tracking
+#### FW.6 — Lorenz State persistence
+- `03_04`
+- **Опис:** Стан (x,y,z) НЕ зберігається між циклами STOP2 в RTC Backup Registers
+- [ ] Зберегти (x,y,z) у RTC DR0-DR5 (3 × float → 3 × uint32_t)
+- [ ] Відновити при wakeup
+- [ ] Тести
 
-### 1.1 Gem-залежності та версії
+#### FW.7 — Float vs BigDecimal divergence
+- `05_02`
+- **Опис:** firmware `8.0/3.0 = 2.6666666666666665` vs backend BigDecimal `2.666666666666666667`
+- **Рішення:** Документувати як "by design" + tolerance band (±2.0 на Z) або integer math на firmware
+- [ ] Рішення: tolerance band АБО integer math
+- [ ] Задокументувати в `05_02` та `03_04`
+- [ ] Якщо tolerance — додати відповідний check у `SilkenNet::Attractor` (backend)
 
-```ruby
-# Gemfile
-gem "sentry-ruby"    # 6.5.0 — core SDK
-gem "sentry-rails"   # 6.5.0 — auto-instruments Rails (exceptions, breadcrumbs, performance)
-gem "sentry-sidekiq" # 6.5.0 — auto-instruments Sidekiq
-```
+#### FW.8 — CRITICAL_Z_MIN/MAX hardcoded
+- `05_02`
+- **Опис:** firmware: global 2.0/45.0 vs backend: per-species через `TreeFamily`
+- **Рішення:** OTA sync species-specific thresholds
+- [ ] Додати thresholds до OTA config payload
+- [ ] Firmware: зберігати thresholds у Flash/RTC
+- [ ] Backend: включити thresholds у OTA bytecode
 
-### 1.2 Налаштування (config/initializers/sentry.rb)
+#### FW.9 — CoAP retry logic
+- `03_02`
+- **Опис:** Після AT+CCOAPSEND: `HAL_Delay(2000)` без парсингу відповіді. ACK miss → весь кеш втрачається
+- [ ] Парсинг UART RX для `OK`/`ERROR` відповіді модему
+- [ ] Double-buffering або persistent buffer для retry
+- [ ] Configurable retry count
 
-| Параметр | Значення | Пояснення |
-|----------|----------|-----------|
-| `config.dsn` | `ENV["SENTRY_DSN"]` | Інертний без DSN (dev/test) |
-| `config.environment` | `Rails.env` | Всі environment покриваються |
-| `config.release` | `ENV["RELEASE_VERSION"]` | Версія деплою для tracking регресій |
-| `config.send_default_pii` | `false` | Zero-Trust: PII не надсилається |
-| `config.traces_sample_rate` | `0.001` (0.1%) | Контроль бюджету APM при мільярдах подій |
-| `config.background_worker_threads` | `2` | Асинхронна передача — не блокує Puma/Sidekiq |
-| `config.max_breadcrumbs` | `30` | Обмеження розміру payload |
-| `config.breadcrumbs_logger` | `[:active_support_logger, :http_logger]` | Контекст Rails + HTTP |
+#### FW.10 — Temperature-based TX deferral
+- `02_04`
+- **Опис:** При T < -15°C ESR іоністора зростає; може спричинити просадку LoRa TX
+- [ ] Додати check: якщо `temp < -15` && `vcap_voltage < 4.0V` → відкласти TX
+- [ ] Тести
 
-**Фільтрація секретів (`before_send`):**
-```ruby
-scrub_patterns = /aes_key|wallet_private_key|mnemonic|private_key|binary_payload|secret_key/i
-```
-AES-ключі, мнемоніки та бінарні payload автоматично замінюються на `[FILTERED]`.
+### 🟢 P2 — Низькопріоритетні
 
-### 1.3 Інтеграція з Sidekiq (`sentry-sidekiq`)
+#### FW.11 — Race condition: `vibration_detected`
+- `03_03` + Legacy notes
+- **Опис:** Між read та write немає атомарності (ISR vs main loop)
+- [ ] Використати NVIC-рівневу ізоляцію: `HAL_NVIC_DisableIRQ(EXTI0_IRQn)` замість `__disable_irq()` — вимикає лише п'єзо-переривання, не зупиняючи SysTick/Radio/DMA
+- [ ] Fallback: `__disable_irq()` / `__enable_irq()` якщо NVIC-підхід неможливий
+- [ ] Тести
 
-Gem `sentry-sidekiq` автоматично додає Sentry middleware до Sidekiq server middleware chain. Це означає:
-- Будь-який **необроблений виняток** у будь-якому з 31+ воркерів автоматично надсилається до Sentry.
-- Кожна Sidekiq-задача отримує власну транзакцію Sentry з метаданими: `queue`, `class`, `jid`, `args`.
-- Повторні спроби (retries) відстежуються як окремі події.
+#### FW.15 — Missing test suites: TinyML, Crypto
+- `03_03` BLOCKER-4 + codebase audit
+- **Опис:** `firmware/test/` має лише `test_soldier_logic.c` та `test_queen_logic.c`. Відсутні: тести аудіо-пайплайну (mock `Run_Inference`), тести AES-256 ECB/CBC mode switching
+- **Ризик:** Зміни в crypto або bio-contract пройдуть CI без валідації
+- `test_bio_contract.c` ✅ done (27 тестів), залишились:
+- [ ] `test_tinyml_pipeline.c` — mock Run_Inference(), 4 класи × confidence boundary
+- [ ] `test_encryption.c` — ECB/CBC switching, ECB restore, key verification
 
-**Активна Sentry-інструментація у воркерах:**
+#### FW.16 — ECB restore race condition при HAL_CRYP_Init failure
+- `03_05` BLOCKER-6
+- **Опис:** `HAL_CRYP_Init()` для restore ECB не має timeout. Якщо AES peripheral зависне (hardware defect), наступний LoRa decrypt використає CBC → garbage → data loss. Handle_CoAP_Command error path може повернутися без ECB restore
+- **Рішення:** Перевірка return code `HAL_CRYP_Init()`. При помилці — `__HAL_RCC_CRYP_FORCE_RESET()` + `__HAL_RCC_CRYP_RELEASE_RESET()` + повторна ініціалізація. Якщо невдала — `NVIC_SystemReset()` (повний перезапуск MCU)
+- [ ] Додати return-code check на `HAL_CRYP_Init()` при ECB restore
+- [ ] Додати RCC CRYP_FORCE_RESET як hard recovery path
+- [ ] Verify `hcryp.State` перед кожним Encrypt/Decrypt
+- [ ] Забезпечити ECB restore навіть на error path
 
-| Воркер | Файл | Тег |
-|--------|------|-----|
-| `UnpackTelemetryWorker` | `app/workers/unpack_telemetry_worker.rb:21` | `Sentry.set_tags(gateway_uid: ...)` |
-| `GatewayTelemetryWorker` | `app/workers/gateway_telemetry_worker.rb:17` | `Sentry.set_tags(queen_uid: ...)` |
+#### FW.17 — Key rotation mechanism (Hash Ratchet KDF)
+- `03_05` BLOCKER-5 | Після FW.1 (per-device provisioning) — future cycle
+- **Опис:** Поточна архітектура: статичний ключ при Factory Flashing. Немає механізму зміни ключа без перепрошивки всіх вузлів. Порушує GDPR/ISO 27001/NIST SP 800-57
+- **Рішення (рекомендоване — Hash Ratchet KDF):** Синхронна деривація нового ключа на обох кінцях без передачі ключа по мережі. Backend надсилає `CMD:ROTATE_KEY:<UUID>` → Queen + Soldier проганяють `K_current` через AES-KDF → `K_next`. Забезпечує Perfect Forward Secrecy (PFS)
+- [ ] Дизайн Hash Ratchet протоколу (AES-based KDF on STM32 hardware)
+- [ ] CMD:ROTATE_KEY CoAP command + OTA relay через Queen
+- [ ] Cluster-wide activation confirmation (ACK від усіх вузлів)
+- [ ] Зберігання `K_current` та `rotation_counter` у Flash/RTC Backup Domain
+- [ ] Consider ECDH/Curve25519 key exchange при provisioning (альтернатива)
 
-Ці теги дозволяють в Sentry UI фільтрувати помилки за конкретним gateway або queen UID.
+#### FW.18 — Hardcoded confidence threshold 0.80
+- `03_03` BLOCKER-6
+- **Опис:** `if (ml_confidence > 0.80)` hardcoded в Flash. Неможливо remote-tune для різних лісів/сезонів. Немає "warning" рівня (лише binary: alarm / no alarm)
+- [ ] Зберегти threshold у RTC Backup Register (updateable via OTA)
+- [ ] Дизайн dual-threshold: WARNING (0.60) → event counter; CRITICAL (0.85) → Emergency TX
 
-### 1.4 Виключені виключення (Zero Noise Policy)
+#### FW.19 — Float32 vs Float64 mruby compile flags
+- `03_04` BLOCKER-4
+- **Опис:** mruby без `MRB_USE_FLOAT` використовує double (64-bit), з прапорцем — float (32-bit). Makefile не верифікований. Різниця ±5-10 units на Z-осі після 250 ітерацій може змінити bio_status (false slashing)
+- [ ] Верифікувати mruby compile flags (`MRB_USE_FLOAT` у Makefile або mrbconf.h)
+- [ ] Додати tolerance band у `TelemetryUnpackerService` (±2.0 на Z)
+- [ ] Задокументувати результат
 
-**34 класи виключень** виключені зі Sentry, щоб уникнути alert fatigue:
+#### FW.20 — LoRa Time Sync (clock drift compensation)
+- Legacy notes | P2 (не блокує TRL 6, критичний для TRL 7+)
+- **Опис:** Дешеві кварцові резонатори / внутрішні осцилятори STM32 мають температурний дрейф. При -20°C та +40°C RTC годинник Soldier йде з різною швидкістю. За кілька місяців "час дерева" розсинхронізується з "часом бекенду" на хвилини або години. Впливає на: (1) `created_at` timestamp → partition pruning errors, (2) HMAC/nonce replay protection windows, (3) cron-like wakeup scheduling
+- **Рішення:** Протокол Time Sync через Queen downlink. Queen має точний час через LTE/NTP. Періодично Queen надсилає OTA-корекцію часу. Аналог LoRaWAN MAC command `DeviceTimeReq`
+- [ ] Firmware Queen: додати time correction у CoAP ACK або окремий downlink command
+- [ ] Firmware Soldier: прийняти та застосувати RTC correction
+- [ ] Backend: включити server UTC timestamp у downlink payload
+- [ ] Тести: перевірити drift compensation при ΔT = ±60°C
 
-| Категорія | Приклади |
-|-----------|----------|
-| Rails/Rack (очікувані HTTP) | `RoutingError`, `RecordNotFound`, `ParameterMissing` |
-| Auth/Authorization | `Pundit::NotAuthorizedError` |
-| CoAP/IoT transient | `CoapClient::Error`, `CoapClient::NetworkError` |
-| Web3 transient (Sidekiq retries обробляють) | `HTTPX::TimeoutError`, `Errno::ECONNREFUSED` |
-| Sidekiq Enterprise rate limiting | `Sidekiq::Limiter::OverLimit` |
-| Domain-specific handled errors | `Peaq::DidRegistryService::RegistrationError`, `Chainlink::OracleDispatchService::DispatchError`, та ін. |
-
-**Принцип:** Sentry отримує лише **невідомі збої** (справжні 5xx), а не очікувані операційні виключення.
-
-### 1.5 Покриття Environments
-
-| Environment | Поведінка |
-|-------------|-----------|
-| `development` | Інертний (немає `SENTRY_DSN`) |
-| `test` | Інертний (немає `SENTRY_DSN`) |
-| `canopy` (staging) | Активний при наявності `SENTRY_DSN` |
-| `production` | Активний (✅ `SENTRY_DSN` додано у `.kamal/secrets`) |
-
----
-
-## 📊 Частина II: Time-Series — Prometheus Metrics
-
-### 2.1 Gem та реєстр
-
-```ruby
-# Gemfile
-gem "prometheus-client"  # 4.2.5 — офіційний Prometheus Ruby client
-
-# config/initializers/prometheus.rb
-require "prometheus/client"
-module SilkenNet
-  module Metrics
-    REGISTRY = Prometheus::Client::Registry.new
-    # ... всі метрики визначаються тут
-  end
-end
-```
-
-### 2.2 Endpoint `/metrics`
-
-**Реалізація:** `app/middleware/prometheus_collector.rb`
-**Реєстрація:** `config/application.rb` → `config.middleware.use PrometheusCollector`
-**Формат:** Prometheus text format (Content-Type: `text/plain; version=0.0.4`)
-
-**Безпека (двошарова):**
-
-```
-Запит → /metrics
-    │
-    ├─ IP Allowlist → 403 Forbidden (якщо публічна IP)
-    │   ✓ 127.0.0.0/8 (localhost)
-    │   ✓ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 (RFC 1918)
-    │   ✓ fc00::/7 (RFC 4193 IPv6)
-    │   ✓ PROMETHEUS_ALLOWED_IPS env (custom CIDR список)
-    │
-    └─ HTTP Basic Auth → 403 Forbidden (якщо credentials невірні)
-        Лише при наявності PROMETHEUS_AUTH_USER + PROMETHEUS_AUTH_PASSWORD
-```
-
-### 2.3 Реєстр кастомних бізнес-метрик (повний)
-
-#### Counters (монотонно зростаючі)
-
-| Metric Name | Ruby Constant | Labels | Де інкрементується | Бізнес-значення |
-|-------------|--------------|--------|-------------------|-----------------|
-| `silkennet_scc_minted_total` | `SilkenNet::Metrics::SCC_MINTED_TOTAL` | `token_type` (carbon_coin, forest_coin) | `BlockchainMintingService` (рядок 162–163) | Кожен успішний мінт SCC/SFC в Polygon mempool |
-| `silkennet_scc_slashed_total` | `SilkenNet::Metrics::SCC_SLASHED_TOTAL` | — | `BlockchainBurningService` (рядок 96–97) | Кумулятивна **сума спалених токенів** (increment `by: burn_amount`, не лічильник подій) |
-| `silkennet_rpc_errors_total` | `SilkenNet::Metrics::RPC_ERRORS_TOTAL` | `network`, `error_type` (timeout, connection) | `ApplicationWeb3Worker` (4 точки: рядки 76, 80, 84, 88) | Кожна RPC-помилка по всіх 12 блокчейн-мережах |
-| `silkennet_telemetry_processed_total` | `SilkenNet::Metrics::TELEMETRY_PROCESSED_TOTAL` | — | `TelemetryUnpackerService` (рядок 154) | Кожен успішно оброблений telemetry chunk |
-| `silkennet_telemetry_fraud_detected_total` | `SilkenNet::Metrics::TELEMETRY_FRAUD_DETECTED_TOTAL` | — | `TelemetryUnpackerService` (рядки 79, 87) | Відхилені пакети (sensor noise, unknown DID, tamper) |
-
-#### Gauges (поточне значення — оновлюються при кожному scrape)
-
-| Metric Name | Ruby Constant | Labels | Де оновлюється | Бізнес-значення |
-|-------------|--------------|--------|----------------|-----------------|
-| `silkennet_sidekiq_queue_size` | `SilkenNet::Metrics::SIDEKIQ_QUEUE_SIZE` | `queue` (всі 9 черг) | `PrometheusCollector#refresh_sidekiq_gauges` | Поточна кількість задач у кожній Sidekiq черзі |
-| `silkennet_sidekiq_queue_latency_seconds` | `SilkenNet::Metrics::SIDEKIQ_QUEUE_LATENCY` | `queue` (всі 9 черг) | `PrometheusCollector#refresh_sidekiq_gauges` | Вік найстарішої задачі в черзі (секунди) |
-
-**Підсумок реєстру: 5 Counters + 2 Gauges = 7 кастомних метрик (всі 9 черг покриті).**
-
-### 2.4 Реалізовані додаткові метрики (Sprint 2, S2.4)
-
-5 нових метрик зареєстровані в `config/initializers/prometheus.rb` та інструментовані у відповідних воркерах:
-
-| Metric Name | Тип | Воркер | Labels |
-|-------------|-----|--------|--------|
-| `silkennet_slashing_events_total` | Counter | `BurnCarbonTokensWorker` | `reason` |
-| `silkennet_ota_chunks_sent_total` | Counter | `OtaTransmissionWorker` | `firmware_version` |
-| `silkennet_ews_alerts_total` | Counter | `DclimateVerificationWorker` | `alert_type` |
-| `silkennet_oracle_dispatch_duration_seconds` | Histogram | `ChainlinkDispatchWorker` | — |
-| `silkennet_coap_packets_received_total` | Counter | `UnpackTelemetryWorker` | `status` |
-
-**Підсумок реєстру: 10 кастомних метрик (7 оригінальних + 5 нових = 10: 7 counters + 1 histogram + 2 gauges).**
-
-### 2.5 Відсутні метрики (залишкові прогалини)
-
-| Компонент | Відсутня метрика | Бізнес-ризик |
-|-----------|-----------------|--------------|
-| `ChainlinkOracleWorker` | `oracle_dispatch_latency_seconds` — деталізація по мережах | Час відповіді оракула per-network невідомий |
-| Всі Lorenz-обчислення | `lorenz_computation_duration_seconds` | Час обчислення атрактора невідомий |
+#### FW.21 — Edge data aggregation (RAM-aware Soldier)
+- Legacy notes + `08_02` (Kalman filter Vector 4) | P2 (потребує R&D partnership)
+- **Опис:** Soldier MCU має обмежений RAM (~20 KB вільного). Поточна архітектура: кожен wakeup → один 21-байтний пакет → TX. Для майбутнього (Kalman filtering, TinyML context) потрібна локальна агрегація
+- **Рішення:** Moving average / EMA прямо на MCU. Відправляти на Queen лише: (1) поточне значення, (2) дельту від попереднього EMA, (3) стиснуті "summary" пакети. Зменшує трафік LoRa та економить батарею
+- [ ] Визначити які метрики потребують EMA (delta_t, vcap — кандидати)
+- [ ] Реалізувати lightweight EMA на Soldier (O(1) memory, O(1) compute)
+- [ ] Інтегрувати з Kalman filter design (E.10 — Косенук)
+- [ ] Верифікувати RAM footprint залишається < 80% available
 
 ---
 
-## 🪵 Частина III: Logs — GCP Cloud Logging
+## 🧪 Hardware / Lab
 
-### 3.1 Поточна конфігурація
+> ⚠️ Потребують фізичної роботи в лабораторії та/або з підрядниками.
 
-GCP Cloud Logging налаштований через Terraform (`terraform/main.tf`):
+#### HW.1 — nTop model → DMLS factory
+- **Джерело:** `01_01` | ✅ Ліцензія отримана
+- [ ] Генерація TPMS gyroid geometry (65% porosity)
+- [ ] STL/STEP файл → передати на DMLS завод (Київ/Дніпро)
+- [ ] SEM criteria для приймання партії
 
-```hcl
-# Вмикає Cloud Logging API
-resource "google_project_service" "logging" {
-  service = "logging.googleapis.com"
-}
+#### HW.2 — Dual-scale roughness spec
+- **Джерело:** `01_02`
+- **Опис:** Sa 0.5-5 µm, Sv 50-500 nm НЕ передана на завод
+- **Блокує:** Максимальний струм EBFC, TRL 5
+- [ ] Підготувати factory spec з метриками
+- [ ] Передати на завод
+- [ ] Отримати SEM images ×500/×5,000/×50,000
 
-# Фільтр вартості: виключає INFO та DEBUG (лише WARNING+ потрапляє до Cloud Logging)
-resource "google_logging_project_exclusion" "exclude_info_logs" {
-  name    = "silken-net-exclude-info-debug"
-  filter  = "severity < WARNING"
-}
-```
+#### HW.3 — Accelerated aging test (Arrhenius)
+- **Джерело:** `01_02`
+- **Опис:** 12-тижневий тест у synthetic xylem sap
+- **Блокує:** Seed раунд, whitepaper, TRL 5→6
+- [ ] Синтез штучного ксилемного соку (потрібен ботанік)
+- [ ] Запуск 12-тижневого тесту
+- [ ] ICP-MS аналіз: Ti < 0.1 µg/cm², V < 0.02 µg/cm²
+- [ ] EIS degradation < 50%
 
-Сервісний акаунт GCP (`google_service_account.deploy`) має право `logging-write` — Rails та Sidekiq можуть писати логи до Cloud Logging.
+#### HW.4 — Self-healing coating
+- **Джерело:** `01_02`
+- **Опис:** 8-HQ мікрокапсули не синтезовані
+- **Блокує:** 20+ років longevity claims, TRL 6
+- [ ] Синтез 8-HQ мікрокапсул (in-situ polymerization)
+- [ ] Інтеграція в PEO electrolyte або layer-by-layer
+- [ ] Тест: 10× вищий Rct
 
-### 3.2 Що потрапляє до Cloud Logging
+#### HW.5 — Enzyme lifespan
+- **Джерело:** `01_03` + Legacy notes
+- **Опис:** GOx/Laccase деградація у кислому ксилемному середовищі (pH 4.5-5.5). Глутаральдегід фіксує ферменти механічно, але НЕ захищає від кислотної деградації. GOx виробляє H₂O₂ (окислювальний стрес для дерева)
+- **Gen 1.0 ціль:** 3-5 років (Chitosan + Nafion захист)
+- **Gen 2.0 ціль:** 20-25 років (FAD-GDH + Laccase/nanozyme + ZIF інкапсуляція)
+- [ ] Розробка protective polymer matrix
+- [ ] Тест Chitosan-шару (pH-буферизація) — додано в `01_03`
+- [ ] Тест Nafion-покриття (селективна мембрана) — додано в `01_03`
+- [ ] Тест комбінації Chitosan + Nafion (пріоритетний варіант)
+- [ ] Тест: 3-5 років функціонального ферменту (Gen 1.0)
+- [ ] **Gen 2.0:** FAD-GDH замість GOx (без H₂O₂) — `01_03` §3
+- [ ] **Gen 2.0:** Laccase + laccase-like nanozymes (Cu/Ce/Au ZIF) — `01_03` §3
+- [ ] **Gen 2.0:** ZIF-інкапсуляція для 20-25 років — `01_03` §3.3
 
-| Severity | Потрапляє до Cloud Logging | Приклади |
-|----------|--------------------------|---------|
-| `DEBUG` | ❌ Виключено (cost control) | ActiveRecord SQL queries |
-| `INFO` | ❌ Виключено (cost control) | Стандартні Rails request logs |
-| `WARNING` | ✅ Зберігається | `Rails.logger.warn "⚠️ [Uplink] Невідоме джерело..."` |
-| `ERROR` | ✅ Зберігається | `Rails.logger.error "🛑 [Security] Критична помилка..."` |
-| `CRITICAL` | ✅ Зберігається | Незамасковані виключення |
+#### HW.6 — Resin barrier
+- **Джерело:** `01_04` + Legacy notes
+- **Опис:** Сосни заливають рану смолою → блокує доступ до ферментів
+- [ ] 30° installation angle verification
+- [ ] Hydrophilic coating test
+- [ ] PEG обробка гіроїда: смола зісковзує з PEG-покритих пор — додано в `01_03`
+- [ ] Hydrophobic/hydrophilic gradient test (PTFE знизу, гідрофільний верх) — додано в `01_04`
+- [ ] Thermal installation test: T° нагріву (150-200°C), час витримки — додано в `01_04`
+- [ ] FEM-моделювання теплового поля в Ti-6Al-4V анкері (λ = 6.7 W/m·K)
 
-### ✅ 3.3 Structured JSON Logging (Виправлено, Sprint 2 S2.5)
+#### HW.7 — BQ25570 resistors verification
+- **Джерело:** `02_03`
+- **Опис:** CJMCU-25570 може мати Li-Po дефолт (VBAT_OV = 4.2V замість 5.5V для supercap)
+- **Блокує:** Фіналізацію схеми, PCBA production
+- [ ] Виміряти 8 резисторів мультиметром
+- [ ] Порівняти з розрахунковою таблицею (Section 4 в `02_03`)
+- [ ] Замінити SMD резистори якщо мисматч
+- [ ] Задокументувати фінальні номінали
 
-**Статус:** Реалізовано. `config/environments/production.rb` тепер конфігурує Rails logger з JSON-форматуванням через Oj-серіалізатор.
+#### HW.8 — Pogo pin specification (5 блокерів)
+- **Джерело:** `02_02`
+- [ ] BLOCKER-1: Матеріал напилення → Gold (Hard Gold, Au 0.76 µm)
+- [ ] BLOCKER-2: Сила пружини → ~100 г/пін, Travel ≥ 1.5 мм
+- [ ] BLOCKER-3: Механізм фіксації → Quarter-turn bayonet (рекомендовано)
+- [ ] BLOCKER-4: O-ring → EPDM, CS 1.5-2.0 мм, 15-25% compression
+- [ ] BLOCKER-5: Допуски соосності → Lead-in chamfer
 
-Кожен log-рядок містить:
+#### HW.9 — PCB KiCad layouts
+- **Джерело:** `02_01`
+- **Опис:** Soldier PCB та Queen PCB: "Не розпочато"
+- [ ] Soldier PCB layout (KiCad)
+- [ ] Queen PCB layout (KiCad)
+- [ ] RF Keep-Out Zone verification
 
-```json
-{
-  "timestamp": "2026-04-18T10:47:13.123Z",
-  "level": "INFO",
-  "pid": 12345,
-  "request_id": "abc123",
-  "sentry_trace_id": "def456",
-  "sentry_span_id": "ghi789",
-  "message": "..."
-}
-```
+#### HW.10 — Modem name discrepancy
+- **Джерело:** `02_05` + Legacy notes
+- **Опис:** SIM7000G (Wiki) vs SIM7070G (firmware AT-commands). **Рішення прийнято: SIM7070G** — краща підтримка eDRX/PSM, нижче idle-споживання (~3 мкА vs ~10 мкА)
+- [ ] Фізично перевірити маркування на прототипі
+- [ ] Узгодити Wiki, BOM та firmware → **SIM7070G**
+- [ ] Додати AT+CPSMS та AT+CEDRXS команди у firmware Queen
 
-- **Кореляція з Sentry:** `sentry_trace_id` / `sentry_span_id` — можна знайти будь-який запит між Cloud Logging та Sentry.
-- **Opt-out:** `RAILS_LOG_JSON=false` вимикає JSON-форматування (зручно в dev/CI).
-- **PID мемоізація:** `Process.pid` кешується один раз — уникається системний виклик при кожному лог-записі.
-- **Вартість:** INFO/DEBUG логи як і раніше виключаються Cloud Logging cost-exclusion фільтром (тільки WARNING+ зберігається).
+#### HW.11 — Potting material selection (quartz resonator risk)
+- **Джерело:** `02_01` BLOCKER-1
+- **Опис:** Потрібно обрати epoxy compound що НЕ знищить quartz resonator LoRa модуля при -20°C. Rigid compound при температурному стисненні → тріщини кварцу → RF loss
+- **Рішення:** Soft compound Shore A < 50 (Dow Sylgard 184 або аналог)
+- **Блокує:** Hardware freeze, IP67 certification
+- [ ] Обрати compound (Sylgard 184 рекомендовано)
+- [ ] Верифікувати з кварцовим резонатором при -20°C / +60°C
 
----
+#### HW.12 — EBFC upper voltage limit >5.5V protection
+- **Джерело:** `02_01` BLOCKER-2
+- **Опис:** При тривалій інсоляції EBFC може генерувати напругу >5.5V → overcharge supercap → деградація/вибух
+- **Блокує:** Hardware safety, TRL 5
+- [ ] Верифікувати BQ25570 OV protection threshold (VBAT_OV = 5.5V, див. HW.7)
+- [ ] Додати TVS-діод або зенерівський обмежувач як backup
 
-## 🗺️ Архітектура спостережуваності (Поточний стан vs Цільовий)
+#### HW.13 — MPPT coefficient verification for EBFC
+- **Джерело:** `02_03` BLOCKER-2 + Legacy notes
+- **Опис:** Поточний MPPT = 50% VOC (ROC1=ROC2=10MΩ) — **занадто низько для EBFC**. EBFC (GOx/Laccase) має специфічну поляризаційну криву (Міхаеліс-Ментен + Тафель), MPP лежить у діапазоні 60-70% VOC. При 50% — зона масо-транспортних обмежень ферменту
+- **Рекомендація:** Почати з 65% (ROC1=5.36 MΩ, ROC2=10 MΩ)
+- **Блокує:** Max EBFC power, optimal charge speed
+- [ ] Зняти повну P-V криву (потужність-напруга) EBFC
+- [ ] Виміряти VOC та VMP при різному освітленні (ранок/день/вечір, сезонно)
+- [ ] Визначити оптимальну фракцію (починати з 65%)
+- [ ] Якщо потрібно — замінити ROC1/ROC2
 
-### Поточний стан (TRL 6 — "Як є")
+#### HW.14 — Winter energy deficit for Queen Phase 3 (Starlink Mini)
+- **Джерело:** `02_05` BLOCKER-2
+- **Опис:** Phase 3 (Starlink Mini): 44 Wh/day consumption vs 18.75 Wh/day winter generation = -25 Wh/day deficit. 12V/20Ah LiFePO4 → 7.7 днів автономності
+- **Пріоритет:** Phase 3 only (Phase 2.5 unaffected)
+- [ ] Збільшити батарею до 40Ah (15 днів автономності), АБО
+- [ ] Зменшити Starlink duty cycle до 1 хв/год (~9 Wh/day), АБО
+- [ ] Встановити 100W solar panel
+- [ ] Оновити Unit Economics (07_02)
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        RAILS APPLICATION                        │
-│                                                                 │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │  Sentry SDK (sentry-rails, sentry-sidekiq)              │   │
-│  │  ✅ Налаштований  ✅ SENTRY_DSN додано у production    │   │
-│  └──────────────────────────┬──────────────────────────────┘   │
-│                             │ [Активний у production]          │
-│                             ▼                                   │
-│                     sentry.io (активний)                        │
-│                                                                 │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │  /metrics endpoint (PrometheusCollector middleware)     │   │
-│  │  ✅ 10 кастомних метрик  ✅ Всі 9 черг                 │   │
-│  │  ✅ Basic Auth (PROMETHEUS_AUTH_USER/PASSWORD)          │   │
-│  └──────────────────────────┬──────────────────────────────┘   │
-│                             │ [Alloy scrapes кожні 15s]        │
-│                             ▼                                   │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │  Grafana Alloy (alloy сервіс в Akash SDL)              │   │
-│  │  ✅ prometheus.scrape → web:80/metrics (Basic Auth)     │   │
-│  │  ✅ prometheus.remote_write → Grafana Cloud (HTTPS)     │   │
-│  └──────────────────────────┬──────────────────────────────┘   │
-│                             │                                   │
-│                             ▼                                   │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │  Grafana Cloud (SaaS)                                   │   │
-│  │  ✅ Prometheus (зберігання метрик)                       │   │
-│  │  🟡 Grafana Dashboards (операційна задача)              │   │
-│  │  🟡 Grafana Alerting (операційна задача)                │   │
-│  └─────────────────────────────────────────────────────────┘   │
-│                                                                 │
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │  Rails.logger → GCP Cloud Logging                       │   │
-│  │  ✅ WARNING+ логи  ✅ Structured JSON (Sentry trace)    │   │
-│  └─────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────┘
-```
+#### HW.15 — BMS not specified for Queen
+- **Джерело:** `02_05` BLOCKER-4
+- **Опис:** SIM7070G TX peak current до 2A. BMS model не вказано в BOM
+- [ ] Обрати BMS: мінімум 12V / 20A continuous / 50A peak
+- [ ] Обрати MPPT: мінімум Victron SmartSolar MPPT 75/15
+- [ ] Оновити BOM
 
-### Цільовий стан (TRL 7 — "Production-Ready")
+#### HW.16 — Thermal management в IP67 enclosure
+- **Джерело:** `02_05` BLOCKER-5
+- **Опис:** SIM7070G + MCU при TX: ~500 mW × 5 sec. Літній interior temp до 60-70°C. LiFePO4 charging при T < 0°C пошкоджує батарею
+- [ ] Розрахувати thermal budget для enclosure (T_ext = +40°C)
+- [ ] Додати temperature sensor (NTC або DS18B20)
+- [ ] Реалізувати hardware charge protection при T < 0°C
 
-```
-┌───────────────────────────────────────────────────────────────────────┐
-│                          RAILS APPLICATION                            │
-│                                                                       │
-│  Sentry SDK ──────────────────────────────────────────→ sentry.io   │
-│  (errors, 0.1% traces)    ✅ SENTRY_DSN налаштований                 │
-│                                                                       │
-│  /metrics endpoint ──────→ Grafana Alloy ──remote_write──→           │
-│  (10 метрик, Basic Auth)     (Akash sidecar)              │           │
-│                                                           ▼           │
-│                                                    Grafana Cloud     │
-│                                                    (dashboards +     │
-│                                                     alerting)        │
-│                                                                       │
-│  Rails.logger ───────────→ GCP Cloud Logging                        │
-│  (WARNING+, structured)      (alerts on ERROR)                      │
-└───────────────────────────────────────────────────────────────────────┘
-```
+#### HW.17 — PEEK radome prototype (Деталь 4)
+- **Джерело:** `02_01` §5.2 + Legacy notes
+- **Опис:** Деталь 4 (PEEK Crown / Капсула-Радом) — радіопрозорий купол ∅20–30 мм, який «насаджується» на зовнішню різьбу Деталі 3 (Анод). Різьба або байонет + O-ring EPDM → IP68. Керамічна SMD-антена в міліметрі від внутрішньої стінки PEEK. Прототип "Не розпочато"
+- **Блокує:** Ceramic antenna protection, RF performance validation, Zero-Touch Assembly validation
+- [ ] KiCad PCB layout (HW.9) → PEEK radome dimensions
+- [ ] Визначити тип кріплення: різьба на Деталь 3 vs байонет
+- [ ] Визначити матеріал O-ring (EPDM vs FKM) для ксилемного середовища
+- [ ] Замовити PEEK прототип (CNC або injection molding)
+- [ ] Верифікувати RF performance (VSWR, КСВ) з антеною під радомом
 
----
+#### HW.18 — Starlink DTC: ESP32-S3 vs SIM8200G-M2 WiFi co-processor
+- **Джерело:** `02_05` BLOCKER-1
+- **Опис:** Phase 3 (Starlink Mini terminal) потребує WiFi co-processor. Архітектурне рішення між ESP32-S3 та SIM8200G-M2 не прийнято
+- **Пріоритет:** Phase 3 only
+- [ ] Прийняти архітектурне рішення
+- [ ] Оновити 03_02 з рішенням
+- [ ] Додати co-processor firmware до `firmware/`
 
-## 📁 Карта файлів (File Map)
+#### HW.19 — VOC-діагностика деградації конденсатора (ADS1220 + TPS22860)
+- **Джерело:** Legacy notes + `02_04` §4.2
+- **Опис:** Раз на добу вимірювати чисту VOC EBFC (при від'єднаному навантаженні) для розрізнення "дерево хворіє" vs "конденсатор деградує". Обидва стани проявляються як зростання delta_t. ADS1220 (24-bit ADC) + TPS22860 (load switch) для прецизійного duty-cycling вимірювання. Для TRL 6 достатньо вбудованого 12-біт ADC STM32
+- **Пріоритет:** TRL 8+ (після базової валідації в полі)
+- [ ] Валідувати концепт на вбудованому 12-біт ADC (firmware: GPIO disconnect EDLC → measure VOC → reconnect)
+- [ ] Якщо 12-біт недостатньо — додати ADS1220 + TPS22860 до BOM
+- [ ] Backend: поле `voc_mv` у TelemetryLog для серверної корекції моделі Лоренца
 
-| Файл | Роль | Статус |
-|------|------|--------|
-| `Gemfile` | `prometheus-client` 4.2.5, `sentry-ruby/rails/sidekiq` 6.5.0 | ✅ |
-| `config/initializers/sentry.rb` | Ініціалізація Sentry (DSN, sampling, exclusions, scrubbing) | ✅ |
-| `config/initializers/prometheus.rb` | Визначення `SilkenNet::Metrics` (7 Counters + 1 Histogram + 2 Gauges = 10 метрик) | ✅ |
-| `app/middleware/prometheus_collector.rb` | Rack middleware: `/metrics` endpoint, IP allowlist, Basic Auth, Sidekiq gauge refresh | ✅ |
-| `config/application.rb` (рядок 31) | `config.middleware.use PrometheusCollector` | ✅ |
-| `app/services/blockchain_minting_service.rb` (р.162) | `SCC_MINTED_TOTAL.increment(labels: {token_type:})` | ✅ |
-| `app/services/blockchain_burning_service.rb` (р.97) | `SCC_SLASHED_TOTAL.increment(by: burn_amount)` — кумулятивна сума спалених токенів | ✅ |
-| `app/workers/application_web3_worker.rb` (р.76,80,84,88) | `RPC_ERRORS_TOTAL.increment(labels: {network:, error_type:})` | ✅ |
-| `app/services/telemetry_unpacker_service.rb` (р.79,87,154) | `TELEMETRY_FRAUD_DETECTED_TOTAL.increment`, `TELEMETRY_PROCESSED_TOTAL.increment` | ✅ |
-| `app/workers/unpack_telemetry_worker.rb` (р.21) | `Sentry.set_tags(gateway_uid:)` | ✅ |
-| `app/workers/gateway_telemetry_worker.rb` (р.17) | `Sentry.set_tags(queen_uid:)` | ✅ |
-| `terraform/main.tf` | `google_project_service.monitoring` (Cloud Monitoring API) | ✅ (Cloud Monitoring) |
-| `terraform/iam.tf` | `roles/monitoring.metricWriter` (для GCP-native метрик) | ✅ |
-| `deploy/akash/deploy.yaml` | Akash SDL (web + job + alloy services, CoAP/UDP) | ✅ (з Alloy sidecar) |
-| `deploy/akash/config.alloy` | Grafana Alloy конфігурація (scrape + remote_write) | ✅ Створено |
-| `terraform/akash/variables.tf` | Grafana Cloud змінні (URL, username, token, auth) | ✅ 5 змінних |
-| `terraform/akash/main.tf` | SDL generation + `filebase64(config.alloy)` | ✅ Alloy config injection |
-| `prometheus.yml` (scrape config) | — | ✅ Замінено на `config.alloy` (Alloy agent) |
-| `grafana/` (дашборди) | Grafana Cloud SaaS | 🟡 Операційна задача |
-| `alertmanager.yml` | Grafana Cloud Alerting | 🟡 Операційна задача |
-
----
-
-## 🔗 Зовнішні Залежності та ENV змінні
-
-| ENV змінна | Обов'язкова | Де використовується | Статус |
-|-----------|-------------|---------------------|--------|
-| `SENTRY_DSN` | ✅ Для production | `config/initializers/sentry.rb` | ✅ Додано у `.kamal/secrets` |
-| `SENTRY_TRACES_SAMPLE_RATE` | ❌ (default: 0.001) | `config/initializers/sentry.rb` | — |
-| `SENTRY_WORKER_THREADS` | ❌ (default: 2) | `config/initializers/sentry.rb` | — |
-| `RELEASE_VERSION` | ❌ (рекомендовано) | `config.release` | Не задана |
-| `PROMETHEUS_ALLOWED_IPS` | ❌ | `app/middleware/prometheus_collector.rb` | Не задана (RFC 1918 дозволені за замовчуванням — Akash internal network) |
-| `PROMETHEUS_AUTH_USER` | ✅ (рекомендовано) | `app/middleware/prometheus_collector.rb`, Alloy `config.alloy` | ✅ Додано в web SDL env |
-| `PROMETHEUS_AUTH_PASSWORD` | ✅ (рекомендовано) | `app/middleware/prometheus_collector.rb`, Alloy `config.alloy` | ✅ Додано в web SDL env |
-| `GRAFANA_REMOTE_WRITE_URL` | ✅ Для production | `deploy/akash/config.alloy` (Alloy sidecar) | ✅ В Terraform variables |
-| `GRAFANA_REMOTE_WRITE_USERNAME` | ✅ Для production | `deploy/akash/config.alloy` (Alloy sidecar) | ✅ В Terraform variables |
-| `GRAFANA_REMOTE_WRITE_TOKEN` | ✅ Для production | `deploy/akash/config.alloy` (Alloy sidecar) | ✅ В Terraform variables (sensitive) |
-
----
-
-## 📋 Висновки аудиту
-
-### Що реально реалізовано (TRL 6 факти)
-
-1. **Prometheus-client інтегрований** — 10 метрик визначені (7 counters + 1 histogram + 2 gauges), `/metrics` endpoint працює з IP-захистом + Basic Auth.
-2. **Sentry SDK встановлений і налаштований** — zero-noise конфігурація з 34 виключеннями, автоматична Sidekiq-інтеграція, PII-scrubbing.
-3. **Інструментація в бізнес-логіці** — всі критичні операції (мінтинг, слешинг, RPC-помилки, телеметрія, OTA, EWS, CoAP) мають Prometheus-лічильники.
-4. **GCP Cloud Logging** — WARNING+ логи зберігаються, cost-control фільтр активний.
-5. **Structured JSON logging** — активовано у production: кожен рядок містить `timestamp`, `pid`, `request_id`, `sentry_trace_id`, `sentry_span_id`.
-6. **Grafana Alloy sidecar** — `alloy` сервіс в Akash SDL скрейпить `/metrics` кожні 15s, пушить у Grafana Cloud через remote_write.
-
-### Що залишилось (операційні задачі)
-
-1. **Grafana Cloud дашборди** — створити в Grafana Cloud UI: Sidekiq queues, Web3 RPC errors, Telemetry ingest, Treasury.
-2. **Grafana Cloud алерти** — створити правила алертів: `web3_critical` > 100, fraud rate > 0, RPC errors > 10/min.
-3. **Notification channels** — налаштувати Slack / Email / PagerDuty у Grafana Cloud.
-
-### Наступні кроки
-
-1. ✅ ~~**Вирішити BLOCKER-1** (Prometheus Server)~~ — вирішено через Grafana Alloy → Grafana Cloud.
-2. ✅ ~~**Вирішити BLOCKER-2** (Grafana)~~ — вирішено через Grafana Cloud SaaS.
-3. ✅ ~~**Вирішити BLOCKER-3** (Alertmanager)~~ — вирішено через Grafana Cloud Alerting.
-4. 🟡 **Створити дашборди** — операційна задача в Grafana Cloud UI.
-5. 🟡 **Створити алерти** — операційна задача в Grafana Cloud UI.
+#### HW.20 — Buffer Cap: Tantalum → MLCC migration
+- **Джерело:** `02_03` §6 + Legacy notes
+- **Опис:** Buffer Cap 100µF на лінії VOUT для LoRa TX peak. Рання специфікація вказувала танталовий конденсатор, але його струм витоку (1-10 мкА) подвоює/потроює E_sleep (1.5 мкА). Документація оновлена на MLCC X5R/X7R (виток ~десятки нА)
+- [ ] Обрати конкретний part number: 100µF/6.3V X5R 1210 (напр. Murata GRM32ER60J107ME20)
+- [ ] Врахувати DC bias derating (~20% при 3.3V/6.3V → ефективна ємність ~80µF)
+- [ ] Додати до KiCad BOM (HW.9)
 
 ---
 
-## 🏗️ Архітектурне Рішення: Чому `prometheus-client`
+## 🔐 Безпека
 
-### Альтернативи, що розглядались
+#### SEC.1 — Multisig Gnosis Safe для production admin role
+- **Джерело:** `05_03` Operational Security
+- **Опис:** `DEFAULT_ADMIN_ROLE` у production контрактах SCC/SFC має бути Gnosis Safe multisig (3/5 або 2/3), а не EOA
+- **Пріоритет:** Before mainnet deploy
+- [ ] Створити Gnosis Safe wallet
+- [ ] Reassign DEFAULT_ADMIN_ROLE у SCC та SFC контрактах
 
-| Інструмент | Потрібні gems | Плюси | Мінуси |
-|---|---|---|---|
-| **Yabeda** (`yabeda-prometheus`, `yabeda-sidekiq`, `yabeda-rails`) | 4–5 gems | Nice DSL, auto-instruments Rails/Sidekiq | Транзитивні залежності, "магічна" авто-інструментація, повільніший maintenance cadence |
-| **OpenTelemetry** (`opentelemetry-sdk`, `opentelemetry-exporter-otlp`, adapters) | 6–10 gems | Industry standard для traces/spans/logs | Масивний overhead для нашого use case (нам потрібні counters/gauges, не distributed tracing), складне налаштування, vendor-орієнтований |
-| **`prometheus-client`** (один gem) | **1 gem** | Офіційний Prometheus Ruby client, thread-safe, zero magic, ідеально для кастомних бізнес-метрик | Немає авто-інструментації (що нам і потрібно — інструментуємо лише те, що важливо) |
+#### SEC.2 — RDP Level 2 activation timeline
+- **Джерело:** `03_05` NOTE-1
+- **Опис:** Поточний стан: RDP Level 0 (development). Level 1 потрібен перед першою польовою партією, Level 2 — тільки після повної OTA верифікації (незворотній — лише OTA updates можливі)
+- [ ] Верифікувати OTA flow end-to-end
+- [ ] Перейти на RDP Level 1 для field batch
+- [ ] Задокументувати процедуру Level 2 activation (необоротна)
 
-### Чому обрано `prometheus-client`
+#### SEC.3 — Factory Flashing pipeline
+- **Джерело:** `03_05` NOTE-2
+- **Опис:** Multi-step factory process: (1) Flash firmware з placeholder key, (2) Backend → HKDF(master_key, device_uid) → unique_key, (3) Robot пише key у protected Flash sector, (4) STM32CubeProgrammer → RDP Level 1/2
+- **Блокує:** Mass production
+- [ ] Дизайн завершений
+- [ ] Реалізація Factory Flashing tool
+- [ ] Integration тест з provisioning API
 
-1. **Lean** — Один gem, нуль транзитивного bloat. Gemfile залишається чистим.
-2. **Офіційний** — Підтримується самою організацією Prometheus (не community wrapper).
-3. **Thread-safe** — Критично для Sidekiq workers (16 потоків × 7 черг).
-4. **Кастомні метрики** — Нам потрібні domain-specific counters (`scc_minted_total`, `rpc_errors_total`), а не generic Rails request histograms. Авто-інструментація Yabeda додає шум.
-5. **Rails 8.1 native** — Працює з `ActiveSupport::Notifications`. Немає конфліктів з framework.
-6. **Без Redis залежності** — Метрики живуть у пам'яті процесу. Без зайвої інфраструктури.
+#### SEC.4 — Reed Switch shipping mode (not in BOM)
+- **Джерело:** `03_05` NOTE-3
+- **Опис:** Reed switch (магнітний сенсор) для zero consumption при транспортуванні. Магніт на коробці → circuit open. Інсталятор знімає магніт → first power-up. ~$0.05/unit. Дизайн approved, BOM не оновлений
+- [ ] Додати Hamlin 59140-1-T-00-A reed switch + N52 neodymium magnet до BOM
+- [ ] Оновити KiCad schematic
+
+---
+
+## 📋 Юридичні / Бізнес
+
+#### BIZ.1 — 1 SCC = ? kg CO₂
+- **Джерело:** `07_01`
+- **Опис:** CO₂ еквівалент для 1 SCC не визначений — ЮРИДИЧНИЙ БЛОКЕР
+- **Блокує:** Carbon credit marketplace integration
+- [ ] Визначити методологію розрахунку
+- [ ] Додати в код (constants або config)
+- [ ] Задокументувати для carbon registries
+
+#### BIZ.2 — B2B MSA (Master Service Agreement)
+- **Джерело:** `07_01`
+- [ ] Створити юридичний шаблон
+- [ ] Review з юристом
+
+#### BIZ.3 — B2C ToS / Privacy Policy
+- **Джерело:** `07_01`
+- [ ] Terms of Service draft
+- [ ] Privacy Policy (GDPR-compliant)
+- [ ] Cookie Policy
+
+#### BIZ.4 — DAO Governance Process
+- **Джерело:** `07_01`, `05_03`
+- **Опис:** SFC voting mechanism не визначений
+- **Статус:** Post-TRL 6 (не блокує прототип)
+- [ ] GovernorContract.sol design
+- [ ] ProtocolParameters.sol registry
+- [ ] Governance::ParameterSyncWorker
+
+#### BIZ.5 — Patent application
+- **Джерело:** `08_03`
+- [ ] Engagement з патентним адвокатом
+- [ ] Патентна заявка на дизайн анкера
+
+---
+
+## 🎓 Академічні блокери (ЧНУ)
+
+#### UNI.1 — Перший контакт з деканом Онищенком
+- **Джерело:** `08_01`
+- **Блокує:** Всю лабораторну роботу, 10 публікацій, 11 магістерських
+- [ ] Призначити зустріч
+- [ ] Підготувати презентацію проєкту
+- [ ] Провести зустріч
+
+#### UNI.2 — 8 зустрічей з факультетом ФОТІУС
+- **Джерело:** `08_02`
+- [ ] Супруненко (ПЗАС) — PN-verification, Convolution Method
+- [ ] Онищенко (Декан) — stochastic B&B, Petri nets
+- [ ] Ярмілко — Embedded Systems, ECDH key exchange
+- [ ] Порублів — Discrete Math, reliability
+- [ ] Косенук — RF/FEC/compliance
+- [ ] Бушин — CNN/BSP/DMLS physics
+- [ ] Осауленко — Portfolio management
+- [ ] Любченко — GA/Neural Networks
+
+#### UNI.3 — IP договір з ЧНУ
+- **Джерело:** `08_03`
+- **Блокує:** Старт публікацій
+- [ ] Юридичне оформлення IP-договору
+- [ ] Підпис обома сторонами
+
+---
+
+## 💡 Додаткові знахідки (не блокери)
+
+| # | Знахідка | Джерело | Примітка |
+|---|----------|---------|----------|
+| E.1 | SFC voting power зберігається після slashing | `07_01` | Дослідити |
+| E.3 | Breadboard video відсутнє (для грантів) | `07_03` | Зняти відео |
+| E.4 | Helium Network fallback — concept є, реалізації немає | `02_05` | Дизайн + реалізація |
+| E.5 | CoAP listener Ruby — масштабується до ~10k вузлів | `06_01` | Series D: Rust/Go proxy |
+| E.7 | dClimate mock mode — потрібна реальна інтеграція для Production | `05_01` | Пов'язано з S3.2 |
+| E.8 | SNR parameter unused у Queen CIFO eviction (лише RSSI) | `03_02`, `03_03` | Low priority optimization |
+| E.9 | DMA SPI optimization — зменшення енергоспоживання (Vector 1 — Ярмілко) | `08_02` | R&D partnership |
+| E.10 | Kalman/EMA filtering для delta_t noise suppression (±8% → ±1.2%) | `08_02` | R&D partnership |
+| E.11 | CE/FCC/EMC/IP68 certification roadmap не розпочато | `08_02` | Потребує Косенук (RF) |
+| E.12 | Boolean minimization TX decision conditions (Karnaugh/Quine-McCluskey) | `08_02` | Потребує Любченко |
+| E.13 | Petri Net model of Rails monolith — deadlock-free verification at 10k concurrent IoT | `08_02` | Потребує Супруненко |
+| E.14 | Multi-source satellite + anchor data fusion (Sentinel-2 NDVI) | `08_02` | Потребує Любченко + Бушин |
+| E.15 | Reed-Solomon FEC або Hamming для LoRa error correction | `08_02` | Потребує Косенук |
+| E.18 | 10 запланованих Q1 публікацій — blocked by lab data | `08_03` | Blocked by UNI.1-3 |
+| E.19 | 8 магістерських — blocked by TRL 4 advancement | `08_03` | Post-TRL 4 |
+| E.20 | Forester Guild (Proof-of-Physical-Work) — planned post-TRL 6 | `04_02` | Post-TRL 6 |
+| E.26 | `health_trend` field для TelemetryLog — predictive degradation | Legacy | Post-TRL 6, потребує E.10 (Kalman) |
+| E.27 | Chaos Engineering: Chaos Mesh для Akash або kill-scripts для Kamal | Legacy | Post-TRL 7, production hardening |
+| E.28 | Kamal deploy hooks idempotency audit | `06_01` | Верифікувати `.kamal/hooks/` |
+| E.29 | Альтернативні EBFC медіатори (ferrocene, methylene blue) | `01_03` | R&D alternatives |
+| E.30 | InsightGenerator: кліматичні базлайни per region | `04_02` | Post-TRL 7 |
+| E.31 | TinyML OTA: `.tflite` формат (INT8 quantization) + Python ML microservice | `03_03` | Post-TRL 8 |
+| E.32 | Smart Contract Audit: Slither/Mythril в CI + Hacken pre-mainnet | `05_03` | Pre-Mainnet |
+| E.33 | AlertNotification rate limits: FCM multicast (500 tokens/req), Twilio Notify | `04_02` | Post-TRL 8 |
+| E.34 | dClimate fallback → ForestBountyService (drone/ranger PoPhW) | `04_02` | Post-TRL 6 |
+| E.35 | Flash Loan defense в GovernorContract.sol: `getPastVotes` + 48h Timelock | `05_03` | Post-TRL 6 |
+| E.36 | PostGIS Generated Column (geo_boundary) замість тригера | `04_01` | Post-TRL 8 |
+| E.37 | TimescaleDB для telemetry_logs: hypertables + continuous aggregates | `04_01` | >100M рядків/місяць |
+| E.38 | Press-Fit фаски: R ≥ 0.2 мм для зняття напружень у PEEK | `01_01` | Включити у nTop (HW.1) |
+| E.39 | **EBFC Gen 2.0:** FAD-GDH + Laccase/nanozymes + ZIF (20-25 років) | `01_03` §3 | ЧНУ lab testing |
+| E.40 | **Ignion Virtual Antenna™:** NN02-310 як альтернатива Yageo/Taoglas 868 МГц | `02_01` §5 | Evaluation kit + VSWR тест |
+| DIFF.1 | `Wallet#lock_and_mint!` threshold = runtime param (не hardcoded) | `04_02` | Informational, no action |
+| DIFF.7 | SNR parameter unused in Queen CIFO eviction | `03_02` | Low priority optimization |
+
+---
+
+## 🏛️ Архітектурні пропозиції (довгострокові)
+
+| ID | Пропозиція | Джерело | Milestone |
+|----|-----------|---------|-----------|
+| ARCH.1 | Fractal topology: L2 Sergeant nodes (H-LDSE hierarchical routing, geohashing) | `00_01` | Post-TRL 7 |
+| ARCH.2 | Ingress Proxy (Rust/Go) + Kafka для >1M packets/hour | `00_01`, `06_01` | Series D |
+| ARCH.4 | Governance DAO (SFC voting) — protocol constants via on-chain governance | `05_03` | Post-TRL 6 |
+| ARCH.5 | Cross-Registry Export (Verra, Gold Standard, UNFCCC) | `04_02` | Post-TRL 7 |
+| ARCH.6 | Federated Learning auto-retraining (monthly cycle, A/B testing) | `04_02` | Post-TRL 7 |
+
+---
+
+## 📊 TRL Матриця
+
+| Модуль | TRL | Цільовий | Головний блокер |
+|--------|-----|----------|-----------------|
+| 00 System Architecture | 4 | 9 | Module 01 chemistry |
+| 01 Materials & EBFC | 3 | 6 | Lab tests (ЧНУ) |
+| 02 Hardware & BOM | 4 | 6 | BQ25570, PCB, Pogo, PEEK |
+| 03 Firmware | 6 | 8 | AES key, TinyML, AT blocking |
+| 04 Backend Rails | 8 | 9 | RSpec тести |
+| 05 Web3 Pipeline | 8-9 | 9 | PuroEarth API, SFC address |
+| 06 DevOps | 7 | 9 | Docker registry, TLS |
+| 07 Business | 5 | 8 | CO₂ methodology, MSA, ToS |
+| 08 University R&D | 2 | 6 | ЧНУ partnership |
+| 09 Project Management | 7 | 9 | — |
+| 10 Security | 5 | 9 | Multisig, RDP, Factory |
+
+---
+
+## 📝 Журнал оновлень
+
+| Дата | Зміни |
+|------|-------|
+| 2026-04-18 | Створено документ. Аудит 35 docs, codebase, firmware. Інтеграція legacy notes. |
+| 2026-04-18 | Сесії 2-6: S1.3/S1.6-8/S2.4-5/S3.1/S3.4-6/FW.12-15/DIFF.2-6/INF.3/E.2/E.17 виконано. |
+| 2026-04-19 | Сесії 7-8: ARCH.3/DIFF.4/DIFF.6/E.6/E.16/E.21-25/INF.1/INF.4-7/S4.1 виконано. Infrastructure Pivot. |
+| 2026-04-19 | Сесія 9: OBS.1 — Grafana Alloy sidecar → Grafana Cloud (BLOCKERs 1-3 resolved). |
+| 2026-04-19 | Сесія 10: Очищення трекера — видалено виконані задачі, прибрано sprint-групування. Відновлено описи для незавершених пунктів. |
