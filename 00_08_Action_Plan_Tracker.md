@@ -706,51 +706,28 @@
 ## §03/§05 · Безпека (Edge crypto + Web3)
 
 #### SEC.1 — Multisig Gnosis Safe для production admin role
-- **Джерело:** `05_03` Operational Security
-- **Опис:** `DEFAULT_ADMIN_ROLE` у production контрактах SCC/SFC має бути Gnosis Safe multisig (3/5 або 2/3), а не EOA
-- **Пріоритет:** Before mainnet deploy
-- ✅ Зроблено (🤖 prep): `Deploy.s.sol` ставить admin=Safe на genesis + `REQUIRE_SAFE_ADMIN` guard (revert якщо admin=EOA); runbook + cast-верифікація. Канон: `05_03 §Admin-Role → Gnosis Safe`. **Нічого не задеплоєно → reassign НЕ потрібен.**
-- [ ] 👤 Створити Gnosis Safe wallet (3/5 або 2/3) на Polygon
-- [ ] 👤 Деплоїти з `ADMIN_ADDRESS=<Safe>` + `REQUIRE_SAFE_ADMIN=true` (admin = Safe одразу)
+- **P0** · 👤 · → `05_03 §Admin-Role`
+- ✅ `Deploy.s.sol` admin=Safe на genesis + `REQUIRE_SAFE_ADMIN` guard + runbook (нічого не задеплоєно → reassign не треба). · [ ] 👤 створити Gnosis Safe (3/5|2/3) на Polygon + деплой з `ADMIN_ADDRESS=<Safe>` `REQUIRE_SAFE_ADMIN=true`
 
 #### SEC.2 — RDP Level 2 activation timeline
-- **Джерело:** `03_05` NOTE-1
-- **Опис:** Поточний стан: RDP Level 0 (development). Level 1 потрібен перед першою польовою партією, Level 2 — тільки після повної OTA верифікації (незворотній — лише OTA updates можливі)
-- ✅ Зроблено: процедура активації RDP Level 2 (pre-flight + STM32CubeProgrammer CLI + rollout R&D→Pilot→Mass). Канон: `03_05 §3.6`.
-- [ ] 🤖 Верифікувати OTA flow end-to-end
-- [ ] 👤 Перейти на RDP Level 1 для field batch
+- **P1** · 🤖+👤 · → `03_05 §3.6`
+- ✅ процедура активації RDP L2 (pre-flight + CubeProgrammer CLI + rollout R&D→Pilot→Mass). · [ ] 🤖 верифікувати OTA flow end-to-end · [ ] 👤 перейти на RDP L1 для field batch
 
 #### SEC.3 — Factory Flashing pipeline
-- **Джерело:** `03_05` NOTE-2
-- **Опис:** Multi-step factory process: (1) Flash firmware з placeholder key, (2) Backend → HKDF(master_key, device_uid) → unique_key, (3) Robot пише key у protected Flash sector, (4) STM32CubeProgrammer → RDP Level 1/2
-- **Блокує:** Mass production
-- ✅ Зроблено: дизайн (Гілка A + B) + Rake-driven tool — `provisioning_sessions` AASM + 2-Person Rule; `app/services/factory_flashing/*` (MasterKeySource / CommandBuilder / Executor / AteccProvisioner / AuditTrail / Session); rake `factory:flash|approve|execute` (dry-run) + 63 specs (firmware-equivalence verified). Канон: `03_05 §3.4` + `§3.4г` (ops-security threat model: access control / anti-key-leak / audit-trail / Гілка A↔B).
-- [ ] 👤 Реальний STM32_Programmer_CLI execution на bench (post-FW.2 HW gate); зараз `EXECUTE=1` шлях рейзить `ProgrammerMissingError` коли CLI відсутній у PATH
-- [ ] 👤 Bitwarden Secrets Manager API live integration (`BitwardenAdapter#fetch_master_key` зараз raise `NotImplementedError`)
-- [ ] 🔗 Реальний `cryptoauthlib` I²C для AteccProvisioner — після SEC.6 PCBA з ATECC608B
+- **P0** · 👤 · → `03_05 §3.4` (+ §3.4г threat model)
+- ✅ Гілка A+B Rake-tool: `provisioning_sessions` AASM + 2-Person Rule + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run) + 63 specs. · [ ] 👤 real `STM32_Programmer_CLI` на bench (post-FW.2) · [ ] 👤 Bitwarden Secrets API live (`BitwardenAdapter` зараз `NotImplementedError`) · [ ] 🔗 real `cryptoauthlib` I²C — після SEC.6 ATECC608B PCBA
 
 #### SEC.4 — Reed Switch shipping mode (not in BOM)
-- **Джерело:** `03_05` NOTE-3
-- **Опис:** Reed switch (магнітний сенсор) для zero consumption при транспортуванні. Магніт на коробці → circuit open. Інсталятор знімає магніт → first power-up. ~$0.05/unit. Дизайн approved, BOM не оновлений
-- [ ] 👤 Додати Hamlin 59140-1-T-00-A reed switch + N52 neodymium magnet до BOM
-- [ ] 👤 Оновити KiCad schematic
+- **P2** · 👤 · → `03_05`
+- Zero-consumption transport: магніт→circuit open, інсталятор знімає→first power-up (~$0.05/unit). Дизайн approved, BOM ні. · [ ] 👤 додати Hamlin 59140-1-T-00-A + N52 магніт до BOM + оновити KiCad schematic
 
 #### SEC.7 — OTA image автентифікація (cross-ref FW.23)
-- **Джерело:** `03_05`, `03_02`
-- **Опис:** OTA broadcast (mruby bytecode та потенційно firmware updates) не має цифрового підпису. Пов'язано з FW.23 але виділено як окремий security item через критичність.
-- **Пріоритет:** P1 (перед першою OTA в полі)
-- ✅ Зроблено (🟡 частково через FW.23): HMAC-SHA256 dual-gate (`OtaHmacKeyService` + `OtaPackagerService` + Soldier dual-gate + Queen relay). Лишається mbedTLS compute на STM32 (lab); Ed25519 — post-TRL 7. Канон: `03_05 §3.4б`.
-- [ ] 🟡 mbedTLS HMAC-SHA256 compute на STM32 HASH peripheral — deferred до lab build (cross-ref FW.23)
-- [ ] 🔗 Ed25519 key pair (Post-TRL 7, якщо SRAM бюджет дозволить після RTOS/FW.2 оптимізацій)
+- **P1** · 🔗 · → `03_05 §3.4б`
+- ✅ HMAC-SHA256 dual-gate (OtaHmacKeyService + OtaPackagerService + Soldier dual-gate + Queen relay). · [ ] 🟡 mbedTLS HMAC compute на STM32 HASH (lab) · [ ] 🔗 Ed25519 key pair (Post-TRL 7)
 
 #### SEC.9 — Production AES Key містить FIPS-197 Appendix B Test Vector
-- **Джерело:** `03_05` | **Пріоритет: P0 (до будь-якого field deploy)**
-- **Опис:** Аудит виявив: перші 4 слова production AES key **ідентичні публічно відомому** FIPS-197 Appendix B AES-128 test vector (стандартний тест-вектор зі специфікації NIST). Будь-який фахівець з криптографії може впізнати цей паттерн. При RDP Level 0 — trivial key extraction
-- **Важливо:** Це ОКРЕМЕ від FW.1 (hardcoded key) — навіть після per-device provisioning, якщо master seed базується на цьому ключі, весь derivation tree скомпрометований
-- ✅ Зроблено (guard): `Security::WeakKeyDetector` + boot-guard `master_key_strength_check.rb` — refuse-to-boot на FIPS-197/NIST/RFC/degenerate/placeholder vectors; 30 specs. Канон: `03_05 §3.1а`. (Заміна самого ключа — 👤 нижче.)
-- [ ] 👤 Негайно замінити seed key на криптографічно стійкий random (hardware RNG або аудитований генератор)
-- [ ] 👤 Задокументувати процес генерації нового master key у vault (Bitwarden/1Password) — **без коміту ключа в репозиторій**
-- [ ] 👤 Після заміни: re-flash всі існуючі прототипи
+- **P0** · 👤 · → `03_05 §3.1а`
+- ✅ guard `Security::WeakKeyDetector` + boot-guard refuse-to-boot на FIPS-197/NIST/degenerate vectors (30 specs). ⚠️ ОКРЕМЕ від FW.1: якщо master seed базується на цьому ключі — весь derivation tree скомпрометований. · [ ] 👤 замінити seed key на crypto-random → задокументувати генерацію у vault (без коміту) → re-flash прототипи
 
 ## 🔀 Cross-cutting · Doc-drift (DOC) — синх з `04_02 §11` divergence registry
 
@@ -795,83 +772,49 @@ DOC.9 — потребує лабораторного вимірювання TX-
 
 ## §07 · Юридичні / Бізнес
 
-#### BIZ.1 — 1 SCC = ? kg CO₂ ✅
-- **Джерело:** `07_01`
-- **Опис:** CO₂ еквівалент для 1 SCC — визначено: **2000 SCC = 1 tCO₂ (1 SCC = 0.5 кг CO₂)**
-- ✅ Зроблено (2026-04-23): carbon coefficient per-species. Канон: `07_01`, `05_03`.
-- [ ] 👤 Сертифікація методології (Verra VCS / Gold Standard) — потребує залучення методолога (Post-TRL 7)
+#### BIZ.1 — 1 SCC = ? kg CO₂
+- **P2** · 👤 · → `07_01`, `05_03`
+- ✅ 2000 SCC = 1 tCO₂ (0.5 кг/SCC), carbon coefficient per-species. · [ ] 👤 сертифікація методології (Verra/Gold Standard, Post-TRL 7 → BIZ.9)
 
 #### BIZ.2 — B2B MSA (Master Service Agreement)
-- **Джерело:** `07_01`
-- **Академічний партнер:** СЄУ (Аблязов Д.Е., к.ю.н.) → [`08_07`](08_07_SEU_Economics_and_Legal_Integration) §1.3
-- [ ] 👤 Організувати юридичну консультацію з Аблязовим Д.Е. (СЄУ) — MiCA, ERC-3643, RWA
-- [ ] 👤 Створити юридичний шаблон MSA (Term Sheet + Carbon Credit Purchase Agreement)
-- [ ] 👤 Review з практикуючим юристом
+- **P1** · 👤 · → `07_01`, `08_07 §1.3`
+- Партнер: СЄУ (Аблязов Д.Е., к.ю.н.). · [ ] 👤 юр-консультація (MiCA/ERC-3643/RWA) → MSA template (Term Sheet + Carbon Credit Purchase Agreement) → review практикуючим юристом
 
 #### BIZ.3 — B2C ToS / Privacy Policy
-- **Джерело:** `07_01`
-- [ ] 👤 Terms of Service draft
-- [ ] 👤 Privacy Policy (GDPR-compliant)
-- [ ] 👤 Cookie Policy
+- **P2** · 👤 · → `07_01`
+- [ ] 👤 ToS draft + Privacy Policy (GDPR) + Cookie Policy
 
 #### BIZ.5 — Patent application
-- **Джерело:** `08_03`
-- [ ] 👤 Engagement з патентним адвокатом
-- [ ] 👤 Патентна заявка на дизайн анкера
+- **P1** · 👤 · → `08_03`
+- [ ] 👤 engagement з патентним адвокатом → патентна заявка на дизайн анкера
 
 #### BIZ.6 — Supply chain war-zone risk mitigation
-- **Джерело:** `07_02` | **Пріоритет: P1**
-- **Опис:** DMLS manufacturing залежить від українських підрядників (Київ 3D Metal Tech, Дніпро ALT Ukraine, Черкаси SVS-ARTA) — зона активних бойових дій. Логістичні ризики, енергетичні перебої, мобілізація персоналу. Відсутній contingency plan з EU/US альтернативами
-- ✅ Зроблено: `07_02 §8.1.1` Contingency Plan EU Backup DMLS Hubs (4 кандидати: 3D Lab PL / Materialise BE / Sauber CH+Lithoz AT / TRUMPF DE; triggers; +~20% payback). Канон: `07_02 §8.1.1`.
-- [ ] 👤 Отримати quotes для порівняння вартості
+- **P1** · 👤 · → `07_02 §8.1.1`
+- ✅ Contingency Plan EU Backup DMLS Hubs (4 кандидати; triggers; +~20% payback) — UA-підрядники у зоні бойових дій. · [ ] 👤 отримати quotes для порівняння (→ OPS.5/BIZ.8)
 
 #### BIZ.8 — EU DMLS Frame Agreement (extension of BIZ.6)
-- **Джерело:** `07_02` §8.1.1 | **Пріоритет: P1**
-- **Опис:** BIZ.6 ✅ ідентифікував кандидатів. Наступний рівень — формальний frame agreement з sample part quotes для активації при war-zone disruption. Без цього contingency — лише на папері (~3 місяці lead-time на onboarding нового підрядника якщо буде emergency)
-- [ ] 👤 NDA + RFQ зі 3D Lab PL (priority 1)
-- [ ] 👤 Sample part order (10 шт.) для quality benchmark vs UA-вендорів
-- [ ] 👤 Frame Agreement: pricing locked at +20% premium з 30-day activation clause
+- **P1** · 👤 · → `07_02 §8.1.1`
+- [ ] 👤 NDA+RFQ зі 3D Lab PL → sample part order (10 шт) quality benchmark → Frame Agreement (+20% premium, 30-day activation)
 
 #### BIZ.9 — Незалежний carbon credit методолог (Verra/Gold Standard)
-- **Джерело:** `07_01` §3, `07_02` §7.3 | **Пріоритет: P2** (Post-TRL 7)
-- **Опис:** BIZ.1 ✅ визначив `2000 SCC = 1 tCO₂` через ProtocolParameters. Для конвертації SCC з utility token у сертифіковані kg CO₂ для institutional buyers (ESG, retiring) — потрібна **independent methodology audit** від акредитованого реєстра (Verra VCS / Gold Standard / Puro.earth)
-- [ ] 👤 Engagement акредитованого carbon methodologist (cost ~$50-100k)
-- [ ] 👤 Подача Project Description Document (PDD) у Verra
-- [ ] 🔗 Залежить від HW.3 (lab data Arrhenius) + UNI.6/UNI.7 (DFT + diffusion publications)
+- **P2** · 👤 · → `07_01 §3`, `07_02 §7.3`
+- Конвертація SCC utility-token → сертифіковані kg CO₂ для institutional buyers потребує independent methodology audit (Verra/Gold Standard/Puro.earth). · [ ] 👤 engagement methodologist (~$50-100k) → PDD у Verra · [ ] 🔗 залежить від HW.3 (Arrhenius) + UNI.6/UNI.7 (DFT+diffusion)
 
 #### BIZ.10 — Multi-party IP Contract + NDA framework
-- **Джерело:** `08_03`, `08_05`, `08_06`, `08_07` | **Пріоритет: P1**
-- **Опис:** 5-сторонній партнерський фреймворк ChNU + ChDTU + ChIPB + ChMA + СЄУ + Silken Net. Потребує: (1) bilateral NDA з кожною установою для preprint sharing, (2) шаблон IP-договору щодо спільного авторства Q1 публікацій, (3) патентні права на анкер-дизайн/EBFC-протокол, (4) clear royalty structure при комерціалізації
-- [ ] 👤 Залучити патентний повірений (Україна + EU)
-- [ ] 👤 Bilateral NDA з кожною з 5 установ (паралельно з UNI.4-14)
-- [ ] 👤 Master IP Framework Agreement (post-перших зустрічей)
-- [ ] 🔗 Залежить від UNI.1 (декан) + UNI.8 (СЄУ) + UNI.9 (ChDTU) + UNI.12 (ChIPB) + UNI.13 (ChMA)
+- **P1** · 👤 · → `08_03`, `08_05-07`
+- 5-сторонній фреймворк (ChNU+ChDTU+ChIPB+ChMA+СЄУ+SilkenNet): bilateral NDA, IP-договір спільного авторства, патентні права, royalty. · [ ] 👤 патентний повірений (UA+EU) → bilateral NDA × 5 (паралельно UNI.4-14) → Master IP Framework Agreement · [ ] 🔗 після UNI.1/8/9/12/13
 
 #### BIZ.11 — RWA pilot реєстрація лісової ділянки через Polygon Hadron
-- **Джерело:** `07_01` BLOCKER-6 | **Пріоритет: P2**
-- **Опис:** Hadron (ERC-3643 KYC/Compliance) — обраний шлях для RWA tokenization. Потрібна пілотна реєстрація **однієї** реальної лісової ділянки з: (1) кадастровими документами, (2) незалежною оцінкою біомаси (LIDAR + ground truth), (3) Hadron compliance attestation
-- [ ] 👤 Знайти партнера-лісокористувача в Україні (post-war або Carpathian region)
-- [ ] 👤 Кадастровий експерт + biomass appraisal company
-- [ ] 🤖 Hadron integration spec: `Hadron::TokenizeForestPlotService` + KYC flow
-- [ ] 🔗 Залежить від BIZ.2 (MSA template)
+- **P2** · 👤+🤖 · → `07_01 §BLOCKER-6`
+- Hadron (ERC-3643) RWA-pilot: 1 ділянка з кадастром + biomass appraisal (LIDAR+ground) + Hadron compliance. · [ ] 👤 партнер-лісокористувач (post-war/Carpathian) + кадастр/biomass appraisal · [ ] 🤖 `Hadron::TokenizeForestPlotService` + KYC flow spec · [ ] 🔗 після BIZ.2 (MSA)
 
 #### 🌿 BIZ.12 — Horizon Europe CLUSTER 6 заявка (Biodiversity Monitoring, Mongabay pivot)
-- **Джерело:** `03_03` §10 + `08_03` Стаття 24a + E.59 | **Пріоритет: P1 (стратегічна заявка, post-publication)**
-- **Опис:** Horizon Europe CLUSTER 6 — Food, Bioeconomy, Natural Resources, Agriculture and Environment, тематика _Biodiversity Monitoring_ (бюджет однієї дії 2–6 М€, terms 36–48 місяців). Mongabay/Delgado pivot робить Silken Net природним кандидатом: єдиний планетарний D-MRV проєкт з безперервною micro-acoustic верифікацією біорізноманіття на on-tree IoT-сенсорах. Заявка прив'язана до моменту, коли Стаття 24a (`08_03`) приймається до Q1-журналу — це переводить заявку з категорії «концепт» у категорію «published research» (вирішальна різниця для Horizon evaluators)
-- [ ] 👤 Identify call topic (HORIZON-CL6-202X-BIODIV-* — щорічно оновлюється)
-- [ ] 👤 Сформувати consortium: Silken Net (coordinator) + ЧНУ ФОТІУС (Бушин/Любченко) + ЧДТУ (Карапетян/Базіло/Бондаренко) + ЧНУ біо-хаб (Спрягайло/Гаврилюк) + 1–2 EU академічні партнери (рекомендовано: Linköping University через зв'язок Мінаєв-KTH/`08_01`, або іспанський CSIC bioacoustics group)
-- [ ] 👤 Submission прив'язати до моменту acceptance Статті 24a (08_03) → "published research" status
-- [ ] 🔗 Залежить від E.59 / FW.4-EXT (5-class TinyML модель — навіть на TRL 5 рівні достатньо для гранту)
-- [ ] 🔗 Залежить від UNI.13a (Cherkasy Soundscape Library — preliminary data для Section "Methodology" заявки)
+- **P1** · 👤 · → `08_03 §24a`, `03_03 §10`
+- Horizon CL6 Biodiversity Monitoring (2-6 М€, 36-48 міс); SilkenNet = єдиний планетарний D-MRV з micro-acoustic біорізноманіттям. Submission прив'язати до acceptance Статті 24a → "published research". · [ ] 👤 identify call (HORIZON-CL6-*-BIODIV) → consortium (SilkenNet coord + ЧНУ/ЧДТУ/біо-хаб + 1-2 EU: Linköping/CSIC) → submit при acceptance 24a · [ ] 🔗 E.59/FW.4-EXT (5-class TinyML) + UNI.13a (Soundscape Library)
 
-#### BIZ.13 — Slashing principal-agent: investor capital vs operator-bond (governance design)
-- **Джерело:** `00_01` §6.2 (governance flag) | **Пріоритет: P2** | **Складність: M** | **👤 Governance + 🤖 Док/Код**
-- **Опис:** Slashing категорії A (negligence) зрізає `wallet.locked_balance`, який належить **інвестору** — але недбалість (немає протипожежної смуги після алерту, Forester не приєднався до інциденту) зазвичай провина **оператора (Forester)**. Зрізати капітал інвестора за дії оператора порушує принцип principal-agent і демотивує інвесторів брати географічний ризик. Відкрите питання дизайну: лишити slash на investor `locked_balance` чи ввести окремий **operator-bond** (Forester стейкає власний депозит, що слешиться першим; можливий гібрид: bond → потім locked_balance).
-- ✅ Зроблено (🤖): decision memo → рекомендація **hybrid operator-bond** (`00_01 §6.2.1`)
-- [ ] 👤 DAO confirm: hybrid operator-bond (рекоменд.) vs investor-slash vs pure operator-bond
-- [ ] 🤖 Якщо operator-bond — `OperatorBond` модель + `ProtocolParameters` запис + контракт-механіка
-- [ ] 🤖 Синхронізувати фінальне рішення у `00_01 §6.2`, `05_03 §Slashing`, `04_02` (BlockchainBurningService)
-- **Cross-ref:** `00_01 §6.2`, `05_03 §Slashing`, `04_02 §1.2` (BlockchainBurningService).
+#### BIZ.13 — Slashing principal-agent: investor capital vs operator-bond
+- **P2** · 👤+🤖 · → `00_01 §6.2.1`, `05_03 §Slashing`, `04_02 §1.2`
+- Кат-A slash зрізає інвесторський `locked_balance`, хоча недбалість — провина оператора (principal-agent). ✅ decision memo → рекомендація **hybrid operator-bond**. · [ ] 👤 DAO confirm: hybrid vs investor-slash vs pure operator-bond · [ ] 🤖 якщо operator-bond — `OperatorBond` + `ProtocolParameters` + контракт + синх `00_01 §6.2`/`05_03`/`04_02`
 
 ---
 
@@ -1019,79 +962,44 @@ DOC.9 — потребує лабораторного вимірювання TX-
 > **Поточний стан:** Зовнішні залежності виокремлені в [`04_07`](04_07_Cultural_Layer_External_Stakeholders) (Cultural Layer) та [`07_04`](07_04_B2G_External_Stakeholders) (B2G/B2B Matrix). Це не операційні залежності hot-path — це outreach pool, що активується за TRL-тригерами у відповідних модулях. Імена нижче — публічна інформація; контакти живуть у gitignored CRM.
 
 #### STK.1 — Tier 1 B2G: Дзюбенко (ДП "Ліси України") — легальний доступ до Черкаського бору
-- **Джерело:** `07_04 §2.1` | **Пріоритет: P1** | **Складність: M**
-- **Trigger:** TRL 5 у `01_01` (фізичний прототип анкера готовий до польового тесту).
-- **Опис:** Найважливіший B2G-контакт — Заслужений лісівник + д.е.н. + проф. ЧДТУ. Підпис розблокує експериментальний полігон у держлісі без багаторічної бюрократії. Бекенд-канал — через `08_04` (ЧДТУ MoU).
-- [ ] 👤 Verify current title and contact via ChDTU rector channel
-- [ ] 👤 First meeting brief (NaaS pitch + ESG/FSC argument)
-- [ ] 👤 Договір про науковий полігон (Pilot Site MoU)
-- [ ] 👤 Координація з UNI.6 (Спрягайло) для ПЗФ-сумісності
+- **P1** · 👤 · → `07_04 §2.1`
+- Trigger: TRL 5 у `01_01`. Заслужений лісівник + д.е.н. + проф. ЧДТУ; підпис → експериментальний полігон у держлісі (канал через `08_04` ЧДТУ MoU). · [ ] 👤 verify title/contact (ChDTU rector) → first-meeting brief (NaaS+ESG/FSC) → Pilot Site MoU → координація з UNI.6 (Спрягайло) ПЗФ
 
 #### STK.2 — Tier 1 B2G: Сегеда (ДП "Смілянське ЛГ") — еко-аудит + Геронимівка
-- **Джерело:** `07_04 §2.2` | **Пріоритет: P1** | **Складність: M**
-- **Trigger:** після STK.1 first meeting.
-- **Опис:** Заслужений природоохоронець, проживає в Геронимівці (центр Genesis-кластера). Експертний еко-аудит проєкту + наступний крок розширення в Смілянщину.
-- [ ] 👤 First contact letter (cross-link з UNI.6 Спрягайло для ПЗФ context)
-- [ ] 👤 Біосумісність висновок (LoRaWAN radio + CODIT)
-- [ ] 👤 DAO advisory role offer (Proof of Growth oracle validation)
+- **P1** · 👤 · → `07_04 §2.2`
+- Trigger: після STK.1. Заслужений природоохоронець у Геронимівці (центр Genesis-кластера); еко-аудит + розширення в Смілянщину. · [ ] 👤 first-contact (cross-link UNI.6 Спрягайло ПЗФ) → біосумісність (LoRaWAN+CODIT) → DAO advisory (PoG oracle validation)
 
 #### STK.3 — Tier 1 B2G: Заслужений юрист — Legal Wrapper для SCC
-- **Джерело:** `07_04 §2.4` | **Пріоритет: P1** | **Складність: L** | 🔗 **Заблоковано:** UNI.16 (Кафедра ІВ ЧНУ), UNI.14 (СЄУ Аблязов)
-- **Опис:** Перекласифікація Soldier-анкера з "втручання" на "науково-вимірювальний прилад" — перш ніж приходить прокуратура. Конкретне ім'я ще не верифіковане; кандидати через ННІ економіки і права ЧНУ (Кирилюк, `08_01 §1.4`).
-- [ ] 👤 Identify candidate (via Кирилюк + Аблязов)
-- [ ] 👤 Узгодити запит на legal opinion з UNI.16 framework
+- **P1** · 🔗 · → `07_04 §2.4`
+- 🔗 блок: UNI.16 (Кафедра ІВ ЧНУ) + UNI.14 (СЄУ Аблязов). Перекласифікація анкера "втручання"→"науково-вимірювальний прилад" до прокуратури; кандидати через ННІ права ЧНУ (Кирилюк, `08_01 §1.4`). · [ ] 👤 identify candidate (Кирилюк+Аблязов) → узгодити legal opinion з UNI.16
 
 #### STK.4 — Tier 1 B2G: Землевпорядник (TBD) — RWA кадастр oracle
-- **Джерело:** `07_04 §2.3` | **Пріоритет: P2** | **Складність: M**
-- **Trigger:** TRL 6 у `05_02` (RWA tokenization pipeline ready).
-- **Опис:** Сервітут під Queen-щоглу + кадастровий oracle для смарт-контрактів. Ім'я не верифіковане (Сіроштан згадувалась з застереженням — перевірити через юр. канал).
-- [ ] 👤 Identify candidate (cross-ref Аблязов УNI.14)
+- **P2** · 👤 · → `07_04 §2.3`
+- Trigger: TRL 6 у `05_02`. Сервітут під Queen-щоглу + кадастровий oracle; ім'я не верифіковане (Сіроштан — перевірити). · [ ] 👤 identify candidate (cross-ref Аблязов UNI.14)
 
 #### STK.5 — Tier 3 Certification: Чорней (ДП "Черкасистандартметрологія") — SCC certification
-- **Джерело:** `07_04 §4.1` | **Пріоритет: P1** | **Складність: L**
-- **Trigger:** TRL 6 у `05_02`; критичний gate для CBAM-юридичного статусу SCC.
-- **Опис:** Сертифікація Soldier як засобу вимірювальної техніки + дрейф-компенсація + audit сумарної похибки D-MRV. Без цього SCC = "цифри з інтернету".
-- [ ] 👤 Verify Chorney current status (active vs retired)
-- [ ] 👤 First meeting brief: SCC ↔ ДСТУ ↔ BIPM/OIML pathway
-- [ ] 👤 Засіб вимірювальної техніки registration roadmap
+- **P1** · 👤 · → `07_04 §4.1`
+- Trigger: TRL 6 у `05_02`; критичний gate для CBAM-статусу SCC. Сертифікація Soldier як ЗВТ + дрейф-компенсація + audit похибки D-MRV (інакше SCC = "цифри з інтернету"). · [ ] 👤 verify Chorney status → first-meeting (SCC↔ДСТУ↔BIPM/OIML) → ЗВТ registration roadmap
 
 #### STK.6 — Tier 4 B2B: ПрАТ "Азот" — CBAM offset + хімічний scale-up
-- **Джерело:** `07_04 §5.2` | **Пріоритет: P2** | **Складність: L**
-- **Trigger:** TRL 7 у `05_02` (live SCC mint).
-- **Опис:** Першочерговий великий B2B-клієнт SCC (CBAM offset). Також канал на хімічний scale-up осмієвих полімерів для EBFC. Іменовані: І. Кухоль, О. Хуторний.
-- [ ] 👤 ESG officer Azot — first cold contact
-- [ ] 👤 CBAM economic model (cross-ref `07_02`)
-- [ ] 👤 EBFC chemical scale-up feasibility (cross-ref `08_06`)
+- **P2** · 👤 · → `07_04 §5.2`
+- Trigger: TRL 7 у `05_02` (live SCC mint). Першочерговий B2B SCC-клієнт (CBAM offset) + канал на scale-up осмієвих полімерів EBFC (І. Кухоль, О. Хуторний). · [ ] 👤 ESG officer cold-contact → CBAM model (`07_02`) → EBFC scale-up feasibility (`08_06`)
 
 #### STK.7 — Tier 5 Social Inclusion: Кучер (соц. сфера) — Horizon Europe Cluster 4/6
-- **Джерело:** `07_04 §6.1` | **Пріоритет: P2** | **Складність: M**
-- **Trigger:** перед подачею великого Horizon Europe гранту (cross-ref `07_03`).
-- **Опис:** Соціальна інклюзія для grant-пріоритету + кадровий резерв розгортання + Eco-Therapy 4.0 для ветеранів.
-- [ ] 👤 First contact (via обласну раду каналом)
-- [ ] 👤 Eco-Therapy concept paper (deferred — потребує mobile UI у `04_04`)
+- **P2** · 👤 · → `07_04 §6.1`
+- Trigger: перед великим Horizon-грантом (`07_03`). Соц. інклюзія для grant-пріоритету + кадровий резерв + Eco-Therapy 4.0 для ветеранів. · [ ] 👤 first-contact (обласна рада) → Eco-Therapy concept (deferred — потребує mobile UI `04_04`)
 
 #### STK.8 — Cultural Tier A (Cherkasy 8 artists): pre-Genesis NFT outreach
-- **Джерело:** `04_07 §2.1` | **Пріоритет: P3** | **Складність: M**
-- **Trigger:** TRL 7 у `05_02` + Genesis cluster onchain.
-- **Опис:** 8 черкаських митців (Бабак, Теліженко, Афонін, Бондар, Іщенко, Олексенко, Касьян, Гладько). Активний канал через А2 Теліженко (вже в `08_07 §1.7`).
-- [ ] 👤 Pre-screen список: verify life status + active работа
-- [ ] 👤 Через А2 Теліженко — collective interest probe
-- [ ] 👤 Name & Likeness Release framework (UNI.14 Аблязов)
+- **P3** · 👤 · → `04_07 §2.1`
+- Trigger: TRL 7 у `05_02` + Genesis onchain. 8 черкаських митців (Бабак, Теліженко, Афонін, Бондар, Іщенко, Олексенко, Касьян, Гладько); канал через А2 Теліженко (`08_07 §1.7`). · [ ] 👤 pre-screen (life status+active) → через А2 collective probe → Name&Likeness Release (UNI.14 Аблязов)
 
 #### STK.9 — Cultural Tier B (National 8 artists): pre-launch outreach
-- **Джерело:** `04_07 §2.2` | **Пріоритет: P3** | **Складність: L**
-- **Trigger:** TRL 8 у `05_03` (Genesis NFT smart-contracts ready).
-- **Опис:** 8 національних митців (Марчук, Чебаник, Микита, Сидоренко, Медвідь, Гуменюк, Гуйда, Ковтун). Більшість — старша когорта; критично зафіксувати window. Hand-off: PR-агентство, не CTO.
-- [ ] 👤 Verify life/health status all 8 (через відкриті джерела)
-- [ ] 👤 Identify gallery/agent для кожного
-- [ ] 👤 Pitch package: technical brief + animation concept
+- **P3** · 👤 · → `04_07 §2.2`
+- Trigger: TRL 8 у `05_03`. 8 національних митців (Марчук, Чебаник, Микита, Сидоренко, Медвідь, Гуменюк, Гуйда, Ковтун) — старша когорта, зафіксувати window; hand-off PR-агентству. · [ ] 👤 verify life/health × 8 → gallery/agent кожному → pitch package (brief+animation)
 
 #### STK.10 — Cultural Tier C (Media): Калініченко / Душок (ТРК Ільдана) — PR shield
-- **Джерело:** `04_07 §2.3` C2/C3` | **Пріоритет: P2** | **Складність: S**
-- **Trigger:** перед першою публічною інсталяцією анкера у борі.
-- **Опис:** Превентивний інформаційний фон проти екопанік ("чіпуют дерева" типу). Калініченко — викладач ЧНУ, природний міст із `08_01`.
-- [ ] 👤 Через ЧНУ rectorat (Кирилюк, `08_01 §1.4`) — узгодити перший контакт
-- [ ] 👤 Документальний міні-сюжет про DMLS-друк анкера (post-prototype)
+- **P2** · 👤 · → `04_07 §2.3`
+- Trigger: перед першою публічною інсталяцією. Превентивний інфо-фон проти екопанік («чіпують дерева»); Калініченко — викладач ЧНУ, міст із `08_01`. · [ ] 👤 через ЧНУ rectorat (Кирилюк `08_01 §1.4`) перший контакт → документальний міні-сюжет про DMLS-друк (post-prototype)
 
 ---
 
