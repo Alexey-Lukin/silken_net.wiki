@@ -2,7 +2,11 @@
 
 ## 🎯 Мета
 
-Зберігати ТІЛЬКИ незавершені задачі з пріоритетами, виконавцями та статусами. Виконана робота задокументована у відповідних docs (`00_00` → `08_07`). Повністю завершені пункти виносяться у **§🗄️ Архів закритих пунктів** (вказівник ID→канон, внизу). Документ є живим операційним інструментом — оновлюється при кожному завершенні задачі.
+Зберігати **ТІЛЬКИ незавершене** — кожен пункт як **тонкий вказівник**: `ID · пріоритет · виконавець` + 1 рядок + **→ канон-реф**. Повний опис «як має бути» живе в каноні (`00_00`→`08_07`), описаний **в одному місці**; 00_08 на нього посилається, **не дублює**.
+
+**Правило одного місця (DRY):** редагуєш канон → онови залежні пункти 00_08 (за рефами); закрив пункт → онови канон + познач тут (✅ → **§🗄️ Архів**, вказівник ID→канон). Так апдейт робиться в одному місці, а референси ведуть, де ще синхронізувати.
+
+**Структура:** **🚦 Dashboard** (що робити зараз, за виконавцем) → **§00–§08 модуль-секції** (реєстр незробленого, дзеркалить канон) → **🔀 Cross-cutting** / **📌 Backlog** → **🗄️ Архів**. Документ — живий операційний інструмент.
 
 ---
 
@@ -13,42 +17,49 @@
 
 ---
 
-## 🚨 Top-Critical Path (рекомендований порядок виконання)
+## 🚦 Dashboard — що робити зараз (за виконавцем)
 
-> Виведено окремо, щоб видно «що варто робити прямо зараз». Це **не нові задачі**, а індекс уже існуючих пунктів, які блокують найбільше іншого.
+> Сортовано за **виконавцем**, потім пріоритетом. Повний опис кожного пункту — у §модулі нижче (**one place**); тут — тонкий індекс. Легенда: 🤖 AI-doable · 👤 власник · 🔗 заблоковано.
 
-### Перед будь-яким польовим деплоєм (life-safety + security)
-1. **SEC.9** — замінити master AES key (FIPS-197 test vector) на криптостійкий random — **P0**
-2. **FW.1 + SEC.3** — Per-device HKDF provisioning ✅ + Factory Flashing pipeline tool ✅ (Rake CLI dry-run, 2026-05-24); 👤 залишається real `STM32_Programmer_CLI` execution на STM32WLE5JC bench — **P0**
-3. **FW.2** — AES-128-CCM [post-ARCH.42] (вирішує одразу: ECB→CCM, MIC, FW.23 OTA auth, SEC.10 panic auth, FW.29 disambiguation) — **P0**
-4. **SEC.1** — Gnosis Safe multisig для `DEFAULT_ADMIN_ROLE` SCC/SFC до mainnet — **P0**
+### 🤖 Machine-doable зараз (AI, non-gated)
+> Основна 🤖-робота цієї сесії (Lorenz де-ризик, BME280 SSOT-інтеграція, SLASH-1 blackout-fix, climate-схема) — закрита. Залишок 🤖 переважно **gated** (ML-retrain, ground-truth калібрування, STM32 bench) → див. 🔗. Незаблокований 🤖-backlog ітемізується у §модулях (P2 ре-бакетинг).
 
-### Перед production-запуском Web3 mintingу
-5. **S1.1** — заповнити GitHub Secrets (`DATABASE_PASSWORD`, `GCP_SA_KEY`, `SSH_PRIVATE_KEY`, ...) — **P0**
-6. **E.45 / S3.5** — підставити реальну адресу SCC/SFC у `subgraph.yaml` — **P0**
-7. **E.47** — встановити `SOLANA_RPC_URL` mainnet (інакше Devnet за замовчуванням) — **P0**
-8. **INF.4 + INF.6** — TLS termination + CoAP Proxy verification на Akash ingress — **P1**
+### 👤 На тобі (власник)
 
-### Парк аналітики/спостережуваності перед першим Akash deploy
-9. **S2.1 + S2.2 + S2.3** — Grafana Cloud dashboards & alerts після першого `/metrics` пуш — **P0** (ops)
+**Перед польовим деплоєм (life-safety + security):**
+- `SEC.9` **P0** — замінити master AES key (FIPS-197 vector) на криптостійкий random
+- `FW.1`+`SEC.3` **P0** — provisioning ✅; залишається real `STM32_Programmer_CLI` на STM32WLE5JC bench
+- `SEC.1` **P0** — Gnosis Safe multisig для `DEFAULT_ADMIN_ROLE` SCC/SFC до mainnet
 
-### Лабораторно-критичний шлях (TRL 4→6 hardware)
-10. **HW.24** — Staged validation gate (SLA → Ti-coin → full anchor) — **P0** (блокує замовлення 100 шт. DMLS до проходження попередніх етапів)
-11. **HW.23** — HIP postprocess specification for SLM anode — **P0** (блокує перший SLM-замовлення)
-12. **HW.22** — Sterilization protocol (no EtO) — **P1** (блокує перехід до Stage 4 польових тестів)
-13. **HW.7** — BQ25570 VBAT_OV резистори: виміряти і замінити SMD якщо мисматч — **P1** (блокує PCBA freeze)
-14. **HW.13 / ARCH.29-MPPT** — P-V крива EBFC + перейти з 50% VOC на 65% — **P1**
-15. **HW.3** — 12-тижневий Arrhenius accelerated aging тест (синтетичний ксилемний сік) — **P1** (блокує seed)
-16. **HW.25** — PTFE-GDL membrane для катода (Zone 3) — **P1** (блокує EBFC у новій тризонній архітектурі)
+**Перед Web3 mainnet:**
+- `S1.1` **P0** — GitHub Secrets (`DATABASE_PASSWORD`, `GCP_SA_KEY`, `SSH_PRIVATE_KEY`, …)
+- `E.45`/`S3.5` **P0** — реальна адреса SCC/SFC у `subgraph.yaml`
+- `E.47` **P0** — `SOLANA_RPC_URL` mainnet (інакше Devnet за замовчуванням)
+- `INF.4`+`INF.6` **P1** — TLS termination + CoAP Proxy verification (Akash ingress)
+- `S2.1`+`S2.2`+`S2.3` **P0** (ops) — Grafana Cloud dashboards & alerts після першого `/metrics`
 
-### Академічний critical path
-17. **UNI.1** — Перша зустріч з деканом Онищенком (ChNU FOTIUS) — **P0** (блокує всі публікації Q1)
-18. **UNI.8** — Перший контакт з ректоратом СЄУ — **P0** (блокує MSA / B2B legal)
-19. **UNI.13 / UNI.14** — Верифікувати посади науковців ЧМА і СЄУ через офіційні сайти — **P0**
+**Hardware TRL 4→6 (лаб/підрядники):**
+- `HW.24` **P0** — staged validation gate (SLA→Ti-coin→full anchor); блокує 100 шт DMLS
+- `HW.23` **P0** — HIP postprocess spec для SLM anode; блокує перший SLM-замовлення
+- `HW.22` **P1** — sterilization protocol (no EtO); блокує Stage 4 польові
+- `HW.7` **P1** — BQ25570 VBAT_OV резистори; блокує PCBA freeze
+- `HW.13`/`ARCH.29-MPPT` **P1** — P-V крива EBFC, 50%→65% VOC
+- `HW.3` **P1** — Arrhenius accelerated aging тест; блокує seed
+- `HW.25` **P1** — PTFE-GDL катодна мембрана (Zone 3)
+
+**Academic:**
+- `UNI.1` **P0** — зустріч з деканом Онищенком (ChNU FOTIUS); блокує публікації Q1
+- `UNI.8` **P0** — контакт з ректоратом СЄУ; блокує MSA/B2B legal
+- `UNI.13`/`UNI.14` **P0** — верифікувати посади науковців ЧМА і СЄУ (офіційні сайти)
+
+### 🔗 Заблоковано (чекає іншого)
+- `FW.2` **P0** — AES-128-CCM (backend-parser ✅; firmware emit + `CRYP_AES_CCM` verify → STM32 bench). Закриває ECB→CCM, MIC, `FW.23` OTA auth, `SEC.10` panic auth, `FW.29`
+- VPD confounder-gate → firmware VPD (`HW.20`) + ML-retrain + ground-truth калібрування (`08_02 §4`)
+- SLASH-1 deeper (B/insurance auto-route, penalty-формула) → DAO/founder
 
 ---
 
-## 🛣️ Software / Backend / DevOps
+## §04 · Backend / API / UI / DevOps
 
 > **Складність:** XS < 1 год · S = 1–4 год · M = 4–8 год · L = 1–3 дні
 
@@ -172,7 +183,7 @@
 - [ ] 👤 `curl -fsS http://127.0.0.1:3000/up` і `curl -fsS http://[::1]:3000/up` — обидва 200
 - [ ] 👤 Задокументувати результат у `06_05_Puma_Configuration` (IPv6 runbook section)
 
-## 🔧 Firmware
+## §03 · Firmware
 
 ### 🔴 P0 — Критичні
 
@@ -341,13 +352,9 @@
 - [ ] 🔗 Активація: викликати `Fauna_Should_Sample()` всередині fauna-pathway після FW.4 uncomment
 - [ ] 🤖 Прометей метрика + Grafana panel "Fauna skip rate per cluster" — після FW.4 (метрика без даних = шум)
 
-## 🧭 Architecture / SSOT-drift fixes (2026-05-16 cross-doc audit)
+## 🔀 Cross-cutting · Architecture & SSOT-drift (2026-05-16 cross-doc audit)
 
 > Знахідки з рев'ю модулів 00_, 01_, 02_, 03_, 03_05 (інженерний аудит, 2026-05-16). Слоти ARCH.39–ARCH.42 зарезервовано під цей патч-комплект.
-
-#### ARCH.39 — Fauna acoustic energy budget — арифметична + системна корекція
-- `docs/03_03_TinyML_Acoustic_Inference.md` §10.3 | **P2** | ✅ **Doc-fix вкочено 2026-05-16**
-- **Опис:** Перша редакція §10.3 містила (1) арифметичну помилку `1 мА × 3.3V × 10 с = 3.3 мДж` (правильно 33 мДж — у 10× нижче), (2) ігнорування активного CPU під час MFCC+inference (~12 мА × 1.56 с). Реальна вартість fauna-сесії ≈ 78.3 мДж/сесію, ~156.6 мДж/добу (× 20 від оригінальної оцінки). Все ще сумісно з EDLC бюджетом, але імпульсна потужність потребує V_cap guard'у — див. **FW.42**.
 
 #### ARCH.40 — Fauna 5-секундне вікно: монолітне awake-обчислення (SRAM2 wipe constraint)
 - `docs/03_03_TinyML_Acoustic_Inference.md` §10.2 | **P1** | ✅ **Doc-fix вкочено 2026-05-16**
@@ -365,7 +372,7 @@
   - **(C) Defer first uplink** (потребує firmware redesign): Soldier у grace-вікні (10 хв) шле спрощений «hello» пакет без Lorenz state — тільки DID + Vcap + TIME_REQ маркер.
 - [ ] 🔗 (B/C) Розглянути після стабілізації (A) — потребують координованого firmware rollout
 
-## 🧪 Hardware / Lab
+## §01–§02 · Hardware & Lab
 
 > ⚠️ Потребують фізичної роботи в лабораторії та/або з підрядниками.
 
@@ -702,7 +709,7 @@
 
 ---
 
-## 🔐 Безпека
+## §03/§05 · Безпека (Edge crypto + Web3)
 
 #### SEC.1 — Multisig Gnosis Safe для production admin role
 - **Джерело:** `05_03` Operational Security
@@ -751,7 +758,7 @@
 - [ ] 👤 Задокументувати процес генерації нового master key у vault (Bitwarden/1Password) — **без коміту ключа в репозиторій**
 - [ ] 👤 Після заміни: re-flash всі існуючі прототипи
 
-## 📝 Документаційні невідповідності (DOC)
+## 🔀 Cross-cutting · Doc-drift (DOC) — синх з `04_02 §11` divergence registry
 
 Потребують узгодження між docs, firmware та backend. **Не блокери виконання, але блокери для аудиту і онбордингу.**
 
@@ -764,7 +771,7 @@ DOC.9 — потребує лабораторного вимірювання TX-
 
 ---
 
-## ⚙️ Операційна автоматизація (OPS)
+## §06 · Deploy / Observability / Ops (OPS)
 
 #### OPS.1 — TRL Auto-Advancement GitHub Action
 - **Джерело:** `00_07` | **Складність: M**
@@ -805,13 +812,9 @@ DOC.9 — потребує лабораторного вимірювання TX-
 - [ ] 👤 Заповнити порівняльну таблицю у `07_02` §8.1.1
 - [ ] 👤 Letter of Intent / Frame Agreement з top vendor
 
-#### OPS.9 — CI/CD workflow hardening (00_07 review, 2026-05-28)
-- **Джерело:** `00_07` §2.2/§2.3/§2.5/§2.6 review (2026-05-28) | **Пріоритет: P2** | **Складність: M** | **🤖 Код**
-- **Опис:** Рев'ю `00_07` виявило 4 розбіжності між специфікацією та реальними `.github/`-файлами + 1 stale-опис у цьому трекері. Doc-частину виправлено у `00_07`; workflow-файли синхронізовано з оновленою специфікацією (✅ 2026-05-28):
-
 ---
 
-## 📋 Юридичні / Бізнес
+## §07 · Юридичні / Бізнес
 
 #### BIZ.1 — 1 SCC = ? kg CO₂ ✅
 - **Джерело:** `07_01`
@@ -893,7 +896,7 @@ DOC.9 — потребує лабораторного вимірювання TX-
 
 ---
 
-## 🎓 Академічні блокери (5 установ)
+## §08 · Академічні блокери (5 установ)
 
 > **Поточний стан:** Партнерство з 5+ академічними установами — ChNU (фізико-хімія + ФОТІУС), ChDTU (Data Science + RF + акустика), ChIPB-NUTSU (пожежна безпека), ChMA (біохімія + токсикологія), СЄУ (правова + економічна архітектура). UNI.1-3, UNI.8 — раніше ідентифіковані; нижче — розширення на всі 5 установ.
 
@@ -1032,7 +1035,7 @@ DOC.9 — потребує лабораторного вимірювання TX-
 
 ---
 
-## 🌐 External Stakeholders (B2G/B2B/Cultural — non-academic outreach)
+## §07 · External Stakeholders (B2G/B2B/Cultural — non-academic outreach)
 
 > **Поточний стан:** Зовнішні залежності виокремлені в [`04_07`](04_07_Cultural_Layer_External_Stakeholders) (Cultural Layer) та [`07_04`](07_04_B2G_External_Stakeholders) (B2G/B2B Matrix). Це не операційні залежності hot-path — це outreach pool, що активується за TRL-тригерами у відповідних модулях. Імена нижче — публічна інформація; контакти живуть у gitignored CRM.
 
@@ -1113,7 +1116,7 @@ DOC.9 — потребує лабораторного вимірювання TX-
 
 ---
 
-## 💡 Додаткові знахідки (не блокери)
+## 📌 Backlog · Додаткові знахідки (не блокери)
 
 | # | Знахідка | Джерело | Примітка |
 |---|----------|---------|----------|
@@ -1167,7 +1170,7 @@ DOC.9 — потребує лабораторного вимірювання TX-
 
 ---
 
-## 🏛️ Архітектурні пропозиції (довгострокові)
+## 📌 Backlog · Архітектурні пропозиції (довгострокові)
 
 | ID | Пропозиція | Джерело | Milestone |
 |----|-----------|---------|-----------|
@@ -1229,6 +1232,8 @@ DOC.9 — потребує лабораторного вимірювання TX-
 | E.47 | Solana RPC production guard (raise on missing ENV) | `05_01` |
 | E.49 | Celo RPC fallback cascade (ResilientClient) | `04_02`, `05_01` |
 | E.62 | Dead `clusters.active_firmware_id` assoc removed | `04_01` |
+| ARCH.39 | Fauna acoustic energy budget — арифм.+системна корекція (doc-fix) | `03_03 §10.x` |
+| OPS.9 | CI/CD workflow hardening — 00_07 spec ↔ .github sync | `00_07 §2.2-2.6` |
 | ARCH.21 | Brownout PVD → Lorenz state save в RTC | `03_01`, `08_02` |
 | ARCH.28 | RTC Backup Domain allocation policy | `03_01 §2` |
 | ARCH.27 | Node-role flag (Soldier/Provisioner, Flash magic) | `03_01 §1.11` |
