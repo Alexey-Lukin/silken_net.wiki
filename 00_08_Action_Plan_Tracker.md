@@ -55,7 +55,7 @@
 #### SLASH-1 — Slashing cause_classification gate (financial-safety) 🔴
 - **P0** | `00_01 §6.2/§6.5` | **Складність: M** | 🤖+👤 (DAO/founder-go: незворотна фінансова логіка)
 - **Опис:** `00_01 §6.2` обіцяє, що `BlockchainBurningService` перевіряє `cause_classification` перед `slash()`, плюс penalty-формулу `damage_ratio^1.3 × min(penalty_factor,2.0)`. **Код цього не має взагалі** (grep `cause_classification` → 0): `ContractHealthCheckService#perform` слешить на `daily_insights.empty?` (коментар «Starlink-блекаут») і `stress_index>=0.83` → `BurnCarbonTokensWorker` → `BlockchainBurningService` палить лінійно `total_minted × damage_ratio`. Наслідок: **force-majeure comms-loss (вкрадений/збитий шлюз, Starlink-блекаут) = незворотний burn інвесторських токенів, класифікований як ніщо.** Divergence: [`04_02 §11` 2026-05-29](04_02_Business_Logic_and_Services).
-- [ ] 🤖 `cause_classification` gate у slash-шляху: cluster-wide `daily_insights.empty?` → **B/insurance або C/peer-review**, НЕ A-burn (`00_01 §6.5` correlated comms-loss guard).
+- [x] 🤖 ✅ (2026-05-29) **Blackout → Field Audit, НЕ burn:** `ContractHealthCheckService#flag_data_blackout!` — cluster-wide `daily_insights.empty?` → `system_fault` EwsAlert + контракт лишається `:active` (без `BurnCarbonTokensWorker`). 10 specs green, rubocop clean, GitNexus impact LOW. Лишається: B/insurance auto-route + going-dark-after-P0→A refinement (`00_01 §6.5`).
 - [ ] 🤖 De-correlate penalty signals: no-ack (+0.5) + Streamr-gap (+0.25) мають спільний root-cause — не складати при недоступності шлюзу.
 - [ ] 🤖 Реалізувати penalty-формулу §6.2 (`damage_ratio^GAMMA × min(penalty_factor, 2.0)`) у `BlockchainBurningService` (зараз лінійно).
 - [ ] 👤 DAO/founder-confirm перед mainnet (тісно з BIZ.13 operator-bond, `00_01 §6.2.1`).
@@ -368,6 +368,15 @@
 ## 🧪 Hardware / Lab
 
 > ⚠️ Потребують фізичної роботи в лабораторії та/або з підрядниками.
+
+#### HW.20 — BME280 environmental sensing + VPD confounder [ADR `02_01 §3.4`]
+- **P1** | `02_01 §3.4` / `07_02 §1.3` | **Складність: L** | 🤖 (docs/firmware/backend specs) + 👤 (bench + механіка)
+- **Опис:** BME280 (t°/RH/тиск, I2C, за TPS22860-гейтом) → **VPD** як прямий фізіологічний confounder (вбивця False Slashing, `00_01 §6.5/§6.6`) + гіперлокальний клімат-оракул (NaaS-дохід, `07_01`). 🚨 DCI-guard: VPD **НЕ** входить у Lorenz-Z. Поправки до вихідної нотатки: BME280 (не BME680); MCU sleep 300нА (не 2.1µA); gated draw ≈8нА.
+- ✅ Зроблено (docs): `02_01 §3.4` ADR + §7.2 promote + §2 + §3.2; `00_01 §6.6`; `08_02 §4` (collection + VPD-confounder); `07_02 §1.3` (+$2.60 add-on); `02_03 §9.6` (gated energy); `07_01` (climate data-product).
+- [ ] 🤖 `03_01`: SENSE-фаза читає BME280; hybrid packet (1B VPD-індекс hot-path + періодичний climate frame).
+- [ ] 🤖 `04_01`/`04_02`: TelemetryLog поля `humidity`/`pressure`/`vpd` (consolidated schema, без міграції) + VPD confounder-gate у `ContractHealthCheckService` (тісно з SLASH-1).
+- [ ] 👤 Bench: I2C bring-up, forced-mode середній струм, TPS22860 gate-timing, VPD-калібрування vs референс-гігрометр.
+- [ ] 👤 Механіка: PTFE/Gore мікро-вент у корпусі (`02_02`), IP68 re-test.
 
 #### HW.1 — nTop model → SLM+HIP factory (Anode Zone 1)
 - **Джерело:** `01_01`, `01_02` §1.7 | ✅ Ліцензія отримана
