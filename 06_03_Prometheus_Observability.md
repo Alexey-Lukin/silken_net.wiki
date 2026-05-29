@@ -23,12 +23,13 @@
   - Розгортання → [`06_01_Deployment_Kamal_Terraform`](06_01_Deployment_Kamal_Terraform)
   - Akash → [`06_02_Akash_Network_Integration`](06_02_Akash_Network_Integration)
   - Бізнес-логіка → [`04_02_Business_Logic_and_Services`](04_02_Business_Logic_and_Services)
+  - Action tracker → [`00_08_Action_Plan_Tracker`](00_08_Action_Plan_Tracker) — OBS.1 (Grafana Cloud), S2.2/S2.3 (circuit-breaker/acoustic метрики)
 
 ---
 
-## 🛑 Блокери
+## ✅ Архів вирішених блокерів
 
-> Без вирішення цих пунктів система летить "наосліп" у Mainnet.
+> Усі 5 блокерів спостережуваності вирішені (Grafana Cloud SaaS / Alerting — OBS.1; `SENTRY_DSN`; 9-черговий Sidekiq моніторинг). Збережено для аудиту; **активних блокерів немає**. Нумерація стабільна (НЕ renumber).
 
 ### ✅ BLOCKER-1: Prometheus Server — вирішено через Grafana Cloud SaaS (OBS.1)
 
