@@ -1,1241 +1,1903 @@
-# 00_08: Action Plan Tracker (Залишок робіт)
+# 04_02: Бізнес-Логіка та Сервіси
 
 ## 🎯 Мета
 
-Зберігати ТІЛЬКИ незавершені задачі з пріоритетами, виконавцями та статусами. Виконана робота задокументована у відповідних docs (`00_00` → `08_07`). Повністю завершені пункти виносяться у **§🗄️ Архів закритих пунктів** (вказівник ID→канон, внизу). Документ є живим операційним інструментом — оновлюється при кожному завершенні задачі.
+Зафіксувати повний реєстр бізнес-логіки Rails-моноліту як Єдине Джерело Істини (SSOT). Документ описує всі **Service Objects** та **Sidekiq Workers**: їхні вхідні дані, відповідальність та вихідні ефекти. Слугує картою поточних сервісів для запобігання дублювання логіки під час розробки нових фіч і REST API (04_03).
 
 ---
 
-> **Розмітка виконавців:**
-> - 🤖 **Код/аналіз** — Copilot може виконати самостійно (код, firmware, розрахунок, документ, тест)
-> - 👤 **Операційна** — потрібен власник (hardware, зовнішні UI/дашборди, секрети, зустрічі, юрист, фізична лабораторія)
-> - 🔗 **Заблоковано** — чекає іншої задачі або рішення
+## ✅ Статус
+
+- **Поточний TRL:** TRL 8 — System Qualified / Mainnet Ready.
+- **Обґрунтування:** Всі заглушки (dClimate, Puro.earth) замінено на бойові Web3/HTTP інтеграції. Бізнес-логіка пройшла параноїдальний AI-аудит: повністю усунуто пастки `Network-in-Transaction`, витоки пам'яті (OOM) та ризики подвійної витрати (Double-Spend). Воркери ідемпотентні та fault-tolerant. **Примітка:** Chainlink dispatch має dev/test stub-режим (ENV-gated: при відсутності `CHAINLINK_FUNCTIONS_ROUTER` генерується локальний request ID); production вимагає `CHAINLINK_FUNCTIONS_ROUTER` та `CHAINLINK_SUBSCRIPTION_ID`.
+- **Пов'язані модулі:**
+  - Схема БД → [`04_01_Data_Models_and_Entities`](04_01_Data_Models_and_Entities)
+  - Proof of Growth пайплайн → [`05_02_Proof_of_Growth_Pipeline`](05_02_Proof_of_Growth_Pipeline)
+  - Апаратне шифрування → [`03_05_Hardware_Symmetric_Crypto_and_Security`](03_05_Hardware_Symmetric_Crypto_and_Security)
+
+### Конвенція впорядкування розділів
+
+1. **Spine** (§1–§9): Service Objects, згруповані за **доменом відповідальності** (Telemetry → AI/Analytics → Polygon → Verification → Contracts → Emergency → Hardware/Security → Finance Oracles). Усередині домену — за порядком виконання у Proof-of-Growth pipeline (раніше зустрічається у потоці → раніше у документі).
+2. **Multi-chain rails** (§10): сервіси для не-Polygon мереж (Solana, Celo, Ethereum L1, Filecoin, Streamr, The Graph, dClimate, Toucan, Klima, Hadron) — окремою секцією, бо вони побудовані по тому ж API-патерну (`Web3::RpcConnectionPool` + `Eth::Contract` / `Web3::HttpClient`).
+3. **Lore-layer** (§10b): Codex-сервіси — окремий шар, не на критичному шляху телеметрії.
+4. **Workers Registry** (§11): з групуванням за **чергами Sidekiq** у строгому порядку дренування (uplink → … → low), а не за доменом. Це навмисне — спрощує діагностику hot path.
+5. **Call Chains, External Deps, Planned, Math/Security** (§12–кінець): horizontal cross-cuts і RFC-секції.
+
+> **Anti-pattern, якого уникаємо:** змішувати порядок «домен» та «черга» в одній секції. Якщо сервіс і воркер живуть в одному домені — сервіс описаний у §1–§10, воркер — у §11, поєднані cross-reference у `Тригер` / `Сервіси`.
 
 ---
 
-## 🚨 Top-Critical Path (рекомендований порядок виконання)
+## 📑 Зміст
 
-> Виведено окремо, щоб видно «що варто робити прямо зараз». Це **не нові задачі**, а індекс уже існуючих пунктів, які блокують найбільше іншого.
-
-### Перед будь-яким польовим деплоєм (life-safety + security)
-1. **SEC.9** — замінити master AES key (FIPS-197 test vector) на криптостійкий random — **P0**
-2. **FW.1 + SEC.3** — Per-device HKDF provisioning ✅ + Factory Flashing pipeline tool ✅ (Rake CLI dry-run, 2026-05-24); 👤 залишається real `STM32_Programmer_CLI` execution на STM32WLE5JC bench — **P0**
-3. **FW.2** — AES-128-CCM [post-ARCH.42] (вирішує одразу: ECB→CCM, MIC, FW.23 OTA auth, SEC.10 panic auth, FW.29 disambiguation) — **P0**
-4. **SEC.1** — Gnosis Safe multisig для `DEFAULT_ADMIN_ROLE` SCC/SFC до mainnet — **P0**
-
-### Перед production-запуском Web3 mintingу
-5. **S1.1** — заповнити GitHub Secrets (`DATABASE_PASSWORD`, `GCP_SA_KEY`, `SSH_PRIVATE_KEY`, ...) — **P0**
-6. **E.45 / S3.5** — підставити реальну адресу SCC/SFC у `subgraph.yaml` — **P0**
-7. **E.47** — встановити `SOLANA_RPC_URL` mainnet (інакше Devnet за замовчуванням) — **P0**
-8. **INF.4 + INF.6** — TLS termination + CoAP Proxy verification на Akash ingress — **P1**
-
-### Парк аналітики/спостережуваності перед першим Akash deploy
-9. **S2.1 + S2.2 + S2.3** — Grafana Cloud dashboards & alerts після першого `/metrics` пуш — **P0** (ops)
-
-### Лабораторно-критичний шлях (TRL 4→6 hardware)
-10. **HW.24** — Staged validation gate (SLA → Ti-coin → full anchor) — **P0** (блокує замовлення 100 шт. DMLS до проходження попередніх етапів)
-11. **HW.23** — HIP postprocess specification for SLM anode — **P0** (блокує перший SLM-замовлення)
-12. **HW.22** — Sterilization protocol (no EtO) — **P1** (блокує перехід до Stage 4 польових тестів)
-13. **HW.7** — BQ25570 VBAT_OV резистори: виміряти і замінити SMD якщо мисматч — **P1** (блокує PCBA freeze)
-14. **HW.13 / ARCH.29-MPPT** — P-V крива EBFC + перейти з 50% VOC на 65% — **P1**
-15. **HW.3** — 12-тижневий Arrhenius accelerated aging тест (синтетичний ксилемний сік) — **P1** (блокує seed)
-16. **HW.25** — PTFE-GDL membrane для катода (Zone 3) — **P1** (блокує EBFC у новій тризонній архітектурі)
-
-### Академічний critical path
-17. **UNI.1** — Перша зустріч з деканом Онищенком (ChNU FOTIUS) — **P0** (блокує всі публікації Q1)
-18. **UNI.8** — Перший контакт з ректоратом СЄУ — **P0** (блокує MSA / B2B legal)
-19. **UNI.13 / UNI.14** — Верифікувати посади науковців ЧМА і СЄУ через офіційні сайти — **P0**
+- [1. Архітектурні Засади](#️-1-архітектурні-засади) — базові класи, Web3 utility layer
+- [2. Домен: Телеметрія](#️-2-домен-телеметрія-telemetry) — `TelemetryUnpackerService`, `AlertDispatchService`
+- [3. Домен: AI та Аналітика](#-3-домен-ai-та-аналітика-ai--analytics) — Insights, Attractor, SeedDerivation, GeoUtils, Entropy, Chronicle
+- [4. Домен: Блокчейн — Polygon (Primary Chain)](#-4-домен-блокчейн--polygon-primary-chain) — Minting, Burning, Audit, Rollback, Puro.earth, Etherisc
+- [5. Домен: Верифікація та Ідентичність](#️-5-домен-верифікація-та-ідентичність-verification--identity) — IoTeX, peaq, Chainlink, Ed25519
+- [6. Домен: NaaS Контракти](#-6-домен-naas-контракти-contract-management) — Contract health/termination
+- [7. Домен: Надзвичайне Реагування](#-7-домен-надзвичайне-реагування-emergency-response) — `EmergencyResponseService`
+- [8. Домен: Апаратне Забезпечення та Безпека](#-8-домен-апаратне-забезпечення-та-безпека-hardware-iot--security) — HardwareKey, OTA HMAC, OtaPackager, **WeakKeyDetector**
+- [9. Домен: Фінансові Оракули](#-9-домен-фінансові-оракули-finance-oracles) — `PriceOracleService`
+- [10. Домен: Мультичейн — Паралельні Рейки](#-10-домен-мультичейн--паралельні-рейки-multi-chain) — Solana, Celo, Klima, Hadron, Ethereum L1, Filecoin, Streamr, The Graph, dClimate, Toucan, Treasury
+- [10b. Codex (Lore Layer) Сервіси](#-10b-codex-lore-layer-сервіси)
+- [11. Реєстр Воркерів (Workers Registry)](#️-11-реєстр-воркерів-workers-registry) — групування за чергами
+- [12. Карта Ланцюгів Викликів (Call Chains)](#-12-карта-ланцюгів-викликів-call-chains)
+- [13. Зовнішні API Залежності](#-13-зовнішні-api-залежності)
+- [13b. SSOT Drift Register (Doc ↔ Code Sync)](#-13b-ssot-drift-register-doc--code-sync)
+- [Planned: Forester Guild, Cross-Registry, Federated Learning](#-planned-forester-guild--proof-of-physical-work-міністерство-праці)
+- [Додаткові Матеріали](#додаткові-матеріали) — math, security principles, RSpec coverage
 
 ---
 
-## 🛣️ Software / Backend / DevOps
-
-> **Складність:** XS < 1 год · S = 1–4 год · M = 4–8 год · L = 1–3 дні
-
-#### SLASH-1 — Slashing cause_classification gate (financial-safety) 🔴
-- **P0** | `00_01 §6.2/§6.5` | **Складність: M** | 🤖+👤 (DAO/founder-go: незворотна фінансова логіка)
-- **Опис:** `00_01 §6.2` обіцяє, що `BlockchainBurningService` перевіряє `cause_classification` перед `slash()`, плюс penalty-формулу `damage_ratio^1.3 × min(penalty_factor,2.0)`. **Код цього не має взагалі** (grep `cause_classification` → 0): `ContractHealthCheckService#perform` слешить на `daily_insights.empty?` (коментар «Starlink-блекаут») і `stress_index>=0.83` → `BurnCarbonTokensWorker` → `BlockchainBurningService` палить лінійно `total_minted × damage_ratio`. Наслідок: **force-majeure comms-loss (вкрадений/збитий шлюз, Starlink-блекаут) = незворотний burn інвесторських токенів, класифікований як ніщо.** Divergence: [`04_02 §11` 2026-05-29](04_02_Business_Logic_and_Services).
-- [x] 🤖 ✅ (2026-05-29) **Blackout → Field Audit, НЕ burn:** `ContractHealthCheckService#flag_data_blackout!` — cluster-wide `daily_insights.empty?` → `system_fault` EwsAlert + контракт лишається `:active` (без `BurnCarbonTokensWorker`). 10 specs green, rubocop clean, GitNexus impact LOW. Лишається: B/insurance auto-route + going-dark-after-P0→A refinement (`00_01 §6.5`).
-- [ ] 🤖 De-correlate penalty signals: no-ack (+0.5) + Streamr-gap (+0.25) мають спільний root-cause — не складати при недоступності шлюзу.
-- [ ] 🤖 Реалізувати penalty-формулу §6.2 (`damage_ratio^GAMMA × min(penalty_factor, 2.0)`) у `BlockchainBurningService` (зараз лінійно).
-- [ ] 👤 DAO/founder-confirm перед mainnet (тісно з BIZ.13 operator-bond, `00_01 §6.2.1`).
-
-#### S1.1 — GitHub Secrets заповнення
-- **P0** | `06_01` | **Складність: XS** | **🔧 Операційна** — ручне заповнення в GitHub UI, без коду
-- **Опис:** 12 критичних секретів не встановлені: `GCP_SA_KEY`, `DATABASE_PASSWORD`, `DATABASE_URL`, `SSH_PRIVATE_KEY`, тощо. Блокує весь CI/CD pipeline.
-- ✅ Зроблено: checklist + інвентаризація 4 місць зберігання секретів. Канон: `06_04_Secrets_Checklist`.
-- [ ] 👤 Заповнити GitHub repository secrets
-- [ ] 👤 Верифікувати CI pipeline проходить
-
-#### S1.5 — Kamal IP placeholders
-- **P2** | `06_01` | **Складність: XS** | **🔧 Операційна** — підстановка IP після `terraform apply`
-- **Опис:** `192.168.0.1` та `<CANOPY_SERVER_IP>` — плейсхолдери в Kamal config
-- [ ] 👤 Підставити реальні IP після `terraform apply`
-- [ ] 👤 Верифікувати Kamal deploy з реальними IP
-
-#### S2.1 — Верифікація метрик після deploy
-- **P0** | `06_03` | **Складність: XS** | **🔧 Операційна** — верифікація після першого Akash deploy, без коду
-- **Опис:** `/metrics` endpoint працює (10+ метрик), скрейпиться Grafana Alloy sidecar → Grafana Cloud. Інфраструктура налаштована (prometheus.rb, middleware, Alloy sidecar, Terraform vars). Потрібна верифікація після першого Akash deploy
-- [ ] 👤 Верифікувати що метрики збираються (після першого Akash deploy)
-
-#### S2.2 — Grafana Cloud dashboards
-- **P0** | `06_03` | **Складність: S** | **🔧 Операційна** — налаштування в Grafana Cloud UI, без коду
-- **Опис:** Grafana Cloud SaaS — метрики доступні, дашборди створюються в UI
-- ✅ Зроблено: dashboard IaC (5 секцій, 15 панелів) → `deploy/grafana/dashboards/silkennet-overview.json` (інструкції `deploy/grafana/README.md`).
-- [ ] 👤 Імпортувати dashboard у Grafana Cloud (UI або API — інструкції у `deploy/grafana/README.md`)
-
-#### S2.3 — Grafana Cloud alerting rules
-- **P0** | `06_03` | **Складність: S** | **🔧 Операційна** — налаштування в Grafana Cloud UI, без коду
-- **Опис:** Grafana Cloud Alerting замінює потребу в self-hosted Alertmanager
-- ✅ Зроблено: 12 alert rules IaC (4 P0 / 5 P1 / 3 P2) → `deploy/grafana/alerts/silkennet-alerts.yaml`; backend counter `silkennet_telemetry_acoustic_overflow_total` у `TelemetryUnpackerService`.
-- [ ] 👤 Замінити `${DATASOURCE_UID}` на реальний UID і застосувати через API або Grafana UI
-- [ ] 👤 Налаштувати notification channel (Slack / Email / PagerDuty) — інструкції у README
-
-#### S3.2 — dClimate Real API verification
-- **P1** | `05_01` | **Складність: S** | **🔧 Операційна** - отримати та встановити API key, сервіс реалізований, потрібна staging верифікація
-- **Опис:** `Dclimate::VerificationService` реалізований з реальним API (NASA FIRMS через dClimate). Fire detection (FRP ≥ 10 MW, confidence ≥ 50%), cloud obscuration fallback, metadata extraction — все працює. Потрібна верифікація з реальним ключем
-- [ ] 👤 Верифікувати з реальним API ключем в staging (отримати та встановити API key)
-- [ ] 👤 End-to-end тест з `DclimateVerificationWorker`
-
-#### S3.5 — Subgraph contract address
-- **P2** | `05_03` | **Складність: XS** | **🔧 Операційна** — замінити placeholder після deploy контракту
-- **Опис:** SFC events (ForestMinted, GovernanceSlashed) додано до subgraph. Задокументовано в `05_03` розділ Subgraph. Але contract address — placeholder. Блокує deploy subgraph.
-- [ ] 👤 ⚠️ Замінити placeholder `0x0000...0000` на реальну адресу SFC контракту у `subgraph.yaml`
-
-#### INF.3 — TLS termination
-- **P2** | `06_02` BLOCKER-5 | **Складність: S** | **🔧 Операційна** — конфігурація Cloudflare або Akash ingress, без коду в Rails
-- **Опис:** SDL відкриває HTTP (port 80), CoAP UDP (5683), та port 443 (додано Сесія 6). Але TLS termination не налаштовано. Browsers block WebSocket from HTTPS → HTTP
-- [ ] 👤 Налаштувати TLS (Akash ingress `*.ingress.akash.pub` або Cloudflare)
-
-#### INF.6 — CoAP UDP smoke test через Ingress Anchor (post-deploy gate)
-- **P1** | `06_01` §6 рядок 113, `06_02` runbook, `00_03` §🛑 | **Складність: XS** | **🤖 Код + 👤 верифікація**
-- **Опис:** Без end-to-end UDP smoke перевірки `Queen → Ingress Anchor (HAProxy/socat) → Akash → CoAP daemon` silent UDP failure не помітний з HTTP-only health checks — це блокер для будь-якої uplink-resilience політики у [`00_03 §1.2 L1`](00_03_Resilience_and_Failover_Policy). **Що зроблено:** workflow `.github/workflows/coap_smoke.yml` (`workflow_dispatch` для ad-hoc + `workflow_call` від `deploy.yml` як post-deploy gate); приймає inputs `host`/`port`/`path`/`timeout_seconds`. **Що залишається:** активувати як required post-deploy gate у `deploy.yml`, виконати перший boundary-test з реальної Queen Soldier-симулятором (`bin/forest_simulator`).
-- ✅ Зроблено: workflow `coap_smoke.yml` (`workflow_call` від `deploy.yml`). 🟡 ще не required gate у `deploy.yml`.
-- [ ] 👤 Активувати як required post-deploy gate (set `coap-smoke` як `needs:` у production job після першого зеленого прогону)
-- [ ] 👤 Перший boundary smoke з реальної Queen або `bin/forest_simulator`
-
-#### INF.4 — Akash TLS strategy decision: hostname operator vs Cloudflare
-- **P1** | `06_02` BLOCKER-5, `06_01` | **Складність: S** | **🔧 Операційна + Док**
-- **Опис:** Розширення INF.3. Не прийнято архітектурне рішення: (a) Akash hostname operator + Let's Encrypt автоматизація, (b) Cloudflare Proxy перед Akash (DDoS + WAF, але ще одна mw залежність), (c) Traefik у Kamal (тільки GCP path). Вибір впливає на CoAP UDP (Cloudflare НЕ proxies UDP — потребує separate Spectrum або direct ingress)
-- ✅ Зроблено (док): runbook TLS termination — Опція A (Cloudflare HTTPS + direct UDP CoAP) рекоменд. + pre-flight checklist + verification commands + failure modes + fallback Опція B. Канон: `06_02` BLOCKER-5.
-- [ ] 👤 Прийняти архітектурне рішення (Cloudflare Proxy для HTTPS + direct UDP для CoAP — рекомендовано)
-- [ ] 🤖 Якщо Akash hostname — додати automation у `terraform/`
-
-#### S4.3 — Akash SDL secrets
-- **P3** | `06_02` | **Складність: XS** | **🔧 Операційна** — заповнити 4 змінні у `deploy.yaml`
-- **Опис:** `REQUIRED_SECRET_NOT_SET` для 4 критичних змінних
-- [ ] 👤 Заповнити в `deploy/akash/deploy.yaml`
-- [ ] 👤 Верифікувати startup
-
-#### S5.2 — RELEASE_VERSION ENV для Sentry
-- **P2** | `06_03` | **Складність: XS** | **🔧 Операційна**
-- **Опис:** `RELEASE_VERSION` ENV не встановлено — Sentry release tracking не працює. Потрібно додати у Kamal/Akash deploy config
-- ✅ Зроблено: `RELEASE_VERSION` у `deploy.yml` / `deploy-production.yml` / `config/deploy.yml` / `deploy/akash/deploy.yaml`.
-- [ ] 👤 Верифікувати Sentry release tracking
-
-#### S5.6 — GCS bucket для Terraform state (chicken-and-egg)
-- **P3** | `06_02` BLOCKER-6 | **Складність: XS** | **🔧 Операційна**
-- **Опис:** GCS bucket для remote Terraform state має бути створений вручну перед `terraform init`. Документація є, але checklist відсутній
-- [ ] 👤 Створити GCS bucket вручну (`gsutil mb`)
-- [ ] 👤 Верифікувати `terraform init` проходить
-
-#### S6.1 — Redis SPOF для M2M автентифікації
-- **P1** | `04_03` | **Складність: M** | **Код**
-- **Опис:** Redis = single point of failure для Gateway M2M auth. Redis down → всі шлюзи заблоковані (503). Відсутній fallback
-- **Варіанти fallback:** (a) DB-backed nonce validation з TTL index (performance overhead, але survives restarts), (b) Upstash Redis Cluster (managed HA, рекомендовано для production), (c) Memcached cluster (не зберігає стан між restarts). **Рекомендація:** Upstash Redis вже використовується — переконатись що включений multi-zone replication
-- ✅ Зроблено: graceful degradation (Redis down → DB-backed nonce lookup, TTL 10 хв) + тести. Канон: `04_03` (M2M nonce fallback [S6.1]).
-- [ ] 👤 Верифікувати Upstash multi-zone replication у production
-
-#### S6.10 — MaintenanceRecord — лише лог
-- **P3** | `04_02` | **Складність: L** | **Архітектурна**
-- **Опис:** MaintenanceRecord — лише запис логу. Немає: призначення задач, оплати, верифікації. Потребує Forester Guild (E.20)
-- ✅ Зроблено: архітектурний дизайн task-assignment (bounty fields, candidate filtering, composite scoring, notification cascade, race resolution `FOR UPDATE NOWAIT`, GPS/EXIF/IPFS verification → USDC payout, anti-Sybil). Канон: `04_02` §Forester Guild.
-- [ ] 🔗 Зв'язати з Forester Guild PoPhW (E.20)
-
-#### S6.14 — peaq_signing_key: відсутня rotation policy
-- **P2** | `04_02` §4.2.2 (GeneratePeaqDidService, BLOCKER-08) | **Складність: M** | **🤖 Архітектура + Док**
-- **Опис:** `peaq_signing_key` — обов'язковий (W3C DID compliance), raise `RegistrationError` при відсутності. Але немає процесу для: (1) ротації ключа без зламу існуючих DID, (2) emergency revocation при компрометації, (3) синхронізації між staging/production
-- ✅ Зроблено: key rotation policy (dual-key 72h overlap, rotation/90 днів) → `04_02 §S6.14`; emergency revocation runbook (5-step) → `06_04 §5.4`.
-- [ ] 👤 Vault-store production peaq_signing_key (Bitwarden/1Password)
-
-#### S6.18 — Rails web security hardening (maquina-app/rails-claude-code §8 audit)
-- **P1** | `06_01`, `06_02`, `06_04` | **Складність: M** | **🤖 Код + Конфігурація**
-- **Опис:** Повний security audit Rails-шару по категоріях: PROD (SSL/HSTS), CSRF, HDR (Security Headers), CSP, SESS (Session cookie), RATE, AUTH, GEM (brakeman/bundler-audit), CI, DATA, FWKD.
-- ✅ Зроблено: `production.rb` (force_ssl/assume_ssl/HSTS/config.hosts boot-warning), CSP initializer (jspm/unpkg/cartocdn/transparenttextures, report-only), `security_headers.rb` (X-Frame DENY/COOP/CORP/Permissions-Policy), `session_store.rb` (secure/httponly/same_site/14d) + нові ENV. Без змін (вже ок): CSRF/RATE/AUTH/GEM/CI/DATA/FWKD. Канон: `06_04 §2.1` (+ `06_01`/`06_02`).
-- [ ] 👤 Встановити `RAILS_ALLOWED_HOSTS=api.silkennet.com,.silkennet.com` у Kamal `env.clear` / Akash SDL **перед першим production деплоєм**
-- [ ] 👤 Після 1–2 тижнів спостережень CSP violation-репортів — встановити `CSP_ENFORCE=true` (переведення CSP з report-only у enforced)
-
-#### PUMA-IPV6-1 — Верифікація IPv6 bind після першого Kamal-деплою
-- **High** | `06_05` | **Складність: XS** | **🔧 Операційна** — верифікація після першого реального деплою, без коду
-- **Опис:** Puma 8.0+ за замовчуванням bind'иться на `tcp://[::]:3000` (dual-stack) якщо є non-loopback IPv6 інтерфейс. Thruster конектиться до Puma по `127.0.0.1:3000`. Linux `IPV6_V6ONLY=0` = `[::]:3000` приймає і v4, і v6 → має працювати. Перевірка потрібна для впевненості.
-- [ ] 👤 Після першого деплою canopy: `kamal app exec -i 'ss -tlnp | grep 3000'` — очікуємо `tcp6 LISTEN [::]:3000`
-- [ ] 👤 `curl -fsS http://127.0.0.1:3000/up` і `curl -fsS http://[::1]:3000/up` — обидва 200
-- [ ] 👤 Задокументувати результат у `06_05_Puma_Configuration` (IPv6 runbook section)
-
-## 🔧 Firmware
-
-### 🔴 P0 — Критичні
-
-#### FW.1 — Hardcoded AES-256 Key
-- `03_01`, `03_02`, `03_05`, `05_02` | `firmware/soldier/main.c:66-67`, `firmware/queen/main.c:81-82`
-- **Опис:** Один і той самий ключ на ВСІХ вузлах мережі. Злам одного пристрою = компрометація всієї мережі
-- **Рішення:** Per-device provisioning через HKDF, Factory Flashing pipeline
-- [ ] 👤 Firmware: RDP Level 2 activation як final step
-
-#### FW.2 — AES-128-ECB → AES-128-CCM (24B packet) [post-ARCH.42]
-- `03_05` | `firmware/soldier/main.c` (MX_CRYP_Init), `firmware/queen/main.c` (MX_CRYP_Init)
-- **Опис:** Детерміністичний шифротекст, replay/bit-flip attacks можливі. Немає автентифікації пакетів. Після ARCH.42 (Variant B, 2026-05-23) LoRa-канал на AES-128, але режим залишається transitional ECB до повного CCM rollout.
-- **Рішення (рекомендоване):** **AES-128-CCM** (апаратно підтримується STM32WLE5JC через `CRYP_AES_CCM` у HAL) з новим 24-байтним пакетом. Вирішує BLOCKER-2 та BLOCKER-3 одночасно. Узгоджено з ATECC608B Slot 0 (AES-128 SE constraint).
-- **Альтернативи:** AES-128-GCM, AES-128-CTR + HMAC-SHA256 MIC (4-byte suffix), AES-128-CMAC LoRaWAN-style.
-- ✅ Зроблено: дизайн 24B AES-128-CCM + backend парсер + firmware freeze-contract emit/decrypt + 14 host-тестів (byte-parity з `Cryptography::LoraCcm`); FC у RTC DR15. Лишається 1 HW-bench verify → flip `FW2_CCM_ENABLED`/`TELEMETRY_CCM_ENABLED`. Канон: `03_05 §3.2` BLOCKER-2.
-- [ ] 🤖 Верифікувати `CRYP_AES_CCM` підтримку на цільовій ревізії STM32WLE5JC (RM0461 §27.4 — needs hardware bench). **ЄДИНИЙ HW-залежний пункт після 2026-05-24 freeze-contract landing.**
-
-#### FW.3 — Queen AT Command Blocking (~25 сек)
-- `03_01`, `03_02`
-- **Опис:** Queen "сліпа" до LoRa пакетів під час CoAP flush. Single-packet buffer — пакети втрачаються
-- ✅ Зроблено (🟡 частково): ring buffer + drain-loop закрив single-packet overwrite / emergency loss. Повний async UART DMA flush — окрема ітерація (HW bench). Канон: `03_02`.
-- **Рішення:** UART DMA interrupt-driven + ring buffer
-- [ ] 🟡 Переписати `Flush_Cache_To_Rails()` на UART DMA — deferred (наступна ітерація FW.3, потребує STM32 hardware bench)
-
-#### FW.4 — TinyML `Run_Inference()` — compilation unblocked, inference TBD
-- `03_03` | `main.c:1422` call-site закоментований; stub додано
-- **Опис:** Compilation більше не блокується (stub fallback 2026-05-22); реальна модель + uncomment call-site залишаються.
-- **Блокує:** Acoustic detection runtime (chainsaw, cavitation, wind), Mongabay biodiversity pivot
-- [ ] 👤 Тренування моделі (Path B log-mel, 5 класів включно з fauna)
-- [ ] 👤 Генерація реального `silken_net_audio_model.h` від ML-партнера (Бушин/Любченко) — заміняє stub автоматично через `__has_include`
-- [ ] 🔗 Verify реальний Tensor Arena size через `arm-none-eabi-size firmware.elf` після інтеграції моделі
-- [ ] 🔗 Розкоментувати `ml_event_id = Run_Inference(...)` у `main.c:1422`
-- [ ] 🔗 Host-based golden vector тести
-- [ ] 🌿 **FW.4-EXT (Mongabay pivot, post-TRL 7):** Розширення моделі з 4 → **5 класів** з додаванням `4 = fauna_activity` (циркадний dawn/dusk soundscape) — див. [`03_03` §10](../docs/03_03_TinyML_Acoustic_Inference). Залежить від калібрувального датасету ЧДТУ ПМКТ + ЧНУ Біо-хабу (UNI.11 + UNI.13a). Альтернативна архітектура: спектральний descriptor ACI (Acoustic Complexity Index) на STM32 без NN, як TRL-7 інкремент
-
-#### ✅ FW.18b — OTA threshold invalid counter (production-visibility) — РЕАЛІЗОВАНО
-- `03_03` §FW.18 audit refinement | `firmware/soldier/main.c §1.11` | **P2**
-- **Опис:** Saturating uint8 counter `tinyml_threshold_invalid_count` інкрементується коли `TinyML_Apply_Thresholds` відкидає OTA payload (NaN, out-of-range, інверсія `warn >= crit`). Embedded LOG_ERR марний на headless STM32 — counter дає production visibility замість debugging-toy.
-- ✅ Зроблено: saturating counter `tinyml_threshold_invalid_count` + 7 host-тестів (51/51 TinyML green). Канон: `03_03 §FW.18`.
-- [ ] 🔗 Wiring до 21-byte LoRa packet (потребує перерозподілу бітів або додавання поля в Status Byte) — окрема задача
-- [ ] 🔗 Backend: Prometheus метрика `tinyml_threshold_invalid_total{soldier_did}` + Grafana panel "OTA threshold corruption rate per Soldier"
-
-### 🟠 P1 — Важливі
-
-#### FW.7 — Float vs BigDecimal divergence (TRL 6 mitigation)
-- `05_02`
-- **Опис:** firmware `8.0/3.0 = 2.6666666666666665` vs backend BigDecimal `2.666666666666666667`
-- ✅ Зроблено: backend `SilkenNet::Attractor` BigDecimal→Float (IEEE 754, ідентично firmware mruby → DCI однакові Z). Канон: `03_04` BLOCKER-4.
-- ⚠️ *Увага: IEEE 754 Float математика все одно буде давати незначний drift між ARM (STM32 Soldier) та x86 (GCP/Akash Backend) архітектурами. Категоричний tolerance band (homeostasis/stress/anomaly) компенсує це для TRL 6, але строгий побітовий consensus потребує `ARCH.18`.*
-- [ ] 👤 Верифікувати `MRB_USE_FLOAT` при першому lab-тестуванні (залишковий ризик)
-
-#### FW.8 — CRITICAL_Z_MIN/MAX hardcoded
-- `05_02`, `04_01`, `04_02`
-- **Опис:** firmware: global 2.0/45.0 vs backend: per-species через `TreeFamily`
-- **Рішення:** OTA sync species-specific thresholds
-- ✅ Зроблено (🟡 deferred TRL-7): Rails-сторона + firmware-парсер `Soldier_Handle_CMD_SET_THRESHOLDS` (freeze-contract, `FW8_PARSER_ENABLED 0`) + 12 host-тестів. Defer: брак вільних RTC-регістрів (DR0-19 зайняті); розблок після FW.21. Канон: `03_01 §2`, `04_01`, `04_02`.
-- [ ] 🟡 **Deferred TRL-7:** Активувати `FW8_PARSER_ENABLED 1` після того, як FW.21 рефакторинг звільнить хоча б 1 RTC Backup register
-
-### 🟢 P2 — Низькопріоритетні
-
-#### FW.17 — Key rotation mechanism (Hash Ratchet KDF)
-- `03_05` BLOCKER-5 | Після FW.1 (per-device provisioning) — future cycle
-- **Опис:** Поточна архітектура: статичний ключ при Factory Flashing. Немає механізму зміни ключа без перепрошивки всіх вузлів. Порушує GDPR/ISO 27001/NIST SP 800-57
-- **Рішення (рекомендоване — Hash Ratchet KDF):** Синхронна деривація нового ключа на обох кінцях без передачі ключа по мережі. Backend надсилає `CMD:ROTATE_KEY:<UUID>` → Queen + Soldier проганяють `K_current` через AES-KDF → `K_next`. Забезпечує Perfect Forward Secrecy (PFS)
-- [ ] 🔗 Дизайн Hash Ratchet протоколу (AES-based KDF on STM32 hardware)
-- [ ] 🔗 CMD:ROTATE_KEY CoAP command + OTA relay через Queen
-- [ ] 🔗 Cluster-wide activation confirmation (ACK від усіх вузлів)
-- [ ] 🔗 Зберігання `K_current` та `rotation_counter` у Flash/RTC Backup Domain
-- [ ] 🔗 Consider ECDH/Curve25519 key exchange при provisioning (альтернатива)
-
-#### FW.19 — Float32 vs Float64 mruby compile flags
-- `03_04` BLOCKER-4
-- **Опис:** mruby без `MRB_USE_FLOAT` використовує double (64-bit), з прапорцем — float (32-bit). Makefile не верифікований. Різниця ±5-10 units на Z-осі після 250 ітерацій може змінити bio_status (false slashing)
-- ✅ Зроблено (🟡 частково): tolerance band задокументовано як «by design» (категорична перевірка `check_z_divergence!`); верифікація mruby compile flags — lab. Канон: `03_04` BLOCKER-4.
-- [ ] 👤 Верифікувати mruby compile flags (`MRB_USE_FLOAT` у Makefile або mrbconf.h) при lab-тестуванні
-
-#### FW.20 + FW.20-S2 — Time Sync (Rails ↔ Queen ↔ Soldier)
-- **SSOT (повний контекст, wire-формати, регресійний бенч):** [`03_02 §5а Time Sync — Канонічний хаб`](03_02_Queen_Gateway_Firmware). Цей запис у 00_08 — лише чек-лист прогресу.
-- **TRL impact:** P2 для TRL-6 (`Derive_Cold_Start_State` живе з ±12 год толерантністю); блокер для TRL-7 (ARCH.26 TDMA, HMAC nonce replay-protection, корельовані події fire detection ±1 сек).
-
-**FW.20 (Rails+Queen+Soldier 1-hop) — ✅ Done:**
-- [ ] 👤 Lab drift compensation тест при ΔT = ±60°C (потребує термокамери — TRL-7)
-
-**FW.20-S2 (mesh-relay extension, 5 підпунктів) — 4 з 5 ✅ Done, 1 deferred:**
-- [ ] 🟡 (4/5) Anti-storm dedup bitmap — потребує вільного RTC регістра (DR15 наразі резерв; стратегія див. [`03_01 §2.3 ARCH.28`](03_01_Firmware_Lifecycle_and_DMA))
-
-**Cross-ref:** ARCH.26 (TDMA Sync Windows), FW.30 (cold-start `epoch_day` consumer), SEC.10 (panic frame counter — disambiguator FW.29 PANIC_FLAG_BIT для нормал/паніка байтів 14-15).
-
-
-#### FW.21 — Edge data aggregation (RAM-aware Soldier)
-- Legacy notes + `08_02` (Kalman filter Vector 4) | P2 (потребує R&D partnership)
-- **Опис:** Soldier MCU має обмежений RAM (~20 KB вільного). Поточна архітектура: кожен wakeup → один 21-байтний пакет → TX. Для майбутнього (Kalman filtering, TinyML context) потрібна локальна агрегація
-- **Рішення:** Moving average / EMA прямо на MCU. Відправляти на Queen лише: (1) поточне значення, (2) дельту від попереднього EMA, (3) стиснуті "summary" пакети. Зменшує трафік LoRa та економить батарею
-- ✅ Зроблено: `EmaState` + 4 функції (`EMA_Update`/`EMA_Get_DeltaT_Sec`/`EMA_Get_Vcap_Mv`/`EMA_Is_Warmed_Up`) у `main.c §1.10`, persistence RTC DR10+DR12 (звільнено DR11), 102 host-тести. Передача EMA→mruby — у FW.5 B+. Канон: `03_01 §2`.
-- [ ] 👤 Інтегрувати з Kalman filter design (E.10 — Косенук)
-
-#### FW.22 — acoustic_events payload overflow (uint16 → uint8 truncation)
-- `03_03` BLOCKER-7
-- **Опис:** `acoustic_events` — тип `uint16_t` в firmware, але в 21-байтний пакет пишеться лише молодший байт (low byte). Якщо між TX циклами більше 255 подій — silent overflow, дані корумпуються. Backend отримує обрізане значення без можливості виявити overflow
-- **Пріоритет:** P2 (рідкий сценарій при нормальній роботі, критичний при stress-тестуванні)
-- ✅ Зроблено: тип `uint8_t` + saturating increment (cap 255), backend overflow-warning + Prometheus counter у `TelemetryUnpackerService`, 8 тестів. Канон: `03_03` BLOCKER-7.
-- [ ] 🔗 АБО: виділити 2 байти в payload (потребує перепакування — пов'язано з FW.2 CCM transition)
-
-#### FW.23 — OTA firmware broadcast: ECB без автентифікації
-- `03_05` | `firmware/queen/main.c`
-- **Опис:** OTA bytecode chunks (`[0x99][index:2][total:2][bytecode:11]`) передаються через AES-128-ECB (OTA reflex, post-ARCH.42) без MAC/signature. Зловмисник може підмінити firmware chunks → code injection на всіх Soldiers у радіусі Queen. Відсутня верифікація цілісності зібраного bytecode перед записом у Flash (`0x0803F000`)
-- **Пріоритет:** P1 (критичний для security, але блокується FW.2 CCM transition)
-- ✅ Зроблено: HMAC-SHA256 OTA auth — `OtaHmacKeyService` (HKDF info `silken-ota-hmac-v1`) + `OtaPackagerService` (`compute_hmac_tag` / `build_hmac_trailer_chunks` `[0x9B]`) + Queen stateless relay + Soldier dual-gate (magic `RITE` + constant-time HMAC) → Flash. 30 RSpec + 17 host-тестів. Канон: `03_05 §3.4б`.
-- [ ] 🟡 mbedTLS HMAC-SHA256 compute on STM32 HASH peripheral — deferred до lab integration (analog FW.30 mbedTLS deferred TODO)
-
-#### FW.25 — TinyML DSP-path: **Path B (log-mel) SELECTED** [DECISION 2026-05-22]
-- `03_03` §3.2 Decision Matrix + BLOCKER-5 | `firmware/soldier/main.c:1417-1419` | **P0** — implementation gate, не choice gate
-- **Owner (revised 2026-05-22):** **Primary: Бушин або Любченко (ЧНУ ФОТІУС, ML)** — тренування 2D-CNN з log-mel features (`librosa.feature.melspectrogram` без DCT); **Secondary: Ярмілко (ЧНУ ФОТІУС, embedded)** — CMSIS-DSP integration (`arm_rfft_fast_f32` + custom Mel-bank + `arm_vlog_f32`)
-- **Опис (FINALIZED 2026-05-22):** Choice gate **закрито**. Архітектурне рішення: **Path B (log-mel spectrogram + 2D CNN)** як офіційний baseline. Обґрунтування:
-  1. **Path A провалюється на fauna (клас 4):** layered soundscape (комахи 4–8 кГц + птахи 1–6 кГц + амфібії 0.5–3 кГц) має ідентичну часову огинаючу з шумом вітру/дощу — розрізнення можливе тільки через spectral structure. Time-domain 1D CNN на STM32WLE5JC (64 KB SRAM) не вистачить ємності навчити FFT-features з нуля. Path A залишається fast-path MVP для 4-class (без fauna), якщо ML-партнер недоступний.
-  2. **Path C (TFLM microfrontend) має більший Tensor Arena overhead** (+5-10 KB vs Path B) — критично на 64 KB SRAM. Path C залишається fallback'ом, якщо ML-партнер натисне на TFLM end-to-end через Edge Impulse workflow.
-  3. **ESC консенсус:** Salamon & Bello 2015 (ESC-50), BirdNET 2021, UrbanSound8K — усі сходяться на log-mel для CNN-based ESC. DCT-крок MFCC декорелює ознаки для GMM/HMM (speech anachronism), але знищує spatial structure для 2D-CNN.
-  4. **CMSIS-DSP вже в стеку** (FW.21 EMA, FW.5 Lorenz). Custom Mel-bank ~50 рядків C додасться без зміни toolchain.
-  5. **Mongabay pivot** робить fauna стратегічним — рішення мусить бути fauna-ready з самого початку.
-- [ ] 👤 ML-партнер (Бушин/Любченко) **підтверджує/коригує log-mel контракт** `03_03 §3.4` (конкретні параметри готові: 16k / n_fft=512 / 40 mel / HTK / ln+1e-6) — переводить FW.25 з implementation-gate у executing
-- [ ] 🤖 **Path B implementation** (`Compute_LogMel` per `03_03 §3.4` contract): CMSIS-DSP `arm_rfft_fast_f32` + вшитий HTK mel-bank (40 bands, sparse triplet) + `arm_vlog_f32` + golden-vector host-тести (numpy ↔ C, tol 1e-3). **НЕ `arm_mfcc_f32`** (DCT anti-pattern). Розблоковано після §3.4 confirm.
-- [ ] 🤖 Verify TENSOR_ARENA budget для Path B (~15-30 KB target; cross-ref FW.26 + BLOCKER-3)
-- [ ] 🤖 Тести: золотий вектор inference (наперед відома класифікація) на log-mel input
-- [ ] 🌿 Cross-ref UNI.11 + UNI.13a: акустичний датасет dawn/dusk Черкаського бору
-- [ ] 🤖 Фалбек-план: якщо ML-партнер сильно натисне на Path C (Edge Impulse / TFLM end-to-end) — допустимо, але потребує повторної верифікації Tensor Arena
-
-#### FW.26 — TENSOR_ARENA_SIZE ніколи не верифіковано
-- `03_03` BLOCKER-3 | `firmware/soldier/main.c` | **P1**
-- **Опис:** Точна величина `TENSOR_ARENA_SIZE` невідома з коду — документація оцінює ~8-16 KB. Ніколи не виміряно через `arm-none-eabi-size`. Якщо tensor arena > 46 KB → stack overflow при Lorenz обчисленнях (250 ітерацій mruby + Lorenz state)
-- [ ] 🤖 Запустити `arm-none-eabi-size firmware/soldier/build/soldier.elf` після додавання моделі (FW.4) → виміряти `.bss + .data`
-- [ ] 🤖 Якщо > 46 KB — оптимізувати модель (INT8 quantization, prune)
-- ✅ Зроблено (CI gate): `make -C firmware/test size-check` (host `.bss+.data` < 51200B; baseline soldier 2.5K / queen 12.4K) у `ci.yml`. ARM-gate (`arm-none-eabi-size`) — після lab build (FW.4). Канон: `03_03` BLOCKER-3, `04_06`.
-
-#### FW.27 — OTA broadcast: відсутня RX-верифікація Soldier
-- `03_02` §5 | **P2**
-- **Опис:** Queen транслює OTA chunks послідовно через LoRa без перевірки чи Soldier активно слухає. Якщо Soldier у STOP2 під час broadcast — chunk втрачається без retry. Документація **не описує recovery механізм** для пропущених chunks. Без TDMA Sync Windows (ARCH.26) — broadcast ненадійний
-- ✅ Зроблено: обидва recovery-дизайни + Дизайн B (Magic Re-Request) реалізовано — Soldier bitmap uplink `[0x55]` → Queen targeted re-broadcast (60-90% economy), 22 host-тести. Дизайн A (ACK-aggregation) — з ARCH.26. Канон: `03_02 §5`.
-- [ ] 🔗 Залежить від ARCH.26 (TDMA для координованого RX вікна) — лише для Дизайну A; B реалізовано незалежно
-
-#### FW.30 — SEC.11 C-bridge gap: `firmware/soldier/main.c` mruby виклик не оновлено
-- `firmware/soldier/main.c:685-740`, `firmware/bio_contracts/bio_contract.rb` | **P1** | 🔗 Блокує FW.5 B+
-- **Опис:** SEC.11 cutover змінив API `bio_contract.rb` (видалено `calculate_state_continued` і старий 3-arg `calculate_state(seed, ...)`; залишена лише єдина сигнатура `calculate_state(x_prev, y_prev, z_prev, temp, acoustic, delta_t_s, vcap_mv)`). Проте `firmware/soldier/main.c` **не було оновлено** разом з mruby-скриптом:
-  - warm path (рядок 701): викликає `calculate_state_continued` з 5 args → **mruby NoMethodError** → `BIO_STATUS_VM_ERROR` на кожному теплому старті
-  - cold path (рядок 724): викликає `calculate_state(chaos_seed, temp, acoustic)` з 3 args → **ArgumentError** (нова сигнатура очікує 7 args); крім того, вручну повторює `seed→(x,y,z)` перетворення (рядки 731-735) замість mbedTLS HKDF cold-start
-- **Наслідок:** поточна пара (main.c + новий bio_contract bytecode) **не функціонує**. Пристрої працюють на старому OTA-байткоді (до SEC.11). Новий bytecode OTA-деплоїти до виправлення main.c — неможливо.
-- **Рішення:** оновити `firmware/soldier/main.c` mruby-секцію:
-  - Об'єднати warm/cold paths в один виклик `calculate_state(x_prev, y_prev, z_prev, temp, acoustic, delta_t_s_default, vcap_mv_default)` (7 args; `delta_t_s`/`vcap_mv` default поки без EMA — FW.5 B+ наступний крок)
-  - Cold-start: замість `chaos_seed → seed→xyz` перетворення — mbedTLS HKDF-SHA256 cold-start derive із K_seed у Flash (такий самий алгоритм як у firmware/test/test_seed_derivation.c)
-  - Додати `firmware/test/` тест для нової C-bridge сигнатури
-- ✅ Зроблено: warm/cold paths → єдиний 7-arg `calculate_state`; `Load_Lorenz_Seed()` (K_seed з Flash, magic `LSED`) + `Derive_Cold_Start_State()` (placeholder hash, TODO mbedTLS lab); 11 host-тестів. Канон: `03_04`.
-- [ ] 🔗 Після FW.30 — FW.5 B+ (передавання EMA delta_t/vcap як args[5..6]) стає незалежним кроком
-
-#### FW.31 — DCI: числовий tolerance band у `check_z_divergence!` (feature-flag flip)
-- `app/services/telemetry_unpacker_service.rb`, `docs/03_04` §BLOCKER-2 | **P2**
-- **Опис:** Після SEC.11 обидві сторони стартують з byte-identical `(x₀,y₀,z₀)` і виконують ідентичну Float IEEE-754 математику. Емпіричний Float divergence ARM↔x86 за 250 ітерацій < 1e-12. Проте `check_z_divergence!` зберігає **категоричну** перевірку (homeostasis/stress/anomaly enum match) замість числового `|server_z − device_z| < ε`. Числовий tolerance band (`ε < 0.001`) вже закоментований як "готовий до flip" у docs/03_04 §BLOCKER-2.
-- **Умова для flip:** потрібно виміряти реальний drift `server_z − device_z` на цільовому ARM hardware (STM32WLE5JC vs GCP x86-64) з тією ж Float/mruby compile-flag комбінацією. Очікуваний drift < 0.001 — це значно менше розміру одного growth_points step (~1 unit), тому false-слешинг малоймовірний.
-- **Вплив після flip:** fraud detection стає **числовим** — дозволяє виявляти не лише категоричні (homeostasis vs stress) помилки, але й систематичне зміщення Z (наприклад, replay атаку з правильним status-byte але неправильним Z magnitude).
-- [ ] 👤 Лабораторне вимірювання: запустити однакові тест-вектори на STM32WLE5JC + GCP x86-64, виміряти `|server_z - device_z|` distribution (N=10,000)
-- [ ] 🤖 Оновити `03_04` §BLOCKER-2 з реально виміряним drift + остаточно обраним ε — **залишається lab-blocked** (потребує STM32WLE5JC REVB + GCP x86-64 instrumented run); попередньо ε=0.001 closed-loop default
-
-#### FW.42 — Vcap guard для fauna acoustic sampling (brownout protection)
-- `firmware/soldier/main.c` (FW.4 fauna sampler), `docs/03_03` §10.3 | **P1**
-- **Опис:** Після audit-fix енергетичного бюджету (`03_03 §10.3`, патч 2026-05-16) реальна вартість одного fauna-сесійного циклу = **~78.3 мДж** (× 20 від попередньої оцінки `3.3 мДж/доба`). Активний CPU під час 156 MFCC+inference вікон тягне ~12 мА × 1.56 с → транзієнтна просадка V_cap. При `V_cap ≈ 3.5 V` (margin ~100 мВ над `VBAT_OK ON = 3.4V`) просадка ~37 мВ ставить EDLC на межу — будь-який concurrent TX = brownout посеред інференсу.
-- **Рішення:** Guard clause `Fauna_Should_Sample(uint16_t vcap_mv)` — повертає 1 коли V_cap ≥ FAUNA_VCAP_MIN_MV, інакше 0 і інкрементує saturating uint8 counter `fauna_skipped_low_vcap`.
-- ✅ Зроблено (firmware-side): `Fauna_Should_Sample()` + `fauna_skipped_low_vcap` counter (freeze-contract) + 8 host-тестів. Активація — 2 рядки у fauna-pathway після FW.4. Канон: `03_03 §10.3`.
-- [ ] 🔗 Активація: викликати `Fauna_Should_Sample()` всередині fauna-pathway після FW.4 uncomment
-- [ ] 🤖 Прометей метрика + Grafana panel "Fauna skip rate per cluster" — після FW.4 (метрика без даних = шум)
-
-## 🧭 Architecture / SSOT-drift fixes (2026-05-16 cross-doc audit)
-
-> Знахідки з рев'ю модулів 00_, 01_, 02_, 03_, 03_05 (інженерний аудит, 2026-05-16). Слоти ARCH.39–ARCH.42 зарезервовано під цей патч-комплект.
-
-#### ARCH.39 — Fauna acoustic energy budget — арифметична + системна корекція
-- `docs/03_03_TinyML_Acoustic_Inference.md` §10.3 | **P2** | ✅ **Doc-fix вкочено 2026-05-16**
-- **Опис:** Перша редакція §10.3 містила (1) арифметичну помилку `1 мА × 3.3V × 10 с = 3.3 мДж` (правильно 33 мДж — у 10× нижче), (2) ігнорування активного CPU під час MFCC+inference (~12 мА × 1.56 с). Реальна вартість fauna-сесії ≈ 78.3 мДж/сесію, ~156.6 мДж/добу (× 20 від оригінальної оцінки). Все ще сумісно з EDLC бюджетом, але імпульсна потужність потребує V_cap guard'у — див. **FW.42**.
-
-#### ARCH.40 — Fauna 5-секундне вікно: монолітне awake-обчислення (SRAM2 wipe constraint)
-- `docs/03_03_TinyML_Acoustic_Inference.md` §10.2 | **P1** | ✅ **Doc-fix вкочено 2026-05-16**
-- **Опис:** Architecture v3 використовує STOP2 RTC-only з `PWR_CR1_RRSTP=1` → SRAM2 wipe при кожному переході в сон. Декомпозиція 5 с акумульованого вікна (156 MFCC-векторів `mean+std`) на «32 мс → STOP2 → 32 мс» неможлива: проміжна float-матриця у RAM не переживе сну, DR15 (єдиний вільний RTC регістр) не вміщає float[156][N_mfcc].
-- **Рішення:** Явно зафіксовано у §10.2 — fauna-сесія мусить виконуватись монолітно за один цикл активного пробудження (156 циклів TIM2+DMA послідовно).
-- [ ] 🔗 При імплементації FW.4 fauna-pivot: вимагати unit-тест `test_fauna_sampling_no_stop2_in_session()`
-
-#### ARCH.41 — Cold-start Time Paradox для Dual Computation Integrity
-- `docs/03_04_mruby_Lorenz_Attractor.md` §2.1, `firmware/soldier/main.c` `Derive_Cold_Start_State`, `app/services/telemetry_unpacker_service.rb#compute_server_z` | **P2**
-- **Опис:** Після VBAT loss Soldier'ський RTC скидається на default-дату (2000-01-01) → `Derive_Cold_Start_State()` обчислює `epoch_day ≈ 10 951` замість серверного ≈ 20 585. Server при дереві з історією chain'ить з попереднього `lorenz_state_tail` (не cold-derive) → траєкторії розходяться категорично доки `CMD_TIME_SYNC` beacon від Queen не оновить RTC Soldier'а.
-- **Поточний імпакт:** Категоричний DCI можуть тригерити false-positives на cold-boot пакетах (≤ 50 wake-up циклів до ergodicity ~2 доби). Numeric DCI branch (FW.31) інертний у production (LoRa packet 21B не несе raw Z) — стане критичним після post-FW.2 packet revision.
-- **План мітигації (вибрати один):**
-  - **(A) Server-side fallback** (рекомендовано, без firmware change): У `compute_server_z` при категоричному DCI mismatch + tree має історію → retry через cold-start derivation з трьома кандидатами `epoch_day` (today, today−1, firmware RTC-default ≈ 10 951). При збігу — позначити `TelemetryLog#time_unsynced_fallback = true`, queue `CMD_TIME_SYNC` через downlink, не падати DCI.
-  - **(B) Soldier-side sentinel** (потрібен координований firmware rollout): При cold-boot Soldier шле `acoustic_events = 0xFE` як sentinel у першому uplink. Backend трактує як «time uncertain».
-  - **(C) Defer first uplink** (потребує firmware redesign): Soldier у grace-вікні (10 хв) шле спрощений «hello» пакет без Lorenz state — тільки DID + Vcap + TIME_REQ маркер.
-- [ ] 🔗 (B/C) Розглянути після стабілізації (A) — потребують координованого firmware rollout
-
-## 🧪 Hardware / Lab
-
-> ⚠️ Потребують фізичної роботи в лабораторії та/або з підрядниками.
-
-#### HW.20 — BME280 environmental sensing + VPD confounder [ADR `02_01 §3.4`]
-- **P1** | `02_01 §3.4` / `07_02 §1.3` | **Складність: L** | 🤖 (docs/firmware/backend specs) + 👤 (bench + механіка)
-- **Опис:** BME280 (t°/RH/тиск, I2C, за TPS22860-гейтом) → **VPD** як прямий фізіологічний confounder (вбивця False Slashing, `00_01 §6.5/§6.6`) + гіперлокальний клімат-оракул (NaaS-дохід, `07_01`). 🚨 DCI-guard: VPD **НЕ** входить у Lorenz-Z. Поправки до вихідної нотатки: BME280 (не BME680); MCU sleep 300нА (не 2.1µA); gated draw ≈8нА.
-- ✅ Зроблено (docs): `02_01 §3.4` ADR + §7.2 promote + §2 + §3.2; `00_01 §6.6`; `08_02 §4` (collection + VPD-confounder); `07_02 §1.3` (+$2.60 add-on); `02_03 §9.6` (gated energy); `07_01` (climate data-product).
-- [ ] 🤖 `03_01`: SENSE-фаза читає BME280; hybrid packet (1B VPD-індекс hot-path + періодичний climate frame).
-- [x] 🤖 ✅ (2026-05-29) TelemetryLog поля `humidity`/`pressure`/`vpd` — у `structure.sql` (parent + 7 партицій via ALTER+pg17 dump), recreate+seed verified, 04_01 doc + модель-коментар. **Лишається:** VPD confounder-gate у `stress_index`/`ContractHealthCheckService` (slashing-adjacent, тісно з SLASH-1).
-- [ ] 👤 Bench: I2C bring-up, forced-mode середній струм, TPS22860 gate-timing, VPD-калібрування vs референс-гігрометр.
-- [ ] 👤 Механіка: PTFE/Gore мікро-вент у корпусі (`02_02`), IP68 re-test.
-
-#### HW.1 — nTop model → SLM+HIP factory (Anode Zone 1)
-- **Джерело:** `01_01`, `01_02` §1.7 | ✅ Ліцензія отримана
-- **Контекст:** Тризонний анкер (`01_01` §1) — Zone 1 (анод, гіроїд) виготовляється SLM+HIP; Zone 3 (катодний фланець) — SLM або EBM (`01_02` §1.7); Zone 2 (PEEK-втулка) — CNC з annealing 200–250°C
-- [ ] 👤 Генерація TPMS gyroid geometry (65% porosity, **тільки для Zone 1**)
-- [ ] 👤 **Вертикальна орієнтація пор** (`01_01` §5.5): головна вісь TPMS-комірки паралельна осі анкера (паралельно потоку соку)
-- [ ] 👤 **Градієнт розміру пор** (`01_01` §5.5): центр 300–500 µm → периферія 100–150 µm при сталій пористості 65% — параметризація nTop cell size як функція радіуса
-- [ ] 👤 Окреме креслення Zone 3 (катодний фланець ∅20–30 мм)
-- [ ] 👤 STL/STEP файли → передати на SLM завод (Київ/Дніпро) разом з вимогою HIP-постпроцесу (`01_02` §1.7 + HW.23)
-- [ ] 👤 **Build orientation specification** (`01_02` §1.6): BD ∥ довгій осі анкера, кут до build plate 0° ± 5°, externally only support
-- [ ] 👤 **Карта обмежень покриттів** (`01_02` §3.6): передати заводу інструкцію — ZnO-Ta НЕ наносити на гіроїдні стінки Zone 1
-- [ ] 👤 SEM criteria для приймання партії
-- [ ] 👤 µCT-сканування для верифікації градієнту розміру пор (центр 300–500 → периферія 100–150 µm) при пористості 65 ± 2%
-
-##### Підблокер HW.1.PicoGK — Code-as-CAD Alternative (paralleled R&D track) — `01_02 §6 PicoGK`
-> **Стратегія:** PicoGK (open-source SDF engine від LEAP 71) + C# як AI-агент-сумісна альтернатива nTop GUI. Усуває "GUI-blindness" Cursor/Claude/Copilot та робить геометрію Git-friendly. Не замінює nTop одразу — паралельний evaluation track.
-- [ ] 👤 **Setup C# проєкту:** Visual Studio 2022 або JetBrains Rider, .NET 7+, console project
-- [ ] 👤 **Build PicoGK з GitHub** (`github.com/leap71/PicoGK`) → підключити як бібліотеку
-- [ ] 👤 **Promt template для Claude/Copilot:** Senior C# інженер пише `Zone1Anode` клас з SDF гіроїда (формула sin(x)cos(y)+sin(y)cos(z)+sin(z)cos(x)=0), параметризованим діаметром/пор/wall thickness
-- [ ] 👤 **Stage 1 SLA generation через PicoGK** (паралельно з nTop reference) — порівняти STL output на topology errors
-- [ ] 👤 **Per-species CEM (5 SKU):** pine/oak/broadleaf/mangrove/tropical — параметрична генерація через зміну однієї змінної (`00_06 §7.3` cross-biome generalization)
-- [ ] 👤 **Migration decision gate (Q2 2026):** якщо PicoGK видає clean STL без BREP errors → почати міграцію SSOT з `.ntop` на `.cs` (Git-friendly)
-- [ ] 👤 **Annular barbs SDF:** реалізувати asymmetric triangle profile h=0.3mm у C# для PEEK mechanical lock (`01_01 §4.3`, HW.26)
-
-#### HW.2 — Dual-scale roughness spec
-- **Джерело:** `01_02`
-- **Опис:** Sa 0.5-5 µm, Sv 50-500 nm НЕ передана на завод
-- **Блокує:** Максимальний струм EBFC, TRL 5
-- [ ] 👤 Підготувати factory spec з метриками
-- [ ] 👤 Передати на завод
-- [ ] 👤 Отримати SEM images ×500/×5,000/×50,000
-
-#### HW.3 — Accelerated aging test (Arrhenius)
-- **Джерело:** `01_02`
-- **Опис:** 12-тижневий тест у synthetic xylem sap
-- **Блокує:** Seed раунд, whitepaper, TRL 5→6
-- [ ] 👤 Синтез штучного ксилемного соку (потрібен ботанік)
-- [ ] 👤 Запуск 12-тижневого тесту
-- [ ] 👤 ICP-MS аналіз: Ti < 0.1 µg/cm², V < 0.02 µg/cm²
-- [ ] 👤 EIS degradation < 50%
-
-##### Підблокер HW.3.IS — In Silico FEA Aging (Stage 0, mechanics) — `00_04 §4a` Trek C
-> **Стратегія:** Симуляція напружень Ti+PEEK при extreme температурах ще ДО фізичного 12-week теста. Використовуються рівняння Ляме для thick-walled cylinder (Zone 1 ↔ Zone 2 ↔ Zone 3 коаксіальний press-fit). Закриває (a) механічну цілісність PEEK creep на 20-річному horizon'і, (b) сезонні термоциклічні навантаження.
-- [ ] 👤 **FEA setup:** CalculiX (open source, .NET/Python wrappers) або Code_Aster (Python) — заміна ANSYS GUI для AI-агент-сумісного workflow
-- [ ] 👤 **DFT (PySCF) для іонного бар'єра:** енергія активації дифузії Ti²⁺/Ti⁴⁺/Al³⁺/V³⁺ через PEEK-матрицю → корозія НЕ отруїть ферменти за 20+ років
-
-#### HW.4 — Self-healing coating (NEW: zone-restricted)
-- **Джерело:** `01_02` §3 + `01_02` §3.6
-- **Опис:** 8-HQ мікрокапсули не синтезовані
-- **⚠️ Zone restriction:** Self-healing наноситься **тільки на неактивні поверхні** (зовнішня сорочка катодного фланця Zone 3, торці PEEK-втулки). НЕ наноситься на гіроїдні стінки Zone 1 (блокує DET) і не на катодну каталітичну поверхню (блокує DET до Cu T1 лаккази). Деталі — `01_02` §3.6.
-- **Блокує:** 20+ років longevity claims, TRL 6
-- [ ] 👤 Синтез 8-HQ мікрокапсул (in-situ polymerization)
-- [ ] 👤 Інтеграція в PEO electrolyte або layer-by-layer — ТІЛЬКИ на дозволених зонах
-- [ ] 👤 Тест: 10× вищий Rct
-- [ ] 👤 **Thiol-Michael interphase** (`01_02` §1a.1): тест адгезії self-healing шару при ростовому навантаженні, порівняння з простою APTES-силанізацією — додано в `01_02`
-
-#### HW.5 — Enzyme lifespan + Gen 2.0 chemistry stack
-- **Джерело:** `01_03` § 1–3 (REWRITTEN 2026-05-22)
-- **Опис:** Довгострокова стабільність біоелектрохімічного стеку у кислому ксилемному середовищі (pH 4.5–5.5) при повній імунологічній невидимості для CODIT-каскаду. Цільовий термін **20–25 років**.
-- **Gen 2.0 baseline (REWRITTEN 2026-05-22 — одношарова FAD-GDH архітектура):** Архітектура `01_03` повністю переписана на Gen 2.0. Gen 1.0 (GOx + Catalase + глутаральдегід + PEG) **визнана нежиттєздатною** і виключена з усіх лабораторних протоколів — не використовується навіть як baseline. Новий стек:
-  - **Анод (Zone 1):** одношаровий `fMWCNT + Os-полімер + dgrFAD-GDH` (деглікозильована FAD-залежна глюкозодегідрогеназа з *Glomerella cingulata* або *Aspergillus*) → не виробляє H₂O₂, O₂-незалежна, повний pH 4.0–8.0 діапазон. Каталаза не потрібна.
-  - **Захисна матриця:** **Genipin-Chitosan-CNC** (геніпін як нетоксичний зшивач замість глутаральдегіду + целюлозні нанокристали 2–6% для псевдопластики проти тигмоморфогенезу).
-  - **Катод (Zone 3):** Гібрид `Laccase + ZIF-nanozyme` (nCoCuCeZIF/Lac або nCuCeAuZIF/Lac) — ×10 power density, 75% активності після 10 днів, **+7.5% з 0.25 М NaCl** (vs -41.7% для чистої Laccase), резервний безферментний каталізатор при денатурації.
-  - **Anti-biofouling мембрана (Шар 5):** **Nafion-g-PSBMA** (цвітеріонний полімер ковалентно прищеплений через SI-ATRP) — 8 молекул води/ланцюг, блокує абієтинову кислоту/смоли, σ(H⁺) = 45.2 мС/см, UCST winter-lock @ 5°C.
-- [ ] 👤 **Gen 2.0 anode (priority):** одношаровий dgrFAD-GDH+Os electroactive layer + geniпin-chitosan-CNC матриця — `01_03` §2.1
-- [ ] 👤 **Gen 2.0 cathode (priority):** Laccase + nCoCuCeZIF nanozyme гібрид на MWCNT — `01_03` §2.2
-- [ ] 👤 **Цвітеріонна мембрана:** SI-ATRP синтез Nafion-g-PSBMA (контрактна синтез-лабораторія) — `01_03` §2.1 Шар 5. ⚠️ **Bottleneck:** пришивка ATRP-ініціатора потребує переведення Nafion у сульфонілхлоридну форму → вимагати досвіду з фторполімерами. Lead time 3–6 тиж. (`01_03 §3.7`)
-- [ ] 👤 **Геніпін постачання:** контракт з Challenge Bioproducts (~$50–80/г, >98%, зберігати в темряві @4°C); тест cross-linking хітозану при pH 4.5 — `01_03` §2.1 Шар 4. **Найшвидший пункт — просто закупка.**
-- [ ] 👤 **dgrFAD-GDH (🔴 КРИТИЧНИЙ ШЛЯХ, 4–8 тиж — пріоритет #1):** контрактна експресія у *Pichia pastoris* через B2B CRO. **Деглікозилювання gene-level (preferred):** віддати CRO ген з уже вбудованими 11 N→Q мутаціями (з L1) → *Pichia* не глікозилює → крок PNGase F не потрібен. Fallback PNGase F/endo-H — тільки native conditions (без SDS/DTT). *Pichia*, не *E. coli* (inclusion bodies). **Дія зараз:** скласти spec sheet (dgr-mutant ген, послідовність з L1) + розіслати RFQ. — `01_03` §3.7
-- [ ] 👤 **ZIF-нанозим синтез:** сольвотермальний синтез nCoCuCeZIF (співпраця з нанохімією ЧНУ або НАН України, за співавторство Q1) — `01_03` §1 Катод. ⚠️ **Bottleneck:** ZIF чутливий до умов синтезу → жорстко прописати розмір 40–80 нм + SEM-контроль у T&C (макрокристали відпадуть з електрода). (`01_03 §3.7`)
-- [ ] 👤 **CNC (целюлозні нанокристали):** закупка з ENERON або синтез з alpha-целюлози кислотним гідролізом
-- [ ] 👤 **Поліпірол (PPy)** як опційний кополімерний підсилювач MET-стеку (паралельний з осмієвим полімером) — `01_03` §2.3
-- [ ] 👤 Test 30-day stability на Ti-coins у синтетичному ксилемному соку — `01_03` §3.5
-- [ ] 👤 UCST winter-lock тест PSBMA: -10°C → +25°C цикл, регідратація мембрани — `01_03` §2.1 Шар 5
-
-##### Підблокер HW.5.IS — In Silico Stage 0 (Zero-Lab) — `01_03 §3.4`
-> **Стратегія:** Computational reverse engineering хімії ДО першого Ti-monet. AlphaFold 3 + OpenMM + PySCF + scipy/numpy повністю Python-кервані → інтеграція з AI-clones. **TRL 3→4 gate PASSED (2026-05-25).** Зараз: publication-grade ωB97X ⏳ + xylem sap sweep ⏳.
-- [ ] 👤 **Інфраструктура:** workstation NVIDIA RTX 4090 ($5–10K) АБО AWS p5.2xlarge / GCP g2-standard-12 ($2–5/год)
-- [ ] 👤 **Joint Q1-publication з ЧНУ Мінаєвим:** "In Silico Design of Long-Lived Enzymatic Bio-Fuel Cells for Tree-Integrated Energy Harvesting" — `08_03` Стаття 28
-
-#### HW.6 — Resin barrier + Flush Mount Installation
-- **Джерело:** `01_04` §3 + Legacy notes
-- **Опис:** Сосни заливають рану смолою → блокує доступ до ферментів. **Корінь проблеми = інструмент свердління**, а не лише матеріал анкера.
-- **Стратегія:** (a) Flush Mount step drilling — анкер врівень з корою, камбій не пошкоджено; (b) Microfrezing замість стандартного свердла — хірургічно чистий розріз не тригерить resinosis
-- [ ] 👤 **Flush Mount step drilling** (`01_04` §3.1): тестування багатоступеневого свердла на калібрувальних колодах сосни (товщина перидерми → ширина широкої ступені)
-- [ ] 👤 **Microfrezing** (`01_04` §3.3): закупити прецизійні кінцеві фрези типу MicroX (карбід вольфраму + TiN-покриття), стендовий тест на колодах vs стандартні шнекові свердла — порівняння resinosis intensity
-- [ ] 👤 30° installation angle verification (узгоджено з Flush Mount)
-- [ ] 👤 Hydrophilic coating test
-- [ ] 👤 **Nafion-g-PSBMA анти-resin coating** (Шар 5 анодного стеку, `01_03 §2.1 Крок 5`, REWRITTEN 2026-05-22): цвітеріонний полі(сульфобетаїн метакрилат) ковалентно прищеплений до Nafion через SI-ATRP; 8 H₂O/ланцюг блокує абієтинову кислоту термодинамічно; протонна провідність зростає до 45.2 мС/см; UCST @ 5°C winter-lock. **PEG (Gen 1.0) повністю виключений** — недостатній гідратаційний шар, окислювальне розщеплення
-- [ ] 👤 Hydrophobic/hydrophilic gradient test (PTFE знизу, гідрофільний верх) — додано в `01_04` §3.4
-- [ ] 👤 Thermal installation test: T° нагріву (150-200°C), час витримки — додано в `01_04` §3.5 (резервний метод, тільки для нефункціоналізованих анкерів)
-- [ ] 👤 FEM-моделювання теплового поля в Ti-6Al-4V анкері (λ = 6.7 W/m·K)
-- [ ] 👤 **Біоміметичні покриття проти CODIT** (`01_04` §4): Zn-HAp + хітозан композит на периферійних стінках пор — лабораторний синтез та in vitro тест адгезії клітин паренхіми Pinus sylvestris (запит до біо-хабу ЧНУ, [`08_01`](08_01_University_R_and_D_Protocols))
-- [ ] 👤 **PEDOT:PSS гідрогель інтерфейс** (`01_02` §1a.2, `01_04` §4.1): тонкий шар (10–50 µm) на стінках периферійних пор для модульного буферу Ti↔калюс — верифікація провідності EBFC після нанесення
-- [ ] 👤 **Лігнін-покриття** (`01_04` §4.1): «свій» полімер для дерева — тест зменшення каскаду CODIT Wall 4
-- [ ] 🔗 **SA reservoir — НЕ інтегрувати без верифікації** (`01_04` §4.2 caveat #2): чи не маскує екзогенна саліцилова кислота природний сигнал стресу, який вимірює Lorenz attractor (запит до біо-хабу, [`08_01`](08_01_University_R_and_D_Protocols))
-
-#### HW.7 — BQ25570 resistors verification
-- **Джерело:** `02_03`
-- **Опис:** CJMCU-25570 може мати Li-Po дефолт (VBAT_OV = 4.2V замість 5.5V для supercap)
-- **Блокує:** Фіналізацію схеми, PCBA production
-- [ ] 👤 Виміряти 8 резисторів мультиметром
-- [ ] 👤 Порівняти з розрахунковою таблицею (Section 4 в `02_03`)
-- [ ] 👤 Замінити SMD резистори якщо мисматч
-- [ ] 👤 Задокументувати фінальні номінали
-
-#### HW.8 — Pogo pin specification (7 блокерів)
-- **Джерело:** `02_02`
-- [ ] 👤 BLOCKER-1: Матеріал напилення piн → Gold (Hard Gold, Au 0.76 µm)
-- [ ] 👤 **BLOCKER-1a (NEW 2026-05-16): Hard Gold ENIG на центральній площадці анкера** (торець виводу шини Zone 1, ø 4–5 мм) — **обов'язково**, інакше золотий pogo притискається до голого Ti → гальванічна пара Ti↔Au → Rc drift > 500 мОм за 18–36 міс → cold-start fail. Передати specмапу селективного gold-plating заводу (~$0.05/анкер). Деталі — `02_02 §1.2` ⚠️ блок.
-- [ ] 👤 BLOCKER-2: Сила пружини → ~100 г/пін, Travel ≥ 1.5 мм
-- [ ] 👤 BLOCKER-3: Механізм фіксації → Quarter-turn bayonet (рекомендовано)
-- [ ] 👤 BLOCKER-4: O-ring → EPDM, CS 1.5-2.0 мм, 15-25% compression
-- [ ] 👤 BLOCKER-5: Допуски соосності (XY-площина) → Lead-in chamfer
-- [ ] 👤 **BLOCKER-6 (NEW 2026-05-16): 1D Tolerance Stack-Up по Z-осі** — обов'язковий розрахунок RSS або worst-case envelope для PCB→Radome→O-ring→Zone3 stack так, щоб O-ring завжди компресував 15-25% **і** Pogo Pin завжди в 50-70% страйку (0.76-1.06 мм з 1.52). Без цього ~10-30% капсул йде у брак (О-ring under-compressed → water ingress, АБО Pogo under-engaged → Cold-Start Fail). Деталі — `02_02 BLOCKER-6`. **P0** для PCBA/анкер/Радом freeze.
-
-#### HW.9 — PCB KiCad layouts
-- **Джерело:** `02_01`
-- **Опис:** Soldier PCB та Queen PCB: "Не розпочато"
-- [ ] 👤 Soldier PCB layout (KiCad)
-- [ ] 👤 Queen PCB layout (KiCad)
-- [ ] 👤 RF Keep-Out Zone verification
-
-#### HW.11 — Conformal Coating (REVISED 2026-05-16: Sylgard відхилено через TinyML)
-- **Джерело:** `02_01` BLOCKER-1, `02_02` §3.4
-- **Опис:** Раніше планувався full-potting Sylgard 184 (Shore A < 50 проти crack кварцу при -20°C). Архітектурна рецензія виявила **критичний конфлікт**: Sylgard 184 — відомий **акустичний демпфер** (3-bands attenuation 15–25 dB @ 16 kHz), який глушить п'єзодиск Soldier для TinyML-детекції бензопили та кавітації ксилеми (`03_03`).
-- **Нове рішення (v3):** **Parylene C 10 µm (CVD)** для серійного виробництва — конформне покриття всіх SMD-компонентів та припою через CVD-деposition; selective masking п'єзодиска (відкрита поверхня або тонка PDMS ≤ 10 µm); внутрішній об'єм капсули — повітря (опційно desiccant). Для прототипів TRL 4–5 — acrylic conformal (Humiseal 1A33) easily reworkable. ✅ Acoustically transparent, ✅ IP67 з O-ring.
-- **Блокує:** Hardware freeze, IP67 certification, TinyML функціональність
-- [ ] 👤 Обрати coating: Parylene C (production) + Humiseal 1A33 (prototypes)
-- [ ] 👤 Контакт з CVD-сервісом Parylene-deposition (Київ / Львів — пошукати спеціалізовані PCB-house)
-- [ ] 👤 Верифікувати п'єзо-attenuation: тест 16 kHz tone з/без coating на калібрувальному стенді
-- [ ] 👤 Верифікувати з кварцовим резонатором при -20°C / +60°C (Parylene Shore D ~50, м'якший за air-gap воду)
-
-#### HW.12 — EBFC upper voltage limit >5.5V protection
-- **Джерело:** `02_01` BLOCKER-2
-- **Опис:** При тривалій інсоляції EBFC може генерувати напругу >5.5V → overcharge supercap → деградація/вибух
-- **Блокує:** Hardware safety, TRL 5
-- [ ] 👤 Верифікувати BQ25570 OV protection threshold (VBAT_OV = 5.5V, див. HW.7)
-- [ ] 👤 Додати TVS-діод або зенерівський обмежувач як backup
-
-#### HW.13 — MPPT coefficient verification for EBFC
-- **Джерело:** `02_03` BLOCKER-2 + Legacy notes
-- **Опис:** Поточний MPPT = 50% VOC (R_OC1=R_OC2=10MΩ) — **занадто низько для EBFC**. EBFC (GOx/Laccase) має специфічну поляризаційну криву (Міхаеліс-Ментен + Тафель), MPP лежить у діапазоні 60-70% VOC. При 50% — зона масо-транспортних обмежень ферменту
-- **Рекомендація (REVISED 2026-05-16 — TI convention):** Почати з 65%, з іменуванням за TI BQ25570 datasheet SLUSBH2G §8.2.3.2: **R_OC1 = 10.0 MΩ** (нижнє плече, VOC_SAMP → GND), **R_OC2 = 5.36 MΩ** (верхнє плече, VSTOR → VOC_SAMP). Формула: V_MPP / V_OC = R_OC1 / (R_OC1 + R_OC2). ⚠️ Не плутати позначення — якщо запаяти за зворотньою конвенцією, фракція стане 35% замість 65% → знекровлення ферменту.
-- **Блокує:** Max EBFC power, optimal charge speed
-- [ ] 👤 Зняти повну P-V криву (потужність-напруга) EBFC
-- [ ] 👤 Виміряти VOC та VMP при різному освітленні (ранок/день/вечір, сезонно)
-- [ ] 👤 Визначити оптимальну фракцію (починати з 65%)
-- [ ] 👤 Якщо потрібно — замінити R_OC1/R_OC2 (звіряти з TI Figure 42 та `02_03 §4.А` SSOT Convention block)
-
-#### HW.14 — Winter energy deficit for Queen Phase 3 (Starlink Mini)
-- **Джерело:** `02_05` BLOCKER-2
-- **Опис:** Phase 3 (Starlink Mini): 44 Wh/day consumption vs 18.75 Wh/day winter generation = -25 Wh/day deficit. 12V/20Ah LiFePO4 → 7.7 днів автономності
-- **Пріоритет:** Phase 3 only (Phase 2.5 unaffected)
-- [ ] 👤 Збільшити батарею до 40Ah (15 днів автономності), АБО
-- [ ] 👤 Зменшити Starlink duty cycle до 1 хв/год (~9 Wh/day), АБО
-- [ ] 👤 Встановити 100W solar panel
-
-#### HW.15 — BMS + VBAT decoupling для SIM7070G
-- **Джерело:** `02_05` BLOCKER-4, §2.2.1 (новий блок)
-- **Опис:** SIM7070G TX peak current до 2A. Дві окремі проблеми: (1) BMS model не вказано в BOM (system-level); (2) транзієнтна просадка VBAT модему при 2A burst → brownout reboot (module-level). Тепер з обома вирішеннями.
-- **Module-level fix (✅ specification зафіксовано 2026-05-16):** 5-cap tank bank біля VBAT pin SIM7070G — 470 µF aluminum polymer SP-Cap (Panasonic EEFCX0J471R) + 100 µF MLCC X7R 25V 1210 + 10 µF X7R 0805 + 100 nF X7R 0402 + 33 pF NP0 0402. Розрахункова просадка: 8 mV (margin > 35× проти 700 mV brownout). Деталі — `02_05 §2.2.1`.
-- [ ] 👤 Обрати BMS: мінімум 12V / 20A continuous / 50A peak
-- [ ] 👤 Обрати MPPT: мінімум Victron SmartSolar MPPT 75/15
-- [ ] 👤 PCB layout: розмістити C_BULK ≤ 10 мм від VBAT pin, HF caps впритул
-- [ ] 👤 Оновити BOM (закупка 5 нових компонентів)
-
-#### HW.16 — Thermal management в IP67 enclosure
-- **Джерело:** `02_05` BLOCKER-5
-- **Опис:** SIM7070G + MCU при TX: ~500 mW × 5 sec. Літній interior temp до 60-70°C. LiFePO4 charging при T < 0°C пошкоджує батарею; розряд нижче −20°C → graphite plating damage
-- ✅ Зроблено: тепловий бюджет IP67 (Phase 1/2.5 ~130мВт→ΔT<1K; Phase 3 3Вт→ΔT~4.5K; sun load +15K; sun-shade рекоменд.) + backend critical-temp гілка. Канон: `02_05 §4а`.
-- [ ] 👤 Додати temperature sensor (NTC або DS18B20)
-- [ ] 👤 Реалізувати hardware charge protection при T < 0°C
-
-#### HW.17 — PEEK radome prototype (Деталь 4) — REVISED 2026-05-16
-- **Джерело:** `02_01` §5.2 + `01_04` §5.5 + Legacy notes
-- **Опис:** Деталь 4 (PEEK Crown / Капсула-Радом) — радіопрозорий купол ∅20–30 мм, який «насаджується» на зовнішню різьбу **Деталі 3 = Zone 3 = КАТОДНОГО ФЛАНЦЯ** (раніше документ помилково писав «Деталь 3 (Анод)» — критичний SSOT-bug, виправлено). Різьба або байонет + O-ring EPDM → IP68. Керамічна SMD-антена в ≥ 8 мм Z-clearance від Ti-фланця (`02_01 §5.3` revised — 2D ≥3мм, **3D ≥8мм** вертикально + overhang за периметр Ti). Anti-overgrowth shield: виступ ≥ 3 мм + R ≥ 5 мм + super-hydrophobic coating (Fluoropel PFC-1601V) — `01_04 §5.5`.
-- **Блокує:** Ceramic antenna protection, RF performance validation, Zero-Touch Assembly validation, long-term cathode O₂ access
-- [ ] 👤 KiCad PCB layout (HW.9) → PEEK radome dimensions
-- [ ] 👤 Визначити тип кріплення: різьба на **Деталь 3 = Катод** (НЕ Анод!) vs байонет
-- [ ] 👤 Визначити матеріал O-ring (EPDM vs FKM) для ксилемного середовища
-- [ ] 👤 **HFSS-симуляція** з 3D-моделями Ti-фланця + PEEK-радома + чіп-антени (нова вимога 02_01 §5.3 revised) — VSWR < 1.8, gain ≥ −2 dBi
-- [ ] 👤 Замовити PEEK прототип з виступаючим конусом ≥ 3 мм над корою + R заокруглення ≥ 5 мм (anti-overgrowth shield, `01_04 §5.5`)
-- [ ] 👤 Super-hydrophobic coating: контакт із постачальником Fluoropel PFC-1601V або еквівалент, технологія nano-texturing
-- [ ] 👤 Верифікувати RF performance (VSWR, КСВ) з антеною під радомом + з Ti-фланцем нижче (overhang тест)
-- [ ] 👤 12-місячний польовий тест anti-overgrowth shield на тестовому дереві — фотодокументація щоквартально
-
-#### HW.18 — Starlink DTC: ESP32-S3 vs SIM8200G-M2 WiFi co-processor
-- **Джерело:** `02_05` BLOCKER-1
-- **Опис:** Phase 3 (Starlink Mini terminal) потребує WiFi co-processor. Архітектурне рішення між ESP32-S3 та SIM8200G-M2 не прийнято
-- **Пріоритет:** Phase 3 only
-- ✅ Зроблено (🤖): decision memo + рекомендація **ESP32-S3** → `02_05` BLOCKER-1.
-- [ ] 👤 Підтвердити рішення (рекоменд. ESP32-S3)
-- [ ] 🤖 Оновити 03_02 з рішенням
-- [ ] 🔗 Додати co-processor firmware до `firmware/`
-
-#### HW.19 — VOC-діагностика деградації конденсатора (ADS1220 + TPS22860)
-- **Джерело:** Legacy notes + `02_04` §4.2
-- **Опис:** Раз на добу вимірювати чисту VOC EBFC (при від'єднаному навантаженні) для розрізнення "дерево хворіє" vs "конденсатор деградує". Обидва стани проявляються як зростання delta_t. ADS1220 (24-bit ADC) + TPS22860 (load switch) для прецизійного duty-cycling вимірювання. Для TRL 6 достатньо вбудованого 12-біт ADC STM32
-- **Пріоритет:** TRL 8+ (після базової валідації в полі)
-- [ ] 🤖 Валідувати концепт на вбудованому 12-біт ADC (firmware: GPIO disconnect EDLC → measure VOC → reconnect)
-- [ ] 👤 Якщо 12-біт недостатньо — додати ADS1220 + TPS22860 до BOM
-- ✅ Зроблено (🤖 verify, 2026-05-29): DCI-safe дизайн зафіксовано → `02_04 §4.2`. Попереднє «корекція моделі Лоренца» **зламало б DCI** (server-Z ≠ device-Z, бо firmware VOC не має → fraud-flag на кожному пакеті). Корекція має жити на slashing-шарі, не в Z.
-- [ ] 🤖 Backend (gated): `voc_mv` колонка + VOC-корекція у `ContractHealthCheckService` (виключити hardware-confounded дерева зі slashing-підрахунку), **НЕ в `Attractor`**. Чекає firmware VOC-вимір + delivery-контракт.
-
-#### HW.20 — Buffer Cap: Tantalum → MLCC migration
-- **Джерело:** `02_03` §6 + Legacy notes
-- **Опис:** Buffer Cap 100µF на лінії VOUT для LoRa TX peak. Рання специфікація вказувала танталовий конденсатор, але його струм витоку (1-10 мкА) подвоює/потроює E_sleep (1.5 мкА). Документація оновлена на MLCC X5R/X7R (виток ~десятки нА)
-- ✅ Зроблено: DC bias derating (~20% @3.3V/6.3V → ~80µF ефективна, достатньо для 100мс LoRa TX піку). Канон: `02_03 §6`.
-- [ ] 👤 Обрати конкретний part number: 100µF/6.3V X5R 1210 (напр. Murata GRM32ER60J107ME20)
-- [ ] 👤 Додати до KiCad BOM (HW.9)
-
-#### HW.21 — Hybrid energy R&D: TEG + Anchor stacking (post-TRL 6)
-- **Джерело:** `01_03` §5 (Batch Integration Session 3)
-- **Опис:** Future R&D для усунення зимового енергодефіциту без збільшення EDLC. Два **доповнювальні** (НЕ замінюючі) джерела: (a) TEG Bi₂Te₃ на стовбурі (~50–200 µW зимою при ΔT 15–25 K серцевина ↔ амбієнт), (b) послідовне з'єднання 3–4 анкерів (V_OC × 3–4 для кластерних/арктичних розгортань).
-- **Пріоритет:** TRL 7+ (post field validation Phase 2.5). Поточна одно-анкерна архітектура задовольняє BQ25570 cold-start 330 мВ.
-- **Не плутати з:** SolarBotanic «nano-leaves» — не інтегруємо без peer-reviewed per-node даних
-- [ ] 👤 TEG: вибір модуля Bi₂Te₃ (4×4 см), стендовий тест ΔT-V кривої на тестовому стовбурі
-- [ ] 👤 TEG: інтеграція з BQ25570 multi-input (можливість одночасного MPPT для EBFC + TEG)
-- [ ] 👤 Stacking: 3-анкерна тестова конфігурація на одному дереві з PEEK-ізоляцією (Zone 2)
-- [ ] 👤 Stacking: оцінка впливу на провіженінг (групова реєстрація DID) та Lorenz-аналітику (декомпозиція V_OC)
-- [ ] 🔗 Залежить від HW.13 (P-V крива EBFC) для правильного бюджетування доповнення
-
-#### HW.22 — Sterilization protocol (No EtO, Split-cycle + Aseptic, REVISED 2026-05-16)
-- **Джерело:** `01_04` §6 (REVISED)
-- **Опис:** Раніше — single-cycle terminal gamma 25 кГр в запакованому стані. **Виявлений архітектурний конфлікт:** PTFE-GDL мембрана (HW.25, Zone 3) зазнає chain scission при ≥10 кГр → крихкість, втрата bubble point → катод затоплюється першим дощем. Terminal gamma 25 кГр **неможлива** на готовому виробі з PTFE.
-- **Нова стратегія (Split-cycle + Aseptic Assembly, `01_04 §6.3`):**
-  - **ГІЛКА A — Ti-анкер з ферментами (без PTFE):** UV-C + 70% EtOH → low-dose gamma **15 кГр** (не 25) → SAL 10⁻⁶
-  - **ГІЛКА B — PTFE-GDL + O-ring (окремо):** autoclave 121°C / 15 psi АБО EtO (без ферментів — EtO дозволено)
-  - **ФІНАЛЬНА ЗБІРКА:** аcептична ламінація PTFE на Zone 3 у ISO Class 5 cleanroom; параметричний випуск за ISO 13408-1
-- **Блокує:** Перехід від stage 3 (лабораторний прототип) до Stage 4 (польові випробування).
-- [ ] 👤 ГІЛКА A: Тест активності ферментів **до та після** UV-C + 70% EtOH + **gamma 15 кГр** (не 25 кГр) — деградація ≤ 20%
-- [ ] 👤 ГІЛКА B: PTFE-GDL bubble-point test до та після autoclave 121°C / EtO — Δ ≤ 5% (інтегральність мікропор)
-- [ ] 👤 Фінальна збірка: ISO Class 5 cleanroom validation (particle counts, settle plates, finger dabs); bioburden ≤ 100 CFU перед F1
-- [ ] 👤 CV-вимірювання EBFC-струму до/після ПОВНОГО циклу (A + B + Final) — деградація ≤ 25%
-- [ ] 👤 Стерильність-тест USP <71>: TSB + FTM, 14 діб, відсутність росту фінального виробу
-- [ ] 👤 LAL-тест на ендотоксини USP <85>: ≤ 0.5 EU/мл
-- [ ] 👤 Обладнання: low-dose Co-60 (15 кГр) для ГІЛКИ A; autoclave або EtO chamber для ГІЛКИ B; ISO Class 5 LAF cabinet для аcептичної фінальної ламінації
-- [ ] 👤 Постачальник Co-60: Чорнобиль НДІ радіаційної медицини / Київ ІРОНЦ — підтвердити можливість low-dose 15 кГр (не стандартної 25)
-
-#### HW.23 — HIP postprocess specification for SLM anode
-- **Джерело:** `01_02` §1.7 BLOCKER-3
-- **Опис:** SLM-друк створює залишкові термічні напруження та внутрішню металургійну пористість. Без HIP (Hot Isostatic Pressing) ці дефекти стануть зародками втомних тріщин при 20-річному циклічному навантаженні.
-- **Параметри:** 920°C ± 20°C / 100–150 МПа Ar / 2–4 год / контрольоване охолодження
-- **Блокує:** Втомну міцність, 20-річну довговічність, TRL 5
-- [ ] 👤 Передати специфікацію HIP-постпроцесу на завод (Київ/Дніпро) разом зі специфікацією SLM
-- [ ] 👤 Перевірити наявність HIP-обладнання у заводу-кандидата (часто окремий підрядник)
-- [ ] 👤 SEM/EDS до та після HIP — підтвердити закриття внутрішніх мікропустот
-- [ ] 👤 Втомні випробування (Wöhler) у синтетичному ксилемному соку — еквівалент 5+ років фретингу
-
-#### HW.24 — Staged validation gate (SLA → Ti-coin → full anchor)
-- **Джерело:** `01_01` §6.1 BLOCKER-2
-- **Опис:** Тризонний анкер — складна збірка. Передчасний перехід на DMLS-партію 100 шт. без верифікації базових принципів був методологічною помилкою. Цей блокер фіксує гейт: 100 анкерів замовляємо **тільки** після проходження двох попередніх етапів.
-- [ ] 👤 **Stage 1 — SLA макети (5 шт):** друк прозорого фотополімеру (Form 3 або SLA-сервіс) для перевірки form & fit, ергономіки, Flush Mount step drilling, допусків press-fit «пластик-в-пластик»
-- [ ] 👤 **Stage 2 — Ti-coins (~15 шт, ⌀10–15 мм або 10×10×1 мм):** SLM-друк + EAAE (з обов'язковим dehydrogenation bake `01_02 §1.3 Крок 5b`) → **Gen 2.0 анодний стек** (одношаровий dgrFAD-GDH + Os polymer в geniпin-chitosan-CNC матриці поверх fMWCNT, `01_03 §2.1`) + **Gen 2.0 катодний стек** (Laccase + nCoCuCeZIF nanozyme гібрид DET, `01_03 §2.2`) + **Nafion-g-PSBMA анти-resin coating** → in vitro CV/EIS у синтетичному ксилемному соку (рецептура від біо-хабу ЧНУ, [`08_01`](08_01_University_R_and_D_Protocols)). 30-day stability gate. Chloride tolerance test (0.25 М NaCl). UCST winter-lock тест (-10°C → +25°C цикл). 💡 **Electrode-дизайн:** замовити з «вушком» (отвір/виступ на краю) для кріплення потенціостат-кліпси без пошкодження активної площі (A_electrode = 2 см²). In-silico predictions для порівняння — `40_validate_vs_experiment.py` готовий. (`01_03 §3.7`)
-- [ ] 👤 **Stage 3 — Full anchor (3–5 шт):** SLM+HIP анодних секцій, CNC PEEK-втулок, SLM/EBM катодних фланців, повний press-fit + EBFC у синтетичному соку
-- [ ] 👤 **Stage 4 — Партія 100 шт:** після підтвердження Stage 3 — оптове замовлення для польових випробувань
-
-#### HW.25 — PTFE-GDL membrane (Cathode)
-- **Джерело:** `01_04` §5
-- **Опис:** Газодифузійний шар для катодного фланця (Zone 3) — пропускає атмосферний O₂, блокує краплі води. Без коректної специфікації катод або задихається (опір O₂), або затоплюється (flooding) при дощі/росі.
-- **Параметри:** e-PTFE або d-PTFE, розмір пор 0.2–1.0 µm, товщина 20–100 µm, крайовий кут > 110°
-- [ ] 👤 Закупка зразків e-PTFE / d-PTFE (Gore-Tex industrial, Donaldson, або український постачальник)
-- [ ] 👤 Стендовий тест breakthrough pressure: H₂O column 30 см → 1 м (повинна витримати ≥ 1 м)
-- [ ] 👤 Електрохімічний тест: ORR-струм катода з PTFE-GDL vs без — порівняння продуктивності
-- [ ] 👤 12-тижневий тест з імітацією дощу/росі — резистентність до flooding
-- [ ] 👤 Сумісність O-ring (EPDM vs FKM) з PTFE та pH 4.5–5.5
-- [ ] 👤 Метод ламінації PTFE на катодний фланець (без клеїв — механічний обтиск по периметру)
-
-#### HW.26 — PEEK Cold-Flow Creep: Mechanical Lock (NEW 2026-05-16)
-- **Джерело:** `01_01` BLOCKER-3 + §4.3
-- **Опис:** PEEK як термопласт **повзе** під постійним hoop-stress press-fit на 5–10 років. Без mechanical lock через 10 років contact pressure падає на 60% → втрата герметичності O-ring + ризик вириву Zone 3 при штормі. Mandatory complementary fix до §4.2 ΔCTE розрахунку натягу.
-- **Параметри:** Annular barbs (трикутні, h=0.25-0.4mm, α=30°/β=70°) на Zone 1 та Zone 3 контактних поверхнях + DIN 471 Ti retaining ring у канавках ∅0.8×0.6mm + hex tolerance ≤ 0.05mm radial. Press-fit при T = 150°C (>T_g PEEK 143°C) для barb engagement.
-- **Cost impact:** ~$0.30/анкер (negligible vs $15-18 base DMLS cost)
-- **Блокує:** Long-term reliability (20+ років), TRL 7→8 gate
-- [ ] 👤 Update nTop CAD-моделі: додати annular barbs на циліндричних частинах Zone 1 та Zone 3
-- [ ] 👤 Update CNC-чертежі: retaining ring grooves на anchor end Zone 1 + flange end Zone 3
-- [ ] 👤 Закупка DIN 471 internal retaining rings Ti grade 2 (або 316SS) у відповідних розмірах
-- [ ] 👤 Update press-fit процедуру: temp 150°C (>T_g PEEK 143°C для Victrex 450G) + контрольована сила 800–1200 N
-- [ ] 👤 **FEA-валідація** ANSYS LS-DYNA з visco-elastic PEEK Prony model — simulation 10y creep, residual pull-out > 200 N
-- [ ] 👤 Stage 1 SLA-mock (HW.24): включити barb-detail у фотополімерну збірку для перевірки клацання
-
-#### HW.27 — Dehydrogenation Bake: Hydrogen Embrittlement Mitigation (NEW 2026-05-16)
-- **Джерело:** `01_02` §1.3 Крок 5b + Failure Mode C
-- **Опис:** EAAE (Крок 4) генерує атомарний H через реакції Ti+HCl/H₂SO₄; ультразвукова кавітація прискорює дифузію H у кристалічну ґратку Ti. Без вакуумного відпалу між промивкою (Крок 5) та пасивацією (Крок 6) поверхневий шар TPMS-гіроїда стає brittle (TiH₂) на глибину 5–50 µm → втомне руйнування при першому ж шторм-навантаженні.
-- **Параметри:** Вакуумна піч 250°C ± 25°C, 10⁻³ mbar, 3 год (range: 200–300°C / 2–4 год). Обов'язково within 2 hours of rinse (H мігрує глибше при кімнатній T).
-- **Контроль:** LECO RH404 vacuum hot extraction → H content < 100 ppm (ASTM B348 grade 5 ліміт 150 ppm).
-- **Блокує:** Втомну міцність TPMS-гіроїда, заявлений термін служби 20+ років, TRL 4→5
-- [ ] 👤 Передати специфікацію Крок 5b заводу-підряднику (Київ/Дніпро) разом із протоколом EAAE
-- [ ] 👤 Перевірити наявність вакуумної печі 200–300°C у заводу-кандидата (або стороннього subcontractor)
-- [ ] 👤 LECO RH404 hot extraction analysis на тестовому купоні з кожної партії
-- [ ] 👤 Втомне тестування Ti-coin Stage 2 (HW.24) — порівняння з/без dehydrogenation bake для підтвердження ефекту
-
-#### HW.28 — Anti-Overgrowth Shield для Zone 3 (NEW 2026-05-16)
-- **Джерело:** `01_04` §5.5 + §2 Фаза 4 revision
-- **Опис:** Поправка Фази 4 ксилемоінтеграції — анкер **НЕ повинен** повністю поглинатися стовбуром. Лише Zone 1 (анод) інтегрується; Zone 3 (катод) має залишатися постійно експонованим атмосфері для ORR (Laccase + AuNPs + O₂). Без shield через 3–5+ років нова кора накриває PTFE-GDL → дифузія O₂ зупиняється → EBFC мертва за 2–3 додаткових роки.
-- **Три захисти (complementary):** (A) виступаючий PEEK Radome conus ≥ 3 мм + R заокруглення ≥ 5 мм; (B) super-hydrophobic fluoropolymer coating (CA > 150°, Fluoropel PFC-1601V); (C) periodic forester maintenance every 5–7 років (мікрорізець для зчищення приростаючої тканини).
-- **Cross-ref:** Інтегровано у HW.17 (PEEK radome prototype) + OPEX додано у `07_02`
-- **Блокує:** 20-річний термін служби EBFC, OPEX-розрахунок (`07_02`)
-- [ ] 👤 Update PEEK Radome CAD з виступаючим конусом — у HW.17
-- [ ] 👤 Закупка/тест super-hydrophobic coating (Fluoropel PFC-1601V або аналог)
-- [ ] 👤 Field protocol для forester visit: процедура зачистки приростаючої тканини без traumatic surgery
-- [ ] 👤 12-місячний польовий тест на тестовому дереві (Черкаський бір)
-- [ ] 👤 Update `07_02` OPEX: 1 visit / 5–7 років × $20/visit = ~$3–4/рік/анкер (форестер у Черкаському борі)
-
-#### HW.29 — Board-to-Board Connector pair: Power Deck ↔ RF Deck (NEW 2026-05-16)
-- **Джерело:** `02_01` §3.1 (BOM поз. 12), §5.3
-- **Опис:** Multi-deck PCB архітектура (Power Deck + RF Deck, standoff 8–10 мм) була специфікована у §5.3 без відповідного компонента у BOM. Без B2B-конектора RF Deck не отримує живлення 3V3 (Pogo Pins зайняті VIN_DC+GND). Тепер BOM включає Samtec FTSH header + CLT socket (1.27 мм pitch SMD, 8–10 мм stack) ~$0.85/пара.
-- **Альтернатива (дорожча):** rigid-flex PCB замість двох плат + B2B (~+$1.50, але усуває механічну точку відмови).
-- [ ] 👤 KiCad: place B2B footprints на обидві деки + перевірка signal integrity для 6-8 сигналів (3V3, GND, VSTOR_sense, EBFC_sense, piezo_EXTI, BQ25570 EN)
-- [ ] 👤 Виміряти insertion loss + height variation на 5 зразках першої партії
-- [ ] 👤 Pre-fabrication sanity check vs `HW.8 BLOCKER-6` (B2B stack height впливає на Z-tolerance envelope)
-
-#### HW.30 — SMD Piezo + Acoustic Pad (Zero-Touch Wake) (NEW 2026-05-16)
-- **Джерело:** `02_01` §6.2 (REVISED 2026-05-16)
-- **Опис:** Раніше — клеєний ZP-3/ZP-5 ∅27 мм через-отворний з дротами до GPIO. **Порушення Zero-Touch §5.2:** клеєння + дроти ≠ робот pick-and-place. Pogo Pins вже зайняті VIN_DC+GND.
-- **Нове рішення:** SMD-piezo (Murata 7BB-15-6L0 / TDK B-Series / Mallory MSR205P) на нижній стороні Power Deck + Bergquist Sil-Pad 1500ST (0.5–1.0 мм, Z_acoustic ≈ 1.5 МRayl ~ Ti) як coupling до Ti Zone 3. Сигнал через B2B (HW.29) до RF Deck → BAT54S → EXTI GPIO. Усе SMD; робот installs everything.
-- [ ] 👤 Вибрати SMD-piezo з 3 кандидатів (Murata/TDK/Mallory), компроміс sensitivity vs пасивний voltage swing на резонансі ~4 кГц
-- [ ] 👤 Acoustic coupling test: SMD-piezo + Sil-Pad + Ti-coin → подаючи 16 кГц tone через анкер → виміряти voltage spike на p'єзо vs стара ZP-3 архітектура
-- [ ] 👤 Verify EXTI wake-on-vibration latency vs ZP-3 baseline (target < 5 мс)
-- [ ] 👤 Lifecycle test: Sil-Pad creep під 30-40% compression × 20 років (Arrhenius accelerated)
+## 🏗️ 1. Архітектурні Засади
+
+### Базові класи
+
+| Компонент | Файл | Призначення |
+|-----------|------|-------------|
+| `ApplicationService` | `app/services/application_service.rb` | Базовий клас для всіх сервісів. Надає `.call(...)` → `new(...).perform` template. |
+| `ApplicationWeb3Worker` | `app/workers/application_web3_worker.rb` | Базовий **модуль** (не клас) для всіх блокчейн-воркерів. Включає: RPC rate limiter (50 rps), уніфіковану обробку помилок (HTTPX/Net timeouts), partition-pruned lookups: `find_telemetry_log_with_pruning(id, created_at_iso)` та `find_blockchain_tx_with_pruning(id, created_at_iso)` — обидва додають `created_at` у `WHERE` для уникнення Global Partition Scan по RANGE-партиціонованих таблицях. |
+| `Web3CircuitBreaker` | `app/workers/concerns/web3_circuit_breaker.rb` | **[NEW]** ActiveSupport Concern із 3-state Circuit Breaker (`:closed` → `:open` → `:half_open`). `FAILURE_THRESHOLD=5` послідовних помилок → `OPEN_TIMEOUT=300с` (5 хв) fail-fast. Стан зберігається в `Rails.cache` (Solid Cache) — працює між Sidekiq-процесами та серверами. Розпізнає transient errors: `HTTPX::TimeoutError`, `Net::ReadTimeout`, `Errno::ECONNREFUSED`, `Web3::HttpClient::RequestError` + wrapped custom errors (`transient_cause?` перевіряє `Exception#cause` рекурсивно). Prometheus metric: `CIRCUIT_BREAKER_REJECTIONS`. Raises `CircuitOpenError` при відкритому circuit. Інтегровано в `IotexVerificationWorker` (`"iotex_w3bstream"`), `ChainlinkDispatchWorker` (`"chainlink_functions"`), `MintCarbonCoinWorker` (`"polygon_rpc"`), `SolanaMicroRewardWorker` (`"solana_spl"`), `CeloRewardWorker` (`"celo_cusd"`). |
+| `CoapEncryption` | `app/workers/concerns/coap_encryption.rb` | Concern для downlink-воркерів. AES-256-CBC шифрування з випадковим IV, нульовий padding. **[FW.20]** Перед шифруванням автоматично огортає payload у TIME_SYNC envelope: `[0x9C: 1 byte][timestamp_be: 4 bytes (big-endian uint32)]`. Формат після шифрування: `[IV:16][Ciphertext:N×16]` де Ciphertext = зашифровано(`[0x9C][ts:4][original_payload]`). Soldier розпаковує конверт після дешифровки і коригує свій RTC. |
+
+### Web3 Utility Layer
+
+| Утиліта | Призначення |
+|---------|-------------|
+| `Web3::HttpClient` | Централізований HTTP-клієнт (HTTPX) для всіх зовнішніх API. Thread-safe persistent sessions, таймаути per-service, lazy JSON parsing. |
+| `Web3::RpcConnectionPool` | Thread-safe кешування `Eth::Client` / `Web3::ResilientClient` per-thread. Зменшує TCP/TLS handshakes у Sidekiq-потоках. Підтримує fallback cascade через `fallback_env_keys`. |
+| `Web3::ResilientClient` | Обгортка навколо `Eth::Client` з автоматичним fallback cascade (Primary→Secondary→Public) та Circuit Breaker: `MAX_FAILURES=3` послідовних збоїв → провайдер вимикається на `CIRCUIT_OPEN_DURATION=60s`. Розпізнає `Net::ReadTimeout`, `Errno::ECONNREFUSED`, HTTP 429. Thread-safe (Mutex). Метод `provider_health` для Prometheus-моніторингу. |
+| `Web3::WeiConverter` | `BigDecimal`-based конвертація `amount → wei` (ERC-20). Запобігає Float-похибкам у фінансових операціях. |
 
 ---
 
-## 🔐 Безпека
+## 🌡️ 2. Домен: Телеметрія (Telemetry)
 
-#### SEC.1 — Multisig Gnosis Safe для production admin role
-- **Джерело:** `05_03` Operational Security
-- **Опис:** `DEFAULT_ADMIN_ROLE` у production контрактах SCC/SFC має бути Gnosis Safe multisig (3/5 або 2/3), а не EOA
-- **Пріоритет:** Before mainnet deploy
-- ✅ Зроблено (🤖 prep): `Deploy.s.sol` ставить admin=Safe на genesis + `REQUIRE_SAFE_ADMIN` guard (revert якщо admin=EOA); runbook + cast-верифікація. Канон: `05_03 §Admin-Role → Gnosis Safe`. **Нічого не задеплоєно → reassign НЕ потрібен.**
-- [ ] 👤 Створити Gnosis Safe wallet (3/5 або 2/3) на Polygon
-- [ ] 👤 Деплоїти з `ADMIN_ADDRESS=<Safe>` + `REQUIRE_SAFE_ADMIN=true` (admin = Safe одразу)
+### `TelemetryUnpackerService`
 
-#### SEC.2 — RDP Level 2 activation timeline
-- **Джерело:** `03_05` NOTE-1
-- **Опис:** Поточний стан: RDP Level 0 (development). Level 1 потрібен перед першою польовою партією, Level 2 — тільки після повної OTA верифікації (незворотній — лише OTA updates можливі)
-- ✅ Зроблено: процедура активації RDP Level 2 (pre-flight + STM32CubeProgrammer CLI + rollout R&D→Pilot→Mass). Канон: `03_05 §3.6`.
-- [ ] 🤖 Верифікувати OTA flow end-to-end
-- [ ] 👤 Перейти на RDP Level 1 для field batch
+| | |
+|---|---|
+| **Файл** | `app/services/telemetry_unpacker_service.rb` |
+| **Вхід** | `binary_batch` (сирий бінарний батч), `gateway_id` (Integer, опціонально — `nil` якщо шлюз невідомий) |
+| **Що робить** | Розрізає бінарний батч на 21-байтні чанки (`[DID:4][RSSI:1][Payload:16]`). Калібрує сенсорні дані, обчислює Z-значення атрактора Лоренца, записує `TelemetryLog`. Детектує `firmware_mismatch`. Маршрутизує "нульовий" пакет Королеви до `GatewayTelemetryWorker`. **[FW.5]** Передає `metabolism_s` та `voltage_mv` у `Attractor.calculate_z_from_state` для β-пертурбації. **[FW.8]** `check_z_divergence!` використовує `tree.effective_lorenz_thresholds` (3-tier: cluster override → tree_family → global). **[SEC.11]** Per-tree Lorenz state dispatch: для кожного дерева читає попередній `TelemetryLog.lorenz_state_x/y/z` (warm continuation, mirror RTC DR16-DR18); якщо tail відсутній (cold start після VBAT loss або перший uplink) — деривує `(x₀,y₀,z₀)` з `hardware_keys.binary_lorenz_seed` через `SilkenNet::SeedDerivation.derive_initial_state(K_seed, epoch_day)` і ставить `cold_start_flag = true`. Persist'ить нові `lorenz_state_*` після обчислення Z. Raise `MissingLorenzSeedError` якщо дерево не має provisioned `K_seed` (hard cutover — production guarantee). **[SEC.10]** Frame Counter anti-replay для panic packets — детектує panic через `status_byte & PANIC_FLAG_BIT (0x80)`, читає `panic_frame_counter` BE з `pad_data[2..3]`, виконує SETNX через `Rails.cache.write(unless_exist: true)` з ключем `silken:panic:nonce:{hex_did}:{counter}` і TTL 25 годин. При replay — early return ДО `commit_telemetry` (TelemetryLog не створюється, AlertDispatchService не викликається), Prometheus `silkennet_panic_replay_rejected_total` increment. Counter==0 (legacy firmware) пропускає перевірку. Поза-panic пакети (більшість трафіку) перевірку не платять. **[FW.2 / ARCH.42 Variant B, 2026-05-24]** Паралельний 25-байтний CCM-парсер `process_ccm_chunk` (`[DID:4][RSSI:1][FrameCounter:4 BE][ciphertext:8][MIC:8]`) — feature-flagged через `ENV["TELEMETRY_CCM_ENABLED"]=true` (default off → 21B ECB path без змін). На активному прапорі: (a) AES-128-CCM decrypt + MIC verify через `Cryptography::LoraCcm.decrypt(key:, did_bytes:, frame_counter:, ciphertext:, mic:)` (8-byte AAD=DID‖FC, 12-byte nonce=AAD‖4×0x00, 8-byte tag); MIC fail → `TELEMETRY_CCM_MIC_FAIL_TOTAL` + early return; (b) per-DID Frame Counter SETNX через `silken:ccm:fc:{did}:{fc}` TTL=25h, replay → `TELEMETRY_CCM_FC_REPLAY_REJECTED_TOTAL`; (c) sensor payload unpack `n c C n C C` (Vcap BE, temp i8, acoustic u8, dt BE, status, mesh_ctrl); (d) mesh_ctrl розшифровується як `[ttl:4 \| fw_epoch_nibble:4]` — повна `firmware_version_id` reconstruction потребує OTA epoch config (deferred); (e) Queen sentinel (DID=0) на CCM-шляху не підтримується (Queen self-telemetry мігрує на CoAP self-channel). Успіх → `TELEMETRY_CCM_DECRYPT_OK_TOTAL` + standard `commit_telemetry` pipeline. Firmware-side CCM emit (Soldier `HAL_CRYPEx_AESCCM_Encrypt` + Queen decrypt) — окремий FW.2 subtask, потребує STM32 hardware bench. |
+| **Зовнішні виклики** | `SilkenNet::Attractor.calculate_z_from_state(x_prev, y_prev, z_prev, temp, acoustic, metabolism_s, voltage_mv)`, `SilkenNet::SeedDerivation.initial_state(seed_bytes, epoch_day)` (cold-start + ARCH.41 fallback), `AlertDispatchService.analyze_and_trigger!`, `IotexVerificationWorker.perform_async`, `StreamrBroadcastWorker.perform_async`, `GatewayTelemetryWorker.perform_async`, `TimeSyncDownlinkWorker.perform_async` (ARCH.41) |
+| **Вихід / Side Effects** | Створює `TelemetryLog` записи (з `lorenz_state_x/y/z` + `cold_start_flag` [SEC.11] + `time_unsynced_fallback` [ARCH.41]). Оновлює `tree.latest_voltage_mv`, `tree.health_streak`. Нараховує `wallet.balance` (growth_points). Позначає `tree.firmware_update_status = :fw_pending` при mismatch. |
+| **[ARCH.41] VBAT-loss DCI fallback** | `check_z_divergence!` при warm-start categorical mismatch пробує 3 epoch_day кандидати (today, today−1, `FIRMWARE_RTC_DEFAULT_EPOCH_DAY=10_951`). Для кожного: деривує `(x₀,y₀,z₀) = SilkenNet::SeedDerivation.initial_state(seed_bytes, epoch_day)`, обчислює Z через `Attractor.calculate_z_from_state`. Якщо будь-який кандидат дає категоричний збіг з device — `TelemetryLog#time_unsynced_fallback = true`, `TimeSyncDownlinkWorker.perform_async(cluster_id)` (→ CoAP envelope-only downlink → Queen RTC оновлення → LoRa beacon → Soldier sync). fraud_metric НЕ інкрементується. Cold-start пакети (cold_start_flag=true) recovery не потребують. 9 spec examples. |
 
-#### SEC.3 — Factory Flashing pipeline
-- **Джерело:** `03_05` NOTE-2
-- **Опис:** Multi-step factory process: (1) Flash firmware з placeholder key, (2) Backend → HKDF(master_key, device_uid) → unique_key, (3) Robot пише key у protected Flash sector, (4) STM32CubeProgrammer → RDP Level 1/2
-- **Блокує:** Mass production
-- ✅ Зроблено: дизайн (Гілка A + B) + Rake-driven tool — `provisioning_sessions` AASM + 2-Person Rule; `app/services/factory_flashing/*` (MasterKeySource / CommandBuilder / Executor / AteccProvisioner / AuditTrail / Session); rake `factory:flash|approve|execute` (dry-run) + 63 specs (firmware-equivalence verified). Канон: `03_05 §3.4` + `§3.4г` (ops-security threat model: access control / anti-key-leak / audit-trail / Гілка A↔B).
-- [ ] 👤 Реальний STM32_Programmer_CLI execution на bench (post-FW.2 HW gate); зараз `EXECUTE=1` шлях рейзить `ProgrammerMissingError` коли CLI відсутній у PATH
-- [ ] 👤 Bitwarden Secrets Manager API live integration (`BitwardenAdapter#fetch_master_key` зараз raise `NotImplementedError`)
-- [ ] 🔗 Реальний `cryptoauthlib` I²C для AteccProvisioner — після SEC.6 PCBA з ATECC608B
+### `AlertDispatchService`
 
-#### SEC.4 — Reed Switch shipping mode (not in BOM)
-- **Джерело:** `03_05` NOTE-3
-- **Опис:** Reed switch (магнітний сенсор) для zero consumption при транспортуванні. Магніт на коробці → circuit open. Інсталятор знімає магніт → first power-up. ~$0.05/unit. Дизайн approved, BOM не оновлений
-- [ ] 👤 Додати Hamlin 59140-1-T-00-A reed switch + N52 neodymium magnet до BOM
-- [ ] 👤 Оновити KiCad schematic
-
-#### SEC.7 — OTA image автентифікація (cross-ref FW.23)
-- **Джерело:** `03_05`, `03_02`
-- **Опис:** OTA broadcast (mruby bytecode та потенційно firmware updates) не має цифрового підпису. Пов'язано з FW.23 але виділено як окремий security item через критичність.
-- **Пріоритет:** P1 (перед першою OTA в полі)
-- ✅ Зроблено (🟡 частково через FW.23): HMAC-SHA256 dual-gate (`OtaHmacKeyService` + `OtaPackagerService` + Soldier dual-gate + Queen relay). Лишається mbedTLS compute на STM32 (lab); Ed25519 — post-TRL 7. Канон: `03_05 §3.4б`.
-- [ ] 🟡 mbedTLS HMAC-SHA256 compute на STM32 HASH peripheral — deferred до lab build (cross-ref FW.23)
-- [ ] 🔗 Ed25519 key pair (Post-TRL 7, якщо SRAM бюджет дозволить після RTOS/FW.2 оптимізацій)
-
-#### SEC.9 — Production AES Key містить FIPS-197 Appendix B Test Vector
-- **Джерело:** `03_05` | **Пріоритет: P0 (до будь-якого field deploy)**
-- **Опис:** Аудит виявив: перші 4 слова production AES key **ідентичні публічно відомому** FIPS-197 Appendix B AES-128 test vector (стандартний тест-вектор зі специфікації NIST). Будь-який фахівець з криптографії може впізнати цей паттерн. При RDP Level 0 — trivial key extraction
-- **Важливо:** Це ОКРЕМЕ від FW.1 (hardcoded key) — навіть після per-device provisioning, якщо master seed базується на цьому ключі, весь derivation tree скомпрометований
-- ✅ Зроблено (guard): `Security::WeakKeyDetector` + boot-guard `master_key_strength_check.rb` — refuse-to-boot на FIPS-197/NIST/RFC/degenerate/placeholder vectors; 30 specs. Канон: `03_05 §3.1а`. (Заміна самого ключа — 👤 нижче.)
-- [ ] 👤 Негайно замінити seed key на криптографічно стійкий random (hardware RNG або аудитований генератор)
-- [ ] 👤 Задокументувати процес генерації нового master key у vault (Bitwarden/1Password) — **без коміту ключа в репозиторій**
-- [ ] 👤 Після заміни: re-flash всі існуючі прототипи
-
-## 📝 Документаційні невідповідності (DOC)
-
-Потребують узгодження між docs, firmware та backend. **Не блокери виконання, але блокери для аудиту і онбордингу.**
-
-DOC.9 — потребує лабораторного вимірювання TX-струму
-
-| ID | Невідповідність | Документи / Файли | Дія | Статус |
-|----|----------------|-------------------|-----|--------|
-| DOC.1 | Документація AES master key суперечлива: `03_05` лінія 531-537 каже «навмисно не публікується», а лінія 538 натякає що перші 4 слова збігаються з FIPS-197 Appendix B test vector. Скоординувати після SEC.9 (заміна seed key) | `03_05`, `firmware/soldier/main.c:66-67` | Після SEC.9 видалити test-vector згадку, оновити обидва параграфи | ⏸️ Заблоковано SEC.9 |
-| DOC.9 | Documentation `02_03` §9.3 raніше використовувала 15 mA/50 ms для LoRa TX. Виправлено на 120 mA/100 ms (~39 мДж) per SX1262 datasheet. Firmware energy accounting **не верифіковано незалежно** | `02_03`, `firmware/soldier/main.c` | Лабораторне вимірювання поточного TX (HW.x) + cross-ref у `02_03` після верифікації | ⏸️ Заблоковано лаб-стендом |
+| | |
+|---|---|
+| **Файл** | `app/services/alert_dispatch_service.rb` |
+| **Вхід** | `TelemetryLog` (через `.analyze_and_trigger!`) або `Tree` + `message` (через `.create_fraud_alert!`) |
+| **Що робить** | Аналізує телеметрію по 5 напрямках: вандалізм (tamper), пожежа/температура, сейсміка, посуха/атрактор, шкідники. Адаптивні пороги (з кластера/породи дерева). Redis-фільтр тиші (5 хвилин per `tree_id:alert_type`). **[SEC.10]** Per-DID rate limiting для critical alerts: `MAX_ALERTS_PER_DID_PER_WINDOW=5` critical alerts за `DID_RATE_LIMIT_WINDOW=1.minute` — захист від replay/injection атак (forged panic packets). Time-bucketed cache key `"ews_did_rate:#{tree.did}:#{time_bucket}"`, TTL = 2 хвилини. Перевищення → warn log + silent drop. |
+| **Зовнішні виклики** | `EmergencyResponseService.call`. `AlertNotificationWorker` більше **не** викликається явно — `EwsAlert.after_create_commit :dispatch_notifications!` ставить job у чергу безпечно після commit транзакції (A-1 Transactional Outbox). |
+| **Вихід** | Створює `EwsAlert`. Інвалідує `oracle_expected_yield_24h` кеш при critical severity. Повертає `nil` (всі дії через side effects). |
 
 ---
 
-## ⚙️ Операційна автоматизація (OPS)
+## 🧠 3. Домен: AI та Аналітика (AI & Analytics)
 
-#### OPS.1 — TRL Auto-Advancement GitHub Action
-- **Джерело:** `00_07` | **Складність: M**
-- **Опис:** `trl_sync.yml` — GitHub Action що автоматично переміщує картки на Project Board при закритті issues з TRL-labels. Описаний як "на стадії впровадження" (TRL 7), але не реалізований. Потребує `secrets.PROJECT_PAT` з GraphQL project board permissions
-- ✅ Зроблено: `.github/workflows/trl_sync.yml` (GraphQL Projects v2, user+org fallback; TRL≥5 gate per OPS.9). Канон: `00_07`.
-- [ ] 👤 Створити `PROJECT_PAT` secret з project:write scope
-- [ ] 👤 Тестування з тестовими issues
+### `InsightGeneratorService`
 
-#### OPS.2 — SSOT Integrity Guard
-- **Джерело:** `00_07` | **Складність: M**
-- **Опис:** GitHub Action що блокує merge PRs якщо зміни в `app/models/` або `firmware/` не супроводжуються відповідними оновленнями в `docs/` або Wiki. Запобігає context drift між кодом та документацією
-- ✅ Зроблено: `.github/workflows/ssot_guard.yml` (перевіряє app/models, firmware/*, contracts, app/services; bypass через `type:*` labels — `refactor`/`bugfix` НЕ обходять, OPS.9). Канон: `00_07`.
-- [ ] 👤 Налаштувати як required check на `main` branch
+| | |
+|---|---|
+| **Файл** | `app/services/insight_generator_service.rb` |
+| **Вхід** | `date` (Date, default: вчора UTC) |
+| **Що робить** | Добова агрегація телеметрії → `AiInsight`. Включає: AI Fraud Guard (відхилення sap_flow/temp від кластерного базлайну > 30%), ML-модель (`silken_forest.marshal` + SHA256 integrity check) або евристика stress_index. Денормалізує `tree.latest_stress_index`. Очищує `TelemetryLog` старше 7 днів — **з виключенням** логів з `oracle_status='dispatched'` (очікують callback від Chainlink; видалення призвело б до `RecordNotFound` у `OracleCallbacksController` і 5 марних ретраїв без мінтингу токенів). |
+| **Публічні методи** | `call(date)` / `perform` (сумісність). `cluster_baselines → Hash<cluster_id, baselines>` — один SQL, потрібен `InsightGeneratorOrchestratorWorker`. `process_cluster_batch(cluster_ids) → Integer` — обробка чанку кластерів для `GenerateClusterInsightWorker`. `cleanup_old_logs!` — клас-метод (викликається з `InsightBatchCallbacks`). |
+| **Зовнішні виклики** | `AlertDispatchService.create_fraud_alert!` |
+| **Вихід** | `{ processed_count: Integer, date: Date }`. Створює `AiInsight` per tree та per cluster. |
 
-#### OPS.3 — R&D Portfolio Management: Shape Up + cluster routing
-- **Джерело:** `08_01` §1.1-1.3, `08_02` §1, `08_03`, `00_05` | **Складність: L** | **🤖 Методологія + Док**
-- **Опис:** 25+ паралельних R&D-задач розподілені між 8+ науковцями (ChNU FOTIUS + ChDTU + ChIPB + ChMA + СЄУ). Поточно — ad-hoc розподіл. Запропоновано: 4-кластерна структура (A: Hardware/EBFC, B: Verification/Math, C: Scaling/Cloud, D: Compliance/Legal) + Shape Up 6-week cycles + Convolution Method для скорочення PN-state explosion 10-100×
-- ✅ Зроблено: Shape Up cycle template (`00_05 §5`) + Projects V2 kanban-mapping (`00_07 §6`: R&D Cluster/Shape Up Stage/Cycle fields + labels + auto-routing). Лишається 👤 перший betting cycle після UNI.1/8. Канон: `00_05 §5`, `00_07 §6`.
-- [ ] 👤 Перший betting cycle після UNI.1 (декан) та UNI.8 (СЄУ)
+> **🌫️ VPD weather-confounder gate [design, calibration-pending — HW.20]:** Щоб не штрафувати за погоду (де-ризик `00_01 §6.5/§6.6`), `stress_index` має дисконтуватися, коли низький `sap_flow` пояснюється **погодою**, а не хворобою: насичене повітря (дощ/туман → **низький VPD**) дає нульову транспіраційну тягу → сік природно падає на здоровому дереві. Дизайн: після `calculate_stress_index` застосувати `apply_weather_confounder(stress_index, avg_vpd, sap_deviation)` — **discount-only** (ніколи не підвищує stress), inert коли `avg_vpd` nil. **Три залежності перед активацією (свідомо НЕ хардкодимо вгадані пороги у slashing — це суперечило б де-ризику):** (1) ML-модель `silken_forest.marshal` не має VPD-фічі → **retrain** з `[temp, vcap, Z, sap_dev, acoustic, vpd]` (heuristic-only до того); (2) `calculate_stress_index_heuristic` наразі **ігнорує sap** взагалі (GAP, `00_01 §6.6`); (3) пороги «низький VPD» (kPa) + величина знижки — з **ground-truth калібрування** `08_02 §4`. Firmware VPD — `HW.20`/`03_01` (ще не шле → `vpd` nil → gate inert). **Активувати лише після (firmware VPD + ML-retrain + калібрування).**
 
-#### OPS.4 — GitHub Projects V2: семестрова синхронізація з ChNU/ChDTU
-- **Джерело:** `00_07`, `08_01` | **Складність: M** | **🤖 Код**
-- **Опис:** TRL-матриця прив'язана до seasons (Q1/Q2/Q3/Q4), але навчальний рік ChNU/ChDTU має семестри (вересень-грудень, лютий-травень). Без mapping — milestone-deadlines не синхронізовані з академічним календарем (наприклад, фінальні захисти магістерських у червні)
-- ✅ Зроблено: семестр-мапінг (`00_07 §5`: Fall/Spring таблиці + TRL milestones + 15.VI deadline) + `trl_sync.yml` стемпить `Academic Semester` з `closed_at` (graceful no-op). Канон: `00_07 §5`.
-- [ ] 👤 Узгодити календар з 8 науковцями ФОТІУС (UNI.2 — 8 зустрічей)
-- [ ] 👤 Створити single-select field `Academic Semester` у Projects V2 + опції `Fall {Y}-{Y+1}` / `Spring {Y-1}-{Y}` на 3-5 років наперед
+### `SilkenNet::Attractor`
 
-#### OPS.6 — Bootstrap scripts для GitHub Projects V2 + IaC initial sync
-- **Джерело:** `00_07` §1.2 + §6 | **Пріоритет: P2** | **Складність: M** | **🤖 Код**
-- **Опис:** `00_07` посилається на два планований скрипти, яких **не існує**: (1) `bin/setup_github_project.sh` — створює Projects V2 fields (`Current TRL`, `Target TRL`, `Assigned Agent`, `Module`, `Appetite`, `R&D Cluster`, `Shape Up Stage`, `Cycle`, `Academic Semester`) через `gh api graphql` (gh CLI не підтримує `project add-field` повністю); (2) `bin/bootstrap_github.sh` — orchestrate: label sync (через push, що тригерить `labels_sync.yml`) → fields create → first milestone (`Cycle 2026.QN`) → baseline shaping docs. Без них нові ВНЗ-партнери або deploy у форкований репозиторій вимагає ручного клікання у GitHub UI, що суперечить IaC філософії `00_07`.
-- ✅ Зроблено: `lib/github_bootstrap.rb` (`GithubBootstrap::FIELDS` SSOT — 11 полів, TRL 1-9 + Readiness Horizon; idempotent GraphQL diff; rake `github:project_fields`/`bootstrap`; 16 specs). Канон: `00_07`, `00_04 §1`, `00_06 §7`.
-- [ ] 👤 Запустити `bin/bootstrap_github.sh` проти живого Projects V2 при першому setup'і / в новому fork'у
+| | |
+|---|---|
+| **Файл** | `app/services/silken_net/attractor.rb` |
+| **Вхід** | `(x_prev, y_prev, z_prev)` (Float×3, ∈ ℝ — попередня точка фазового простору або K_seed-derived cold start), `temp` (Float °C), `acoustic` (Integer events), `delta_t_s` (Integer с, default: `BASELINE_DELTA_T_S=60`), `vcap_mv` (Integer мВ, default: `NOMINAL_VCAP_MV=3300`) |
+| **Що робить** | Обчислює Z-значення атрактора Лоренца. σ=10, ρ=28, β=8/3 (base). 250 ітерацій, timestep=0.01. **[FIX FW.7]** `Float` (IEEE 754 double) — ідентично firmware mruby для Dual Computation Integrity. BigDecimal замінено на Float: різна математика давала розбіжність Z на десятки одиниць після 250 ітерацій хаотичної системи. Clamp: σ∈[5,30], ρ∈[10,50]. **[FW.5]** β-пертурбація від EBFC-метаболізму: `perturb_beta(delta_t_s, vcap_mv)` → β∈[2.0,4.0]; дзеркальна математика з firmware (verified: 500-case fuzz, 0 mismatches). **[SEC.11]** Sole entry-point — `calculate_z_from_state(x_prev, y_prev, z_prev, …)`. Legacy `calculate_z(seed, …)` видалено (hard cutover). DID не є входом — `(x_prev, y_prev, z_prev)` приходять з попереднього `TelemetryLog.lorenz_state_*` (warm) або з `SeedDerivation.initial_state(K_seed, epoch_day)` (cold). |
+| **Вихід** | `calculate_z_from_state → [z_rounded, x_final, y_final, z_final]` (Float×4). `homeostatic? → Boolean`. `generate_trajectory(x₀, y₀, z₀, …) → Array<Float>` (плаский масив x,y,z × 250 для Three.js). |
+| **Константи** | `BASELINE_DELTA_T_S=60`, `NOMINAL_VCAP_MV=3300`, `BETA_DELTA_T_COEFF=0.0001`, `BETA_VCAP_COEFF=0.001`, `BETA_MIN=2.0`, `BETA_MAX=4.0` |
+| **Примітка** | `generate_trajectory`: перший триплет (індекс 0–2) — початкова точка `(x₀, y₀, z₀)` до інтеграції; інтеграція Лоренца починається з індексу 3 (`i=3` → крок 1). |
 
-#### OPS.5 — EU DMLS quotes від 2-3 backup підрядників
-- **Джерело:** `07_02` §8.1.1 | **Складність: S** | **🔧 Операційна**
-- **Опис:** BIZ.6 ✅ ідентифікував 4 EU кандидати (3D Lab PL, Materialise BE, Sauber CH/Lithoz AT, TRUMPF DE). Наступний крок — отримати quotes на пробну партію 10 шт. для benchmarking + frame agreement letter
-- [ ] 👤 Запит quotes у 3D Lab PL (priority 1) + Materialise BE (priority 2)
-- [ ] 👤 Заповнити порівняльну таблицю у `07_02` §8.1.1
-- [ ] 👤 Letter of Intent / Frame Agreement з top vendor
+### `SilkenNet::SeedDerivation` 🔐 [SEC.11]
 
-#### OPS.9 — CI/CD workflow hardening (00_07 review, 2026-05-28)
-- **Джерело:** `00_07` §2.2/§2.3/§2.5/§2.6 review (2026-05-28) | **Пріоритет: P2** | **Складність: M** | **🤖 Код**
-- **Опис:** Рев'ю `00_07` виявило 4 розбіжності між специфікацією та реальними `.github/`-файлами + 1 stale-опис у цьому трекері. Doc-частину виправлено у `00_07`; workflow-файли синхронізовано з оновленою специфікацією (✅ 2026-05-28):
+| | |
+|---|---|
+| **Файл** | `app/services/silken_net/seed_derivation.rb` |
+| **Вхід** | `derive_seed(device_uid)` — DID/UID пристрою (позиційний String); `initial_state(seed_bytes, epoch_day = current_epoch_day)` — 32-байтний `K_seed` + UTC epoch day (`Time.now.utc.to_i / 86_400`) |
+| **Що робить** | Криптографічна основа для `(x₀, y₀, z₀)` атрактора Лоренца. **`derive_seed`:** виводить per-device `K_seed = HKDF-SHA256(PROVISIONING_MASTER_KEY, salt="silken-lorenz-v1", info="silken-lorenz-seed\|<DID>", len=32)`. Викликається при provisioning з `HardwareKeyService#provision`. Повертає 64-символьний HEX (upper) щоб лягло у ту саму колонку, що й `aes_key_hex`. **`initial_state`:** обчислює `digest = HMAC-SHA256(K_seed, "init\|" + epoch_day_be8)`; розпаковує в `(x₀, y₀, z₀) ∈ [-1, +1]³` через `signed_unit_float` (8 байт → big-endian uint64 → `(n - UINT64_HALF) / UINT64_HALF`). Daily `epoch_day` rotation дає forward secrecy ≤ 24 год. Hard cutover: raise `SecurityError` без `PROVISIONING_MASTER_KEY` (no SecureRandom fallback ANYWHERE — навіть у dev/test, які pin-ять ключ у `spec/rails_helper.rb`). |
+| **Вихід** | `derive_seed → 64-char HEX String (upper)`; `initial_state → [x0, y0, z0]` (Float×3) |
+| **Алгоритм та парність** | OpenSSL HKDF-SHA256 (RFC 5869) + HMAC-SHA256. Host-parity test `firmware/test/test_seed_derivation.c` валідує OpenSSL ↔ mbedTLS байт-ідентичність на детермінованих векторах + 100-case fuzz. Backend ↔ firmware деривують `(x₀, y₀, z₀)` byte-identical для тієї самої пари `(K_seed, epoch_day)`. |
+| **Викликається з** | `HardwareKeyService#provision` (provisioning), `TelemetryUnpackerService` (cold-start dispatch) |
+| **Зовнішні виклики** | `OpenSSL::KDF.hkdf`, `OpenSSL::HMAC.digest("SHA256", …)` |
+| **Безпека** | `K_seed` ніколи не залишає Ruby-процес у відкритому вигляді (in-process derivation з `ENV["PROVISIONING_MASTER_KEY"]`). DID використовується лише як `info`-string у HKDF (namespace separator) — криптографічно безпечно. Cross-ref: [03_05 §3.4в Lorenz K_seed Derivation](03_05_Hardware_Symmetric_Crypto_and_Security#34в-lorenz-k_seed-derivation-sec11-), [03_04 §3 Крок 1](03_04_mruby_Lorenz_Attractor#крок-1-походження-початкових-координат-x₀-y₀-z₀-sec11). |
 
----
+### `SilkenNet::GeoUtils`
 
-## 📋 Юридичні / Бізнес
+| | |
+|---|---|
+| **Файл** | `app/services/silken_net/geo_utils.rb` |
+| **Вхід** | `lat1, lng1, lat2, lng2` (Float, WGS-84) |
+| **Що робить** | Haversine distance calculation між двома GPS-точками. |
+| **Вихід** | `haversine_distance_m → Float` (метри). |
 
-#### BIZ.1 — 1 SCC = ? kg CO₂ ✅
-- **Джерело:** `07_01`
-- **Опис:** CO₂ еквівалент для 1 SCC — визначено: **2000 SCC = 1 tCO₂ (1 SCC = 0.5 кг CO₂)**
-- ✅ Зроблено (2026-04-23): carbon coefficient per-species. Канон: `07_01`, `05_03`.
-- [ ] 👤 Сертифікація методології (Verra VCS / Gold Standard) — потребує залучення методолога (Post-TRL 7)
+### `SilkenNet::EntropyCalculatorService`
 
-#### BIZ.2 — B2B MSA (Master Service Agreement)
-- **Джерело:** `07_01`
-- **Академічний партнер:** СЄУ (Аблязов Д.Е., к.ю.н.) → [`08_07`](08_07_SEU_Economics_and_Legal_Integration) §1.3
-- [ ] 👤 Організувати юридичну консультацію з Аблязовим Д.Е. (СЄУ) — MiCA, ERC-3643, RWA
-- [ ] 👤 Створити юридичний шаблон MSA (Term Sheet + Carbon Credit Purchase Agreement)
-- [ ] 👤 Review з практикуючим юристом
+| | |
+|---|---|
+| **Файл** | `app/services/silken_net/entropy_calculator_service.rb` |
+| **Вхід** | `z_values` (Array\<Float>) — масив Z-значень атрактора Лоренца з кластера |
+| **Що робить** | Обчислює нормалізовану ентропію Шеннона для розподілу Z-значень. Фіксоване бінування по діапазону [2.0, 45.0] (homeostasis zone Лоренца). 20 бінів, ширина ~2.15. Мінімум 30 точок даних для статистичної значущості. Здоровий ліс: diverse Z → entropy ≈ 0.75-0.95. Стрес: homogeneous Z → entropy < 0.5. **[Lorenz de-risk]** інтерпретація Z-розподіл → здоров'я лісу — недоведена гіпотеза (`00_01 §6.6`, `08_02 §4`); сигнал, не вердикт. |
+| **Чому Z-value, а не HRNG seed** | `chaos_seed` (HRNG) НЕ передається у 21-байтному LoRa-пакеті (03_01, Phase 2). Backend використовує z_value як проксі. Див. ЧДТУ task #12 (08_04). |
+| **Математика** | `H = -Σ p(x) × log₂(p(x))`, `H_norm = H / log₂(NUM_BINS)` ∈ [0.0, 1.0] |
+| **Вихід** | `Float` (0.0-1.0) або `nil` (недостатньо даних). |
 
-#### BIZ.3 — B2C ToS / Privacy Policy
-- **Джерело:** `07_01`
-- [ ] 👤 Terms of Service draft
-- [ ] 👤 Privacy Policy (GDPR-compliant)
-- [ ] 👤 Cookie Policy
+### `TreeChronicleService`
 
-#### BIZ.5 — Patent application
-- **Джерело:** `08_03`
-- [ ] 👤 Engagement з патентним адвокатом
-- [ ] 👤 Патентна заявка на дизайн анкера
+| | |
+|---|---|
+| **Файл** | `app/services/tree_chronicle_service.rb` |
+| **Вхід** | `tree:` (Tree AR instance), `page:` (Integer, default: 1), `per_page:` (Integer, 1–100, default: 20) |
+| **Що робить** | Агрегує «цифровий життєпис» дерева з 4 джерел: `AiInsight` (homeostasis / stress / fraud), `EwsAlert` (alert + recovery при resolved), `MaintenanceRecord`, `BlockchainTransaction` (status: confirmed). Об'єднує всі записи у єдиний масив `Entry` (Data.define), сортує за датою DESC, пагінує вручну через `Pagy::Offset` (без додаткових DB-запитів на весь масив). Ліміти: 50 insights, 30 alerts, 20 maintenance, 20 blockchain. Не потребує нових таблиць. |
+| **Зовнішні виклики** | `TreeChronicle::TextFormatter` — генерує i18n-ready текстові шаблони |
+| **Вихід** | `{ entries: Array<TreeChronicleService::Entry>, pagy: Pagy::Offset }`. Entry fields: `date, event_type, icon, title, description, severity, source_type, source_id`. |
+| **Масштабування** | Кожна модель має індекси на `created_at + tree_id`. `per_page` обмежено 100. |
 
-#### BIZ.6 — Supply chain war-zone risk mitigation
-- **Джерело:** `07_02` | **Пріоритет: P1**
-- **Опис:** DMLS manufacturing залежить від українських підрядників (Київ 3D Metal Tech, Дніпро ALT Ukraine, Черкаси SVS-ARTA) — зона активних бойових дій. Логістичні ризики, енергетичні перебої, мобілізація персоналу. Відсутній contingency plan з EU/US альтернативами
-- ✅ Зроблено: `07_02 §8.1.1` Contingency Plan EU Backup DMLS Hubs (4 кандидати: 3D Lab PL / Materialise BE / Sauber CH+Lithoz AT / TRUMPF DE; triggers; +~20% payback). Канон: `07_02 §8.1.1`.
-- [ ] 👤 Отримати quotes для порівняння вартості
+### `TreeChronicle::TextFormatter`
 
-#### BIZ.8 — EU DMLS Frame Agreement (extension of BIZ.6)
-- **Джерело:** `07_02` §8.1.1 | **Пріоритет: P1**
-- **Опис:** BIZ.6 ✅ ідентифікував кандидатів. Наступний рівень — формальний frame agreement з sample part quotes для активації при war-zone disruption. Без цього contingency — лише на папері (~3 місяці lead-time на onboarding нового підрядника якщо буде emergency)
-- [ ] 👤 NDA + RFQ зі 3D Lab PL (priority 1)
-- [ ] 👤 Sample part order (10 шт.) для quality benchmark vs UA-вендорів
-- [ ] 👤 Frame Agreement: pricing locked at +20% premium з 30-day activation clause
-
-#### BIZ.9 — Незалежний carbon credit методолог (Verra/Gold Standard)
-- **Джерело:** `07_01` §3, `07_02` §7.3 | **Пріоритет: P2** (Post-TRL 7)
-- **Опис:** BIZ.1 ✅ визначив `2000 SCC = 1 tCO₂` через ProtocolParameters. Для конвертації SCC з utility token у сертифіковані kg CO₂ для institutional buyers (ESG, retiring) — потрібна **independent methodology audit** від акредитованого реєстра (Verra VCS / Gold Standard / Puro.earth)
-- [ ] 👤 Engagement акредитованого carbon methodologist (cost ~$50-100k)
-- [ ] 👤 Подача Project Description Document (PDD) у Verra
-- [ ] 🔗 Залежить від HW.3 (lab data Arrhenius) + UNI.6/UNI.7 (DFT + diffusion publications)
-
-#### BIZ.10 — Multi-party IP Contract + NDA framework
-- **Джерело:** `08_03`, `08_05`, `08_06`, `08_07` | **Пріоритет: P1**
-- **Опис:** 5-сторонній партнерський фреймворк ChNU + ChDTU + ChIPB + ChMA + СЄУ + Silken Net. Потребує: (1) bilateral NDA з кожною установою для preprint sharing, (2) шаблон IP-договору щодо спільного авторства Q1 публікацій, (3) патентні права на анкер-дизайн/EBFC-протокол, (4) clear royalty structure при комерціалізації
-- [ ] 👤 Залучити патентний повірений (Україна + EU)
-- [ ] 👤 Bilateral NDA з кожною з 5 установ (паралельно з UNI.4-14)
-- [ ] 👤 Master IP Framework Agreement (post-перших зустрічей)
-- [ ] 🔗 Залежить від UNI.1 (декан) + UNI.8 (СЄУ) + UNI.9 (ChDTU) + UNI.12 (ChIPB) + UNI.13 (ChMA)
-
-#### BIZ.11 — RWA pilot реєстрація лісової ділянки через Polygon Hadron
-- **Джерело:** `07_01` BLOCKER-6 | **Пріоритет: P2**
-- **Опис:** Hadron (ERC-3643 KYC/Compliance) — обраний шлях для RWA tokenization. Потрібна пілотна реєстрація **однієї** реальної лісової ділянки з: (1) кадастровими документами, (2) незалежною оцінкою біомаси (LIDAR + ground truth), (3) Hadron compliance attestation
-- [ ] 👤 Знайти партнера-лісокористувача в Україні (post-war або Carpathian region)
-- [ ] 👤 Кадастровий експерт + biomass appraisal company
-- [ ] 🤖 Hadron integration spec: `Hadron::TokenizeForestPlotService` + KYC flow
-- [ ] 🔗 Залежить від BIZ.2 (MSA template)
-
-#### 🌿 BIZ.12 — Horizon Europe CLUSTER 6 заявка (Biodiversity Monitoring, Mongabay pivot)
-- **Джерело:** `03_03` §10 + `08_03` Стаття 24a + E.59 | **Пріоритет: P1 (стратегічна заявка, post-publication)**
-- **Опис:** Horizon Europe CLUSTER 6 — Food, Bioeconomy, Natural Resources, Agriculture and Environment, тематика _Biodiversity Monitoring_ (бюджет однієї дії 2–6 М€, terms 36–48 місяців). Mongabay/Delgado pivot робить Silken Net природним кандидатом: єдиний планетарний D-MRV проєкт з безперервною micro-acoustic верифікацією біорізноманіття на on-tree IoT-сенсорах. Заявка прив'язана до моменту, коли Стаття 24a (`08_03`) приймається до Q1-журналу — це переводить заявку з категорії «концепт» у категорію «published research» (вирішальна різниця для Horizon evaluators)
-- [ ] 👤 Identify call topic (HORIZON-CL6-202X-BIODIV-* — щорічно оновлюється)
-- [ ] 👤 Сформувати consortium: Silken Net (coordinator) + ЧНУ ФОТІУС (Бушин/Любченко) + ЧДТУ (Карапетян/Базіло/Бондаренко) + ЧНУ біо-хаб (Спрягайло/Гаврилюк) + 1–2 EU академічні партнери (рекомендовано: Linköping University через зв'язок Мінаєв-KTH/`08_01`, або іспанський CSIC bioacoustics group)
-- [ ] 👤 Submission прив'язати до моменту acceptance Статті 24a (08_03) → "published research" status
-- [ ] 🔗 Залежить від E.59 / FW.4-EXT (5-class TinyML модель — навіть на TRL 5 рівні достатньо для гранту)
-- [ ] 🔗 Залежить від UNI.13a (Cherkasy Soundscape Library — preliminary data для Section "Methodology" заявки)
-
-#### BIZ.13 — Slashing principal-agent: investor capital vs operator-bond (governance design)
-- **Джерело:** `00_01` §6.2 (governance flag) | **Пріоритет: P2** | **Складність: M** | **👤 Governance + 🤖 Док/Код**
-- **Опис:** Slashing категорії A (negligence) зрізає `wallet.locked_balance`, який належить **інвестору** — але недбалість (немає протипожежної смуги після алерту, Forester не приєднався до інциденту) зазвичай провина **оператора (Forester)**. Зрізати капітал інвестора за дії оператора порушує принцип principal-agent і демотивує інвесторів брати географічний ризик. Відкрите питання дизайну: лишити slash на investor `locked_balance` чи ввести окремий **operator-bond** (Forester стейкає власний депозит, що слешиться першим; можливий гібрид: bond → потім locked_balance).
-- ✅ Зроблено (🤖): decision memo → рекомендація **hybrid operator-bond** (`00_01 §6.2.1`)
-- [ ] 👤 DAO confirm: hybrid operator-bond (рекоменд.) vs investor-slash vs pure operator-bond
-- [ ] 🤖 Якщо operator-bond — `OperatorBond` модель + `ProtocolParameters` запис + контракт-механіка
-- [ ] 🤖 Синхронізувати фінальне рішення у `00_01 §6.2`, `05_03 §Slashing`, `04_02` (BlockchainBurningService)
-- **Cross-ref:** `00_01 §6.2`, `05_03 §Slashing`, `04_02 §1.2` (BlockchainBurningService).
+| | |
+|---|---|
+| **Файл** | `app/services/tree_chronicle/text_formatter.rb` |
+| **Вхід** | Модельні об'єкти (AiInsight, EwsAlert, MaintenanceRecord, BlockchainTransaction) |
+| **Що робить** | Централізує всі текстові шаблони хроніки. Методи: `homeostasis_title/description`, `stress_title/description`, `fraud_title/description`, `alert_icon/title/description`, `recovery_title/description`, `maintenance_title/description`, `minting_title/description`. |
+| **i18n** | Усі методи повертають рядки. При додаванні I18n достатньо замінити рядки на `I18n.t(...)` без зміни архітектури. |
+| **Вихід** | Рядки (String). |
 
 ---
 
-## 🎓 Академічні блокери (5 установ)
+## 🔗 4. Домен: Блокчейн — Polygon (Primary Chain)
 
-> **Поточний стан:** Партнерство з 5+ академічними установами — ChNU (фізико-хімія + ФОТІУС), ChDTU (Data Science + RF + акустика), ChIPB-NUTSU (пожежна безпека), ChMA (біохімія + токсикологія), СЄУ (правова + економічна архітектура). UNI.1-3, UNI.8 — раніше ідентифіковані; нижче — розширення на всі 5 установ.
+### `BlockchainMintingService`
 
-#### UNI.1 — Перший контакт з деканом Онищенком (ChNU FOTIUS)
-- **Джерело:** `08_01`
-- **Блокує:** Всю лабораторну роботу, 10 публікацій, 11 магістерських
-- [ ] 👤 Призначити зустріч
-- [ ] 👤 Провести зустріч
+| | |
+|---|---|
+| **Файл** | `app/services/blockchain_minting_service.rb` |
+| **Інтерфейс** | Два методи: `.call(id: Integer, telemetry_log: nil)` — одиночний мінтинг; `.call_batch(ids: Array<Integer>, telemetry_log: nil)` — пакетний мінтинг |
+| **Вхід** | `.call`: `id` (Integer); `.call_batch`: `ids` (Array\<Integer>); `telemetry_log:` (опціонально, для oracle-driven flow) |
+| **Що робить** | Пакетна емісія SCC/SFC на Polygon через `mint` або `batchMint`. Guard clauses: `verified_by_iotex?`, `oracle_status_fulfilled?` (enum method), `hadron_kyc_status == "approved"`. **[BLOCKER-11 / S6.12]** Guards `verified_by_iotex?` + `oracle_status_fulfilled?` активні **лише** при `telemetry_log:` (oracle-driven flow Path 1). У tokenomics-flow Path 2 (`TokenomicsEvaluatorWorker → EvaluateTreeBatchWorker → wallet.lock_and_mint! → process_batch → call_batch(ids)` без `telemetry_log:`) ці перевірки **свідомо пропускаються** — `growth_points` вже зараховані через `Wallet#credit!` після AES-256-CBC decrypt + `valid_sensor_data?` у `TelemetryUnpackerService` (per-packet integrity perimeter). `hadron_kyc_status == "approved"` — **єдиний обов'язковий guard для всіх шляхів** (security perimeter проти non-compliant wallets). При `hadron_kyc_status != "approved"` — raise `Compliance Breach` без виклику `transact`; transaction залишається `:pending`, `locked_points` не звільняються (потребують admin-розблокування або повторної KYC). Spec coverage: `spec/services/blockchain_minting_service_spec.rb` → context "tokenomics flow without telemetry_log [S6.12]" (3 examples). Cross-ref: [05_02 Усі Шляхи до lock_and_mint! [DOC.7]](../docs/05_02_Proof_of_Growth_Pipeline#усі-шляхи-до-walletlock_and_mint-guard-inventory-doc7). Dynamic Tax 2% при carbon_coin + недофінансований страховий пул (→ DAO Treasury). `Kredis.lock(expires_in: 120.seconds)` проти race conditions (120s покриває worst-case: dry-run + binary search isolation до 6 рівнів ≈ ~130s). `transact` (fire-and-forget). Prometheus metric `SCC_MINTED_TOTAL`. **[B-05]** `insurance_pool_requires_funding?` — cached on-chain `balanceOf` oracle: `INSURANCE_POOL_THRESHOLD = 100_000 SCC`; кеш 15 хв (`dao_treasury_needs_funding`); timeout 10 сек; failsafe → `true` при збої RPC. **[DRY-RUN GUARD]** Перед кожним `batchMint` виконується `eth_call` симуляція (`batch_dry_run_reverts?`) — zero-gas виконання на поточному блоці. Якщо симуляція повертає EVM revert (ознаки: `"revert"`, `"execution reverted"`, `"out of gas"`), активується **Binary Search Poisoned Record Isolation** (Divide & Conquer): замість наївного fallback на N×`mint()`, алгоритм розбиває батч навпіл і тестує кожну половину через `eth_call` dry-run. "Чисті" половини відправляються через `batchMint`, "отруйні" — далі діляться рекурсивно до `MIN_BINARY_SEARCH_SIZE=4` або `MAX_BINARY_SEARCH_DEPTH=6`. Результат: для типового сценарію (1-2 отруйних з 100) ~14 `eth_call` + 2-3 `batchMint` замість 100 `mint()`. `POISONED_RATIO_THRESHOLD=0.3` — при >30% отруйних binary search неефективний → fallback на індивідуальні mints. `send_clean_batch` відправляє чисті підбатчі через `batchMint` з fallback на `mint_individual` при збої transact. Мережеві помилки (RPC timeout) не рахуються як revert — оптимістичний фолбек на `transact`. |
+| **Зовнішні виклики** | Polygon RPC (`ALCHEMY_POLYGON_RPC_URL`), `Web3::RpcConnectionPool`, `Web3::WeiConverter`, `BlockchainConfirmationWorker.perform_in` |
+| **Вихід** | `tx_hash` (String). Оновлює `BlockchainTransaction.status = :sent`. Turbo Stream broadcast балансу гаманця. |
 
-#### UNI.2 — 8 зустрічей з факультетом ФОТІУС
-- **Джерело:** `08_02`
-- [ ] 👤 Супруненко (ПЗАС) — PN-verification, Convolution Method
-- [ ] 👤 Онищенко (Декан) — stochastic B&B, Petri nets
-- [ ] 👤 Ярмілко — Embedded Systems, ECDH key exchange
-- [ ] 👤 Порубльов — Discrete Math, reliability
-- [ ] 👤 Косенюк — RF/FEC/compliance
-- [ ] 👤 Бушин — CNN/BSP/DMLS physics
-- [ ] 👤 Осауленко — Portfolio management
-- [ ] 👤 Любченко — GA/Neural Networks
+### `BlockchainBurningService`
 
-#### UNI.3 — IP договір з ЧНУ
-- **Джерело:** `08_03`
-- **Блокує:** Старт публікацій
-- [ ] 👤 Юридичне оформлення IP-договору
-- [ ] 👤 Підпис обома сторонами
+| | |
+|---|---|
+| **Файл** | `app/services/blockchain_burning_service.rb` |
+| **Вхід** | `organization_id`, `naas_contract_id`, `source_tree:` (опціонально) |
+| **Що робить** | Slashing Protocol. Розраховує `damage_ratio` через `AiInsight` (% критично стресованих дерев кластера). Викликає `slash(investor_address, amount_wei)` на Polygon. Маркує `NaasContract.status = :breached`. Prometheus metric `SCC_SLASHED_TOTAL`. |
+| **Зовнішні виклики** | Polygon RPC, `BlockchainConfirmationWorker.perform_in(30.seconds, tx_hash)`, `EwsAlert.create!` (при помилці) |
+| **Вихід** | `tx_hash` (String) або raise StandardError. Створює `BlockchainTransaction` (audit). |
 
-#### UNI.4 — ChNU школа Мінаєва: DFT-моделювання EBFC
-- **Джерело:** `08_01` §1.1, `08_03` Стаття 1 | **Пріоритет: P1**
-- **Опис:** Квантово-хімічна симуляція генерації потокового потенціалу на TiO₂-поверхні гіроїда + адсорбція органічних кислот ксилеми. Школа Мінаєва (ChNU) — світовий рівень DFT досліджень. Цільовий результат: стаття Q1 *Electrochimica Acta*. Блокує seed pitch deck (немає академічного credibility для EBFC механізму)
-- [ ] 👤 Зустріч з представниками школи Мінаєва (через декана факультету хімії)
-- [ ] 👤 NDA + IP framework (BIZ.10)
-- [ ] 👤 Спільна заявка на грант MES Ukraine / Horizon Europe
+### `ChainAuditService`
 
-#### UNI.5 — ChNU школа Гусака: дифузійна деградація 20-років (Kirkendall effect)
-- **Джерело:** `08_01` §1.2, `08_03` Стаття 2 | **Пріоритет: P1**
-- **Опис:** Математичне моделювання ефекту Кіркендалла на межі Ti-6Al-4V / xylem sap + 12-тижневий accelerated тест за Arrhenius (40°C). Школа Гусака — спеціалізація на diffusion-controlled corrosion. Цільовий результат: стаття Q1 *Corrosion Science*. Блокує investor-grade credibility щодо 20+ years longevity claim
-- **Залежність:** HW.3 (Arrhenius test) — для emperichnoi верифікації моделі
-- [ ] 👤 Зустріч зі школою Гусака
-- [ ] 👤 Спільний експеримент з HW.3
-- [ ] 👤 Co-authored paper draft
+| | |
+|---|---|
+| **Файл** | `app/services/chain_audit_service.rb` |
+| **Вхід** | — (no args) |
+| **Що робить** | Аудит on-chain: порівнює суму підтверджених SCC у Postgres з `totalSupply` смарт-контракту на Polygon. Кеш 5 хвилин. Timeout 10 сек на RPC. |
+| **Вихід** | `ChainAuditService::Result` (Struct): `{ db_total, chain_total, delta, critical: Boolean, checked_at }`. |
 
-#### UNI.9 — ChDTU Карапетян: Data Science колаборація
-- **Джерело:** `08_04` §1.1 | **Пріоритет: P1**
-- **Опис:** ChDTU має R-кластер для тренування ML моделей. А.Р. Карапетян — головний кандидат для статистики телеметрії (anomaly detection, fraud), магістерські теми, спільні публікації
-- [ ] 👤 Формальна зустріч з Карапетяном (cold contact через ChDTU rectorat)
-- [ ] 👤 Узгодити кафедральну тему «Statistics of Bio-IoT Telemetry»
-- [ ] 👤 2-3 магістерських теми на 2026-2027 academic year
-- [ ] 🤖 SLA для R-кластеру (доступ для тренування `silken_forest.marshal` post-TRL 7)
+### `MintingRollbackService`
 
-#### UNI.10 — ChDTU Гончаров (ФЕТР): RF верифікація + EMC pre-compliance
-- **Джерело:** `08_04` §1.2 | **Пріоритет: P1**
-- **Опис:** А.А. Гончаров (ФЕТР ChDTU) має VNA + спектроаналізатор + anechoic chamber. Потрібен для: (a) VNA вимір SMD-антени під PEEK-радомом (HW.17 verification), (b) натурні Link Budget вимірювання у лісі (SF=7-9, 50/100/150/200/250 м), (c) EMC pre-compliance тести для CE/FCC (E.11)
-- [ ] 👤 Формальна зустріч + access agreement до RF-лабораторії
-- [ ] 👤 VNA-вимір 3-5 варіантів PEEK-кришки (товщина 1.5/2.0/2.5 мм)
-- [ ] 👤 Link Budget field test (потребує польової експедиції)
-- [ ] 🔗 Залежить від HW.9 (PCB) + HW.17 (radome prototype)
+| | |
+|---|---|
+| **Файл** | `app/services/minting_rollback_service.rb` |
+| **Вхід** | `telemetry_log_id:`, `created_at_iso:` або `transactions:` (AR relation) |
+| **Що робить** | **[DOUBLE-SPEND GUARD]** Rollback при вичерпанні всіх Sidekiq-ретраїв у `MintCarbonCoinWorker`. Логіка вирішення: (1) `tx_hash` відсутній → безпечний rollback (транзакція не покинула бекенд): розблоковує `locked_balance`, маркує `status = :failed`; (2) `tx_hash` існує → перевіряє стан on-chain через RPC: а) receipt підтверджено → `tx.confirm!` (НЕ rollback); б) receipt null (pending) → `escalate_to_review!` (кошти залишаються заблокованими); в) RPC timeout → `escalate_to_review!`. Multichain: EVM-мережі використовують `eth_getTransactionReceipt`; Solana — `getTransaction` через прямий HTTP-запит. **[BUGFIX 2026-05-18 envelope-aware]** `fetch_evm_transaction_receipt` делегує до `classify_evm_receipt(envelope)` — приватного хелпера, який приймає або wrapped JSON-RPC відповідь (`{"id":…, "result": {"status":"0x1"}}`, реальний eth gem 0.5.x) або flat shape (`{"status":"0x1"}`, легасі-фікстура). Раніше код читав `receipt["status"]` напряму на envelope-формі, де статус живе під `result.status`, тому ВСЯ продакшн-телеметрія класифікувалась як `:reverted` → safe rollback розблоковував кошти навіть для confirmed on-chain mint'ів (точно та double-spend дірка, яку сервіс мав закривати). Тепер: `nil`/`{}` envelope → `:pending`; `result` null/empty → `:pending`; `status` ∈ {"0x1", "0x01", 1} → `:confirmed`; `status == nil` → `:pending`; інше → `:reverted`. **[E.49]** Per-chain fallback cascade: для Polygon — `fallback: "https://polygon-rpc.com"` + `fallback_env_keys: ["INFURA_POLYGON_RPC_URL"]`; для Celo — `fallback: Celo::CommunityRewardService::DEFAULT_RPC_URL` + `fallback_env_keys: Celo::CommunityRewardService::RPC_FALLBACK_ENV_KEYS` (раніше fallback для Celo вказував на polygon-rpc.com — баг виправлено). |
+| **Вихід** | `nil`. Side effects: `wallet.release_locked_funds!` + `tx.update!(status: :failed)` + Turbo broadcast (при safe rollback); або `tx.escalate_to_review!(reason)` (при manual_review). |
 
-#### UNI.11 — ChDTU Базіло+Бондаренко (ПМКТ): акустична валідація фононної лінзи
-- **Джерело:** `08_04` §1.3 | **Пріоритет: P2 (P1 для Mongabay pivot)**
-- **Опис:** ПМКТ (Прикладна механіка + комп'ютерні технології) ChDTU — спеціалізація п'єзоелектрика + акустичні метаматеріали. Потрібно: EIS-характеризація п'єзодиска 25-150 кГц (TinyML cavitation detection), верифікація гіроїдного фокусування (phonon lens) для кавітації ксилеми. Цільовий результат: стаття Q1 *IEEE Transactions on Biomedical Engineering*. **🌿 Mongabay pivot (травень 2026):** ТЗ розширено — калібрувальний акустичний датасет повинен включати **записи лісового фону на світанку та в сутінках** (Cherkasy Soundscape Library) для тренування 5-го класу TinyML «Fauna Activity» (див. [`03_03` §10](../docs/03_03_TinyML_Acoustic_Inference), [`08_03` Стаття 24a](../docs/08_03_Joint_Publications_and_IP_Strategy))
-- [ ] 👤 Формальна зустріч з Базіло + Бондаренко
-- [ ] 👤 EIS-протокол для п'єзодиска (постачання зразка)
-- [ ] 👤 Acoustic стенд-тест для гіроїда (cross-ref HW.1)
-- [ ] 🌿 **dawn/dusk recordings (Mongabay):** методологія польових записів спільно з ЧНУ Біо-хабом (UNI.13a / Спрягайло-Гаврилюк) — AudioMoth-клас рекордери, 4 сезони, мінімум 30 хв на світанку + 30 хв у сутінках на ділянку, домінантні таксономічні групи labeled
+### `PuroEarth::PassportService`
 
-#### 🌿 UNI.13a — ChNU Біо-хаб (Спрягайло+Гаврилюк): Acoustic Biodiversity Baseline (Mongabay pivot)
-- **Джерело:** `08_01` §1.3 + §2 (Homeostasis Baseline крок 5) | **Пріоритет: P1 (новий, Mongabay)**
-- **Опис:** Стаття Delgado et al. (Nicoya Peninsula, Costa Rica, 119 ділянок, 16 000 годин аудіо; огляд: *Mongabay News*, травень 2026) інструментально довела: NDVI бачить покрив, але не функцію екосистеми; dawn/dusk піки фауни — надійний маркер реального біорізноманіття. Українським аналогом цього дослідження стає **«Cherkasy Soundscape Library»** — польові записи на світанку та в сутінках Черкаського бору в усі 4 сезони, спільно з кафедрою ПМКТ ЧДТУ (UNI.11). Результат: ground truth для тренування 5-class TinyML моделі (FW.4-EXT) + co-authored Q1 publication ([`08_03` Стаття 24a](../docs/08_03_Joint_Publications_and_IP_Strategy))
-- [ ] 👤 Формальна зустріч з О.В. Спрягайлом (проректор з науки) + М.В. Гаврилюком (директор ННІ природничих та аграрних наук)
-- [ ] 👤 Узгодити участь студентів-біологів у польових експедиціях (наукова практика)
-- [ ] 👤 Joint methodology workshop: ЧНУ біо-хаб + ЧДТУ ПМКТ — узгодження протоколу польових записів (рекордер, висота, тривалість, метадані)
-- [ ] 👤 Перші expedition runs: 4 ділянки × 4 сезони × dawn+dusk → ~32 запису на baseline cycle
-- [ ] 🔗 Manual labeling студентами (комахи / птахи / амфібії; інтенсивність 0–63) → labeled dataset для GA-оптимізації Любченком (UNI.6 / E.52-EXT)
-- [ ] 🔗 Cross-validation з 10-річними даними стресових подій (Спрягайло) — external validation
-- [ ] 🔗 Інтеграція у Horizon Europe CLUSTER 6 grant заявку (Biodiversity Monitoring) — підтримка BIZ-секції
+| | |
+|---|---|
+| **Файл** | `app/services/puro_earth/passport_service.rb` |
+| **Вхід** | `payload` (Hash: `tree_did`, `biomass_yield_kg`, `extraction_date`, `gps_coordinates`, `lifetime_telemetry_hash`) |
+| **Що робить** | **[MAINNET READY]** Anchors a cryptographic proof of a Biomass Passport onto Polygon for Puro.earth D-MRV (Digital Measurement, Reporting and Verification) / CORC generation. 1) Витягує поля payload у фіксованому алфавітному порядку через `extract_canonical_fields` — рекурсивний обхід хешу з явним ABI-типізуванням (`"string"`, `"uint256"`). Float/BigDecimal масштабуються на `ABI_DECIMAL_SCALE = 10^18` і перетворюються в `uint256` для збереження точності. 2) Кодує поля через `Eth::Abi.encode(types, values)` — бінарне кодування, визначене специфікацією EVM, крос-платформне та мово-незалежне (усуває артефакти Ruby JSON: float-форматування, unicode-екранування, порядок ключів). 3) Обчислює SHA-256 від ABI-кодованого бінарного blob. 4) Викликає `anchorPassport(treeDid, bytes32(payloadHash))` на D-MRV Registry смарт-контракті Polygon через `Web3::RpcConnectionPool` + `Eth::Contract`. Підпис через `ORACLE_PRIVATE_KEY`. Метод `deep_sort_keys` збережено для зворотної сумісності. |
+| **Зовнішні виклики** | Polygon RPC (`ALCHEMY_POLYGON_RPC_URL`), `PURO_EARTH_REGISTRY_CONTRACT_ADDRESS` (D-MRV Registry), `ORACLE_PRIVATE_KEY` |
+| **Вихід** | `tx_hash` (String, `"0x..."`). Raises `PuroEarth::PassportService::AnchoringError` on RPC failure, insufficient gas, or contract revert. |
 
-#### UNI.12 — ChIPB-NUTSU: пожежна безпека + параметричне страхування
-- **Джерело:** `08_05` | **Пріоритет: P1**
-- **Опис:** Черкаський інститут пожежної безпеки + Національний університет цивільного захисту України (НУЦЗУ). Потрібно: (1) валідація тригерів параметричного страхування (FRP threshold, confidence levels — з dClimate flow), (2) розробка SOP для 7 типів EwsAlert (drought/insect_epidemic/vandalism/fire/seismic/fault/entropy), (3) інтеграція з ДСНС API (якщо існує)
-- [ ] 👤 Cold contact з ректоратом ChIPB
-- [ ] 👤 Перша зустріч + презентація fire-safety stack
-- [ ] 👤 Joint SOP development workshop (cross-ref ARCH.31)
-- [ ] 🔗 Залежить від UNI.14 (СЄУ legal) для structuring параметричного страхування
+### `PuroEarth::RegistryApiService`
 
-#### UNI.13 — ChMA: біохімія EBFC + токсикологія
-- **Джерело:** `08_06` | **Пріоритет: P2**
-- **Опис:** Черкаська медична академія (ChMA). Потрібно: (1) валідація **dgrFAD-GDH + Laccase/ZIF-nanozyme** інгібіції при pH ксилеми (4.5-5.5) (Gen 2.0 baseline, `01_03`), (2) токсикологічні тести іонів Ti/Al/V (поглинання деревом, безпека для ecosystem), (3) **геніпін cross-linking** як нетоксична альтернатива глутаральдегіду — біосумісність тести. **⚠️ Посади науковців у docs не верифіковані** через офіційний сайт ChMA — критичний блокер
-- [ ] 👤 **СПОЧАТКУ:** Верифікувати посади всіх науковців ChMA через офіційний сайт
-- [ ] 👤 Cold contact з ректором ChMA
-- [ ] 👤 Joint biochemistry protocol для EBFC Gen 2.0 (cross-ref HW.5)
+| | |
+|---|---|
+| **Файл** | `app/services/puro_earth/registry_api_service.rb` |
+| **Вхід** | `payload` (Hash: той самий D-MRV passport payload), `tx_hash:` (String: on-chain anchoring TX hash) |
+| **Що робить** | **[MAINNET READY]** Submits Biomass Passport data to the Puro.earth REST API for CORC (CO₂ Removal Certificate) issuance. Constructs D-MRV submission body including passport data, on-chain proof (`tx_hash`, `network: "polygon"`, `contract` address), and source metadata (`source: "silkennet"`, `methodology: "biochar-corc"`). Uses `Web3::HttpClient` (HTTPX) for HTTP POST to `/v1/dmrv/submissions`. Bearer token auth from Rails credentials (`credentials.puro_earth.api_key`) or ENV fallback (`PURO_EARTH_API_KEY`). Parses response for `corc_ref` or `submission_id`. |
+| **Зовнішні виклики** | Puro.earth REST API (`PURO_EARTH_API_URL`, default: `https://api.puro.earth`), `PURO_EARTH_API_KEY` або `Rails.credentials.puro_earth.api_key` |
+| **Вихід** | `corc_ref` (String, e.g., `"CORC-2026-XXXXXXXX"`). Raises `PuroEarth::RegistryApiService::SubmissionError` on API failure, auth error, or missing CORC reference. |
 
-#### UNI.14 — СЄУ: токеноміка RWA + правова архітектура
-- **Джерело:** `08_07` | **Пріоритет: P1**
-- **Опис:** Розширення UNI.8. СЄУ — національний університет; потрібно: (1) MSA/Term Sheet для B2B контрактів (Аблязов Д. — право, к.ю.н.), (2) KYC/AML процес для юридичних осіб (Hadron flow), (3) структура DAO як юридичної особи (cooperative? Swiss Verein?), (4) ESG Accounting Framework (Ус Г.О. — облік). **⚠️ Посади 7 науковців СЄУ потребують верифікації** через офіційний сайт
-- [ ] 👤 Перша зустріч з Чудаєвою (ректор) або Аблязовою Н. (президент) — UNI.8
-- [ ] 👤 Верифікувати посади та наукові профілі всіх 7 науковців СЄУ
-- [ ] 👤 Меморандум про співпрацю СЄУ ↔ Silken Net
-- [ ] 👤 Joint workshop: Аблязов Д. (право) + Silken Net legal → MSA шаблони
-- [ ] 👤 Joint workshop: Ус Г.О. (облік) → ESG Accounting Framework
+### `Etherisc::ClaimService`
 
-#### UNI.8 — Перший контакт з ректоратом СЄУ (legacy ID — see UNI.14)
-- **Джерело:** `08_07`
-- **Блокує:** Economic Whitepaper, Legal Framework, NaaS юридичні шаблони (07_01 BLOCKER-1, BLOCKER-3)
-- [ ] 👤 Перша зустріч з Чудаєвою (ректор) або Аблязовою Н. (президент)
-- [ ] 👤 Верифікувати посади та наукові профілі всіх 7 науковців через офіційний сайт СЄУ
-- [ ] 👤 Підписати Меморандум про співпрацю між СЄУ та Silken Net
-- [ ] 👤 Організувати спільну зустріч: Аблязов Д. (право) + юрист Silken Net → MSA шаблони
-- [ ] 👤 Організувати спільну зустріч: Ус Г.О. (облік) → ESG Accounting Framework
-
-#### UNI.15 — ЧНУ TISC engagement (патентний захист анкера + торгові марки)
-- **Джерело:** `08_03 §2.1.1` | **Пріоритет: P1** | **Складність: M** | 🔗 **Заблоковано:** UNI.1 (парасольовий MoU ЧНУ↔Silken Net)
-- **Опис:** Замість найму комерційного патентного бюро (~$3–8k за UA заявку), використати **TISC при ЧНУ** (Technology and Innovation Support Center, WIPO-мережа, координує УкрНОІВІ). Сервіси: (1) prior art search для коаксіального гіроїдного анкера Ti-6Al-4V + PEEK у Espacenet/PATENTSCOPE/Google Patents; (2) консультації з оформлення патентних заявок UA→PCT→EU/US; (3) реєстрація торгових марок (SilkenNet™, Gaia 2.0™, SCC™); (4) тренінги команди з патентного аналізу. Вартість: лише офіційний збір УкрНОІВІ (~5–10k UAH). **Caveat:** TISC консультує, але саму подачу заявки робить **патентний повірений** — TISC може порадити кандидата зі своєї мережі за rate нижчий за комерційний.
-- [ ] 👤 Перший контакт з директором TISC ЧНУ (через ректорат, проректора Спрягайла)
-- [ ] 👤 Auxiliary MoU про послуги TISC у рамках парасольового MoU ЧНУ↔Silken Net
-- [ ] 🤖 Зібрати prior art search query-set (коаксіальний гіроїд, EBFC mediator, LoRa mesh)
-- [ ] 👤 Запросити TISC prior art search для дизайну анкера
-- [ ] 👤 Знайти патентного повіреного через TISC мережу
-- [ ] 👤 Подати UA utility model на дизайн анкера (пріоритетна дата фіксована)
-- [ ] 👤 PCT-розширення через 12 місяців (Phase 2, post-TRL 6)
-
-#### UNI.16 — ЧНУ Кафедра ІВ engagement (юридична експертиза RWA + токеноміки)
-- **Джерело:** `08_03 §2.1.2` | **Пріоритет: P1** | **Складність: L** | 🔗 **Заблоковано:** UNI.1 (MoU)
-- **Опис:** Кафедра Інтелектуальної Власності та Цивільно-Правових Дисциплін ЧНУ дає UA-юрисдикційну верифікацію двох доменів, де СЄУ §1F дає макро/regulatory shape, але потрібен **точковий UA-юридичний review**: (1) RWA-токенізація лісу через ERC-3643 — сумісність з Лісовим Кодексом та Законом «Про природно-заповідний фонд»; (2) класифікація SCC/SFC за Законом «Про віртуальні активи» 2022 + MiCA-imports 2024; (3) юридична природа NaaS-контрактів у UA Civil Code; (4) авторське право на `bio_contract.rb` / `SilkenNet::Attractor` як комп'ютерної програми. Очікувані результати: 2 меморандуми (RWA + Tokenomics).
-- [ ] 👤 Перший контакт з зав. кафедри ІВ ЧНУ (через ректорат)
-- [ ] 👤 Joint workshop з Аблязовим Д.Е. (СЄУ) для координації UA × EU/MiCA рамок
-- [ ] 👤 Меморандум "Юридична допустимість токенізації UA-лісу через ERC-3643" — розблоковує `07_01` BLOCKER-6
-- [ ] 👤 Меморандум "Класифікація SCC за Законом про віртуальні активи; compliance roadmap"
-- [ ] 👤 Sui generis review NaaS-контракту як цивільно-правового інституту
-
-#### UNI.17 — ChDTU Хоменко (Кафедра металорізальних верстатів): прецизійна механіка + DMLS post-processing
-- **Джерело:** `08_04 §1.4` | **Пріоритет: P2** | **Складність: M**
-- **Опис:** Заслужений винахідник України (80+ патентів) — закриває непокриту вертикаль ЧДТУ: прецизійна обробка, нестандартний інструмент, оптимізація різьби анкера для живої деревини. Cross-ref `01_01` (geometry), `01_02` (DMLS), `02_02` (installation tooling), `08_05 §1.5 Несен` (deinstall кооперація). Plus: патентний аудит дизайну анкера.
-- [ ] 👤 Перший контакт (через ChDTU rectorat)
-- [ ] 👤 Узгодити патентний аудит дизайну анкера (UNI.15 cross-ref)
-- [ ] 👤 Прототипування різальної геометрії в machine shop ЧДТУ
+| | |
+|---|---|
+| **Файл** | `app/services/etherisc/claim_service.rb` |
+| **Вхід** | `insurance` (ParametricInsurance AR instance) |
+| **Що робить** | Oracle-mode виплата через Etherisc DIP на Polygon. Викликає `triggerClaim(policyId)`. Виплата в USDC з децентралізованого пулу (усуває інфляційний тиск на SCC). |
+| **Зовнішні виклики** | Polygon RPC, `ETHERISC_DIP_CONTRACT_ADDRESS` |
+| **Вихід** | `tx_hash` (String). |
 
 ---
 
-## 🌐 External Stakeholders (B2G/B2B/Cultural — non-academic outreach)
+## 🛡️ 5. Домен: Верифікація та Ідентичність (Verification & Identity)
 
-> **Поточний стан:** Зовнішні залежності виокремлені в [`04_07`](04_07_Cultural_Layer_External_Stakeholders) (Cultural Layer) та [`07_04`](07_04_B2G_External_Stakeholders) (B2G/B2B Matrix). Це не операційні залежності hot-path — це outreach pool, що активується за TRL-тригерами у відповідних модулях. Імена нижче — публічна інформація; контакти живуть у gitignored CRM.
+### `Iotex::W3bstreamVerificationService`
 
-#### STK.1 — Tier 1 B2G: Дзюбенко (ДП "Ліси України") — легальний доступ до Черкаського бору
-- **Джерело:** `07_04 §2.1` | **Пріоритет: P1** | **Складність: M**
-- **Trigger:** TRL 5 у `01_01` (фізичний прототип анкера готовий до польового тесту).
-- **Опис:** Найважливіший B2G-контакт — Заслужений лісівник + д.е.н. + проф. ЧДТУ. Підпис розблокує експериментальний полігон у держлісі без багаторічної бюрократії. Бекенд-канал — через `08_04` (ЧДТУ MoU).
-- [ ] 👤 Verify current title and contact via ChDTU rector channel
-- [ ] 👤 First meeting brief (NaaS pitch + ESG/FSC argument)
-- [ ] 👤 Договір про науковий полігон (Pilot Site MoU)
-- [ ] 👤 Координація з UNI.6 (Спрягайло) для ПЗФ-сумісності
+| | |
+|---|---|
+| **Файл** | `app/services/iotex/w3bstream_verification_service.rb` |
+| **Вхід** | `telemetry_log` (TelemetryLog AR instance) |
+| **Що робить** | Відправляє телеметрію до IoTeX W3bstream для генерації ZK-proof. Payload: `device_id`, `peaq_did`, `hardware_signature`, `chaotic_data` (z_value, temp, acoustic, voltage, bio_status). **[BLOCKER-06]** `hardware_signature` = Ed25519-підпис payload'у через `Ed25519Crypto::SigningService.sign(hardware_key.binary_key, message)` де `message = "#{tree.did}:#{log.id_value}:#{log.created_at.to_i}"`. Доводить апаратне походження даних із конкретного STM32. **[S6.13] Fallback-режим:** при відсутності `HardwareKey` (legacy/dev, TRL ≤ 5) сервіс інкрементує `silkennet_w3bstream_signature_fallback_total{reason}` counter. У production OR `WEB3_STRICT_MODE=true` fallback **fail-closed** — raise `VerificationError` без виклику W3bstream (SHA256-хеш доступний будь-кому хто знає `tree.did`, тому не еквівалентний Ed25519). У dev/test без strict-mode — warn-log + SHA256 fallback (для лабораторних benches без provisioned ключів). Шлях відновлення продакшн-deploy після alert: `POST /api/v1/provisioning/register` для дерева, що тригернуло fallback. **[BLOCKER-07]** Валідація формату `zk_proof_ref` через regex: `/\A[0-9a-zA-Z\-_]{8,128}\z/` — захист від injection довільних рядків. |
+| **Зовнішні виклики** | `Web3::HttpClient.post` → `iotex_w3bstream_url/verify` |
+| **Вихід** | `zk_proof_ref` (String — `proof_id` або `receipt_id`). Raises `VerificationError` при помилці. |
 
-#### STK.2 — Tier 1 B2G: Сегеда (ДП "Смілянське ЛГ") — еко-аудит + Геронимівка
-- **Джерело:** `07_04 §2.2` | **Пріоритет: P1** | **Складність: M**
-- **Trigger:** після STK.1 first meeting.
-- **Опис:** Заслужений природоохоронець, проживає в Геронимівці (центр Genesis-кластера). Експертний еко-аудит проєкту + наступний крок розширення в Смілянщину.
-- [ ] 👤 First contact letter (cross-link з UNI.6 Спрягайло для ПЗФ context)
-- [ ] 👤 Біосумісність висновок (LoRaWAN radio + CODIT)
-- [ ] 👤 DAO advisory role offer (Proof of Growth oracle validation)
+### `Peaq::DidRegistryService`
 
-#### STK.3 — Tier 1 B2G: Заслужений юрист — Legal Wrapper для SCC
-- **Джерело:** `07_04 §2.4` | **Пріоритет: P1** | **Складність: L** | 🔗 **Заблоковано:** UNI.16 (Кафедра ІВ ЧНУ), UNI.14 (СЄУ Аблязов)
-- **Опис:** Перекласифікація Soldier-анкера з "втручання" на "науково-вимірювальний прилад" — перш ніж приходить прокуратура. Конкретне ім'я ще не верифіковане; кандидати через ННІ економіки і права ЧНУ (Кирилюк, `08_01 §1.4`).
-- [ ] 👤 Identify candidate (via Кирилюк + Аблязов)
-- [ ] 👤 Узгодити запит на legal opinion з UNI.16 framework
+| | |
+|---|---|
+| **Файл** | `app/services/peaq/did_registry_service.rb` |
+| **Вхід** | `tree` (Tree AR instance) |
+| **Що робить** | Генерує peaq DID: `did:peaq:0x{SHA256[tree.did:tree.id:created_at][0:40]}`. **[BLOCKER-08]** `peaq_signing_key` обов'язковий (W3C DID Core compliance). Підписує DID-документ Ed25519 та додає `proof: { type: "Ed25519Signature2020", verification_method, signature, public_key }` до payload. Raises `RegistrationError` при відсутності `peaq_signing_key`. |
+| **Зовнішні виклики** | `Ed25519Crypto::SigningService.sign`, `Web3::HttpClient.post` → `peaq_node_url/did/register` |
+| **Вихід** | `did_string` (String, напр. `did:peaq:0x8a9b...`). Raises `RegistrationError`. |
 
-#### STK.4 — Tier 1 B2G: Землевпорядник (TBD) — RWA кадастр oracle
-- **Джерело:** `07_04 §2.3` | **Пріоритет: P2** | **Складність: M**
-- **Trigger:** TRL 6 у `05_02` (RWA tokenization pipeline ready).
-- **Опис:** Сервітут під Queen-щоглу + кадастровий oracle для смарт-контрактів. Ім'я не верифіковане (Сіроштан згадувалась з застереженням — перевірити через юр. канал).
-- [ ] 👤 Identify candidate (cross-ref Аблязов УNI.14)
+#### S6.14 — Key Rotation Policy for `peaq_signing_key`
 
-#### STK.5 — Tier 3 Certification: Чорней (ДП "Черкасистандартметрологія") — SCC certification
-- **Джерело:** `07_04 §4.1` | **Пріоритет: P1** | **Складність: L**
-- **Trigger:** TRL 6 у `05_02`; критичний gate для CBAM-юридичного статусу SCC.
-- **Опис:** Сертифікація Soldier як засобу вимірювальної техніки + дрейф-компенсація + audit сумарної похибки D-MRV. Без цього SCC = "цифри з інтернету".
-- [ ] 👤 Verify Chorney current status (active vs retired)
-- [ ] 👤 First meeting brief: SCC ↔ ДСТУ ↔ BIPM/OIML pathway
-- [ ] 👤 Засіб вимірювальної техніки registration roadmap
+`peaq_signing_key` — Ed25519 seed (32 bytes hex) що зберігається в Rails encrypted credentials. Використовується виключно в `Peaq::DidRegistryService` для підпису W3C DID-документів при реєстрації дерев на peaq network. Компрометація цього ключа дозволяє зловмиснику реєструвати фейкові DIDs від імені платформи.
 
-#### STK.6 — Tier 4 B2B: ПрАТ "Азот" — CBAM offset + хімічний scale-up
-- **Джерело:** `07_04 §5.2` | **Пріоритет: P2** | **Складність: L**
-- **Trigger:** TRL 7 у `05_02` (live SCC mint).
-- **Опис:** Першочерговий великий B2B-клієнт SCC (CBAM offset). Також канал на хімічний scale-up осмієвих полімерів для EBFC. Іменовані: І. Кухоль, О. Хуторний.
-- [ ] 👤 ESG officer Azot — first cold contact
-- [ ] 👤 CBAM economic model (cross-ref `07_02`)
-- [ ] 👤 EBFC chemical scale-up feasibility (cross-ref `08_06`)
+**1. Overlap Window (Dual-Key Grace Period)**
 
-#### STK.7 — Tier 5 Social Inclusion: Кучер (соц. сфера) — Horizon Europe Cluster 4/6
-- **Джерело:** `07_04 §6.1` | **Пріоритет: P2** | **Складність: M**
-- **Trigger:** перед подачею великого Horizon Europe гранту (cross-ref `07_03`).
-- **Опис:** Соціальна інклюзія для grant-пріоритету + кадровий резерв розгортання + Eco-Therapy 4.0 для ветеранів.
-- [ ] 👤 First contact (via обласну раду каналом)
-- [ ] 👤 Eco-Therapy concept paper (deferred — потребує mobile UI у `04_04`)
+При ротації ключа необхідно забезпечити безперервність реєстрації:
 
-#### STK.8 — Cultural Tier A (Cherkasy 8 artists): pre-Genesis NFT outreach
-- **Джерело:** `04_07 §2.1` | **Пріоритет: P3** | **Складність: M**
-- **Trigger:** TRL 7 у `05_02` + Genesis cluster onchain.
-- **Опис:** 8 черкаських митців (Бабак, Теліженко, Афонін, Бондар, Іщенко, Олексенко, Касьян, Гладько). Активний канал через А2 Теліженко (вже в `08_07 §1.7`).
-- [ ] 👤 Pre-screen список: verify life status + active работа
-- [ ] 👤 Через А2 Теліженко — collective interest probe
-- [ ] 👤 Name & Likeness Release framework (UNI.14 Аблязов)
+1. Згенерувати новий Ed25519 keypair: `ruby -e "require 'securerandom'; puts SecureRandom.hex(32)"`
+2. В credentials зберігати ОБА ключі:
+   - `peaq_signing_key` — новий ключ (використовується для всіх нових реєстрацій)
+   - `peaq_signing_key_previous` — старий ключ (валідний протягом overlap window)
+3. Backend приймає підписи від обох ключів протягом **72-годинного overlap window**
+4. Після закінчення overlap window: видалити `peaq_signing_key_previous` з credentials
 
-#### STK.9 — Cultural Tier B (National 8 artists): pre-launch outreach
-- **Джерело:** `04_07 §2.2` | **Пріоритет: P3** | **Складність: L**
-- **Trigger:** TRL 8 у `05_03` (Genesis NFT smart-contracts ready).
-- **Опис:** 8 національних митців (Марчук, Чебаник, Микита, Сидоренко, Медвідь, Гуменюк, Гуйда, Ковтун). Більшість — старша когорта; критично зафіксувати window. Hand-off: PR-агентство, не CTO.
-- [ ] 👤 Verify life/health status all 8 (через відкриті джерела)
-- [ ] 👤 Identify gallery/agent для кожного
-- [ ] 👤 Pitch package: technical brief + animation concept
+**2. Migration Strategy**
 
-#### STK.10 — Cultural Tier C (Media): Калініченко / Душок (ТРК Ільдана) — PR shield
-- **Джерело:** `04_07 §2.3` C2/C3` | **Пріоритет: P2** | **Складність: S**
-- **Trigger:** перед першою публічною інсталяцією анкера у борі.
-- **Опис:** Превентивний інформаційний фон проти екопанік ("чіпуют дерева" типу). Калініченко — викладач ЧНУ, природний міст із `08_01`.
-- [ ] 👤 Через ЧНУ rectorat (Кирилюк, `08_01 §1.4`) — узгодити перший контакт
-- [ ] 👤 Документальний міні-сюжет про DMLS-друк анкера (post-prototype)
+- Усі нові DID реєстрації під час overlap використовують **новий** ключ
+- Існуючі DIDs зберігають оригінальні підписи (immutable on peaq chain)
+- Повторна реєстрація **НЕ** потрібна — DID-документи є append-only на peaq
+- `verification_method` у proof вказує на конкретний ключ (`#key-1`, `#key-2`), тому старі proof залишаються валідними
 
----
+**3. Scheduled Rotation**
 
-## 💡 Додаткові знахідки (не блокери)
+| Тригер | Інтервал |
+|--------|----------|
+| Планова ротація | Кожні **90 днів** |
+| Зміна персоналу | Негайно (при звільненні/зміні ролі інженера з доступом до credentials) |
+| Підозра на компрометацію | Негайно (див. Emergency Revocation Runbook у `06_04_Secrets_Checklist` §5.4) |
 
-| # | Знахідка | Джерело | Примітка |
-|---|----------|---------|----------|
-| E.3 | Breadboard video відсутнє (для грантів) | `07_03` | Зняти відео |
-| E.4 | Helium Network fallback — concept є, реалізації немає | `02_05` | Дизайн + реалізація |
-| E.5 | CoAP listener Ruby — масштабується до ~10k вузлів | `06_01` | Series D: Rust/Go proxy |
-| E.7 | dClimate mock mode — потрібна реальна інтеграція для Production | `05_01` | Пов'язано з S3.2 |
-| E.9 | DMA SPI optimization — зменшення енергоспоживання (Vector 1 — Ярмілко) | `08_02` | R&D partnership |
-| E.10 | Kalman/EMA filtering для delta_t noise suppression (±8% → ±1.2%) | `08_02` | R&D partnership |
-| E.11 | CE/FCC/EMC/IP68 certification roadmap не розпочато | `08_02` | Потребує Косенюк (RF) |
-| E.12 | Boolean minimization TX decision conditions (Karnaugh/Quine-McCluskey) | `08_02` | Потребує Любченко |
-| E.13 | Petri Net model of Rails monolith — deadlock-free verification at 10k concurrent IoT | `08_02` | Потребує Супруненко |
-| E.14 | Multi-source satellite + anchor data fusion (Sentinel-2 NDVI) | `08_02` | Потребує Любченко + Бушин |
-| E.15 | Reed-Solomon FEC або Hamming для LoRa error correction | `08_02` | Потребує Косенюк |
-| E.18 | 10 запланованих Q1 публікацій — blocked by lab data | `08_03` | Blocked by UNI.1-3 |
-| E.19 | 8 магістерських — blocked by TRL 4 advancement | `08_03` | Post-TRL 4 |
-| E.20 | Forester Guild (Proof-of-Physical-Work) — planned post-TRL 6 | `04_02` | Post-TRL 6 |
-| E.26 | `health_trend` field для TelemetryLog — predictive degradation | Legacy | Post-TRL 6, потребує E.10 (Kalman) |
-| E.27 | Chaos Engineering: Chaos Mesh для Akash або kill-scripts для Kamal | Legacy | Post-TRL 7, production hardening |
-| E.29 | Альтернативні EBFC медіатори (ferrocene, methylene blue) | `01_03` | R&D alternatives |
-| E.30 | InsightGenerator: кліматичні базлайни per region | `04_02` | Post-TRL 7 |
-| E.31 | TinyML OTA: `.tflite` формат (INT8 quantization) + Python ML microservice | `03_03` | Post-TRL 8 |
-| E.32 | ✅ (Slither + Foundry) Smart Contract Audit: Slither в CI (`.github/workflows/solidity_audit.yml`). Foundry toolchain (`contracts/foundry.toml`): solc 0.8.28, EVM cancun, optimizer 200 runs, CI/production profiles. 178 тестів у 6 test suites. Coverage via `forge coverage --ir-minimum`. Mythril + Hacken — окремі етапи pre-mainnet | `05_03` | Slither CI ✅ (Сесія 19-20), Foundry tests ✅ (Сесія 22-23), Mythril + Hacken TODO |
-| E.33 | AlertNotification rate limits: FCM multicast (500 tokens/req), Twilio Notify | `04_02` | Post-TRL 8 |
-| E.34 | dClimate fallback → ForestBountyService (drone/ranger PoPhW) | `04_02` | Post-TRL 6 |
-| E.36 | PostGIS Generated Column (geo_boundary) замість тригера | `04_01` | Post-TRL 8 |
-| E.37 | TimescaleDB для telemetry_logs: hypertables + continuous aggregates | `04_01` | >100M рядків/місяць |
-| E.38 | Press-Fit фаски: R ≥ 0.2 мм для зняття напружень у PEEK + **annular barbs (h=0.3mm)** на Zone 1 та Zone 3 контактних поверхнях для PEEK creep mechanical lock (`01_01 §4.3`, HW.26) | `01_01` | Включити у nTop (HW.1, HW.26) |
-| E.39 | **EBFC Gen 2.0 (BASELINE, REWRITTEN 2026-05-22):** dgrFAD-GDH (deglycosylated) + Laccase/ZIF-nanozyme + Genipin-Chitosan-CNC матриця + Nafion-g-PSBMA цвітеріонна мембрана. 20–25 років. Gen 1.0 (GOx+CAT+GA+PEG) виключена як нежиттєздатна. | `01_03` §1–3 | ЧНУ lab testing |
-| E.40 | **Ignion Virtual Antenna™:** NN02-310 як альтернатива Yageo/Taoglas 868 МГц | `02_01` §5 | Evaluation kit + VSWR тест |
-| DIFF.1 | `Wallet#lock_and_mint!` threshold = runtime param (не hardcoded) | `04_02` | Informational, no action |
-| E.41 | **Fire events delayed 48h** via dClimate satellite obscuration — **⚠️ life-safety risk**. Mitigation: Forester Guild as Fallback Oracle (E.20) + immediate local broadcast via panic TX (не чекати satellite clearance при chainsaw detection). **Пріоритет: P1** (не відкладати на Post-TRL 6) | `04_02`, `05_01` | P1: interim emergency fallback |
-| ✅ E.45 | **SCC/SFC contract addresses** = `0x0000...0` в subgraph.yaml — блокує deploy subgraph на testnet/mainnet. **Статус (2026-05-17):** додано `subgraph/validate_addresses.sh` — fail-fast скрипт, який перевіряє відсутність нульових адрес перед `graph deploy`. Запускати: `./subgraph/validate_addresses.sh && graph deploy`. Адреси залишаються `0x0000...0` до деплою контрактів через Foundry (instructed в subgraph.yaml comments). | `05_03` | ✅ Guard-скрипт додано; адреси = placeholder до контрактного деплою (S3.5) |
-| E.48 | **The Graph subgraph на testnet `polygon-amoy`** — потребує mainnet deploy перед production | `05_01` | Post mainnet deploy |
-| E.50 | **Edge fuzzy_distance dedup function** на STM32WLE5JC: <1 мс CPU, <128 байт RAM, ціль — 30-40% TX зниження за рахунок suppression near-duplicate пакетів | `08_02` §1.3 (Vector 1, Ярмілко) | Post-TRL 7 (R&D — Ярмілко) |
-| E.51 | **Monte Carlo TTL-flood симуляція** для обґрунтування `PANIC_TTL=5` та `DEFAULT_TTL=3`: цільовий P_delivery ≥ 0.99 при 20-30% одночасних відмов вузлів. Виходи: math-обґрунтування для seed deck | `08_02` §1.2 (Vector 2) | Post-TRL 6 (Порубльов, ЧНУ) |
-| E.52 | **GA-оптимізація ваг `silken_forest.marshal`** ML моделі на Akash GPU кластері — генетичний алгоритм для `InsightGeneratorService` stress_index класифікації | `08_02` §1.6 (Любченко) | Post-TRL 7 |
-| E.53 | **VNA-вимір SMD-антени під PEEK радомом** — VSWR <1.5 на 868 МГц для 3-5 варіантів товщини PEEK (1.5/2.0/2.5 мм) у вологому/сухому стані + **3D Keep-Out з Ti-фланцем нижче** (Z-clearance 5/8/12 мм, з/без overhang за периметр Ti). Лабораторна задача (cross-ref UNI.10 ChDTU Гончаров, нова вимога `02_01 §5.3` revised) | `08_02` §1.3 + `02_01` | P1, blocked by HW.17 + UNI.10 |
-| E.54 | **SOP документи для 7 типів EwsAlert** — стандартизовані інструкції UA+EN: severe_drought, insect_epidemic, vandalism_breach, fire_detected, seismic_anomaly, system_fault, entropy_anomaly. Інтеграція як inline UI у Phlex (cross-ref ARCH.31) | `08_05` | P1, joint with ChIPB-NUTSU (UNI.12) |
-| E.55 | **Multi-party NDA + IP framework** для 5-сторонньої академічної співпраці (ChNU + ChDTU + ChIPB + ChMA + СЄУ + Silken Net) — base-line для всіх UNI.x публікацій | `08_03`, `08_05`, `08_06`, `08_07` | P1, cross-ref BIZ.10 |
-| E.56 | **DSP preprocessing для TinyML** — невідомо чи модель очікує raw time-domain чи MFCC. Якщо MFCC → +5-15 KB Flash + 40 µs CPU (CMSIS-DSP) | `03_03` BLOCKER-5 | P1, cross-ref FW.25 |
-| E.57 | **TENSOR_ARENA_SIZE budget verification** — ніколи не виміряно через `arm-none-eabi-size`. Ризик stack overflow якщо > 46 KB | `03_03` BLOCKER-3 | P1, cross-ref FW.26 |
-| E.58 | **Lorenz state continuity** після brownout: документація specifies повний (x,y,z) save в RTC Backup, але недостатня формалізація first-boot vs continuation logic. Магічний marker `LZST` (0x4C5A5354) реалізовано — потребує канонічної таблиці RTC layout | `03_04`, `03_01` | P2, cross-ref DOC.3, DOC.4 |
-| 🌿 E.59 | **Mongabay biodiversity pivot — acoustic D-MRV** — стратегічний pivot Silken Net від карбонового MRV до повноцінного D-MRV біорізноманіття після Delgado et al. (Nicoya Peninsula, 119 ділянок, 16 000 год аудіо; *Mongabay News*, травень 2026). Включає: (1) FW.4-EXT 5-class TinyML модель з класом `fauna_activity`; (2) FW.25 DSP MFCC з P1→P0; (3) UNI.11+UNI.13a Cherkasy Soundscape Library (ЧДТУ ПМКТ + ЧНУ Біо-хаб); (4) 08_02 §1.5 Macro-Micro verification (Бушин CNN + fauna feature); (5) 08_02 §1.8 NSGA-II multi-objective GA (Любченко); (6) 08_03 Стаття 24a co-authored Q1 publication; (7) Horizon Europe CLUSTER 6 (Biodiversity Monitoring) grant vector; (8) AiInsight#biodiversity_trend → ForestNFT metadata "biodiversity_score"; (9) ринкова диференціація — defensible moat проти Pachama/Sylvera/NCX (тільки Silken Net має micro-acoustic verification layer) | `03_03` §10 + `08_01` §1.3+§2 + `08_02` §1.5+§1.8 + `08_03` Стаття 24a | **P1 strategic** — координує FW.4-EXT, FW.25, UNI.11, UNI.13a |
-| E.60 | **CID witness у IoTeX ZK-proof** — bidirectional integrity bridge Polygon ↔ Filecoin. Раніше Filecoin pin (крок #11) йшов **після** мінту Polygon (крок #8), створюючи gap: зловмисник міг ex-post підмінити archive у Pinata. Виправлення: `archive_cid_preimage` детерміністично обчислюється з batch payload через `Filecoin::CidGenerator.cidv1()` ще на кроці #5 (IoTeX W3bstream) і включається у ZK-witness. Polygon `mint()` отримує `archive_cid` як `bytes32` metadata. `FilecoinArchiveWorker` fail-fast якщо Pinata-CID не збігається з очікуваним → `manual_review`. | `00_02` §5.1 (новий розділ) | P1, новий `Filecoin::CidGenerator` service |
-| E.61 | **Solana micro-rewards batch payouts** — поточний `SolanaMicroRewardWorker` робить окрему транзакцію на кожен fulfilled telemetry (10,000 + growth_points*100 lamports = 0.01–0.016 USDC), де gas-fee на одну Solana tx (~0.000005 SOL ≈ 0.0007 USD) може зрівнятись із самою винагородою при низьких growth_points. Рішення: акумулювати fulfilled-винагороди в Kredis (`solana_pending_payouts:<wallet_id>`) до досягнення порогу 0.10–1.00 USDC (`SOLANA_BATCH_THRESHOLD_USDC` ENV), потім один `transferChecked()` ATA → ATA batch. Cron `SolanaBatchPayoutWorker` (every 1h) дренує накопичені. Backward-compat: при `SOLANA_BATCH_THRESHOLD_USDC=0` — поведінка як зараз (per-event). | `04_02 §Solana` + `05_01` | P1, economic correctness fix |
-| ARCH.34 | **Queen-side LoRaWAN Helium Fallback** — переніс Helium fallback з Soldier (фундаментально несумісно з flash/RAM/topology STM32WLE5JC) на Queen. Queen інтегрує LoRaMac-node (Semtech BSD-3) stack + персистентний OTAA join state (DevEUI/AppEUI/AppKey у Queen Flash) + FCntUp counter survive reboot. Aggregated lambda-summary 11 байт (ARCH.22) пакується у LoRaWAN frame і доставляється через будь-який Helium hotspot у радіусі ~15 км → Helium LNS → HTTP Integration webhook → Rails `POST /api/v1/telemetry/helium`. Активація: own Starlink/LTE-M down + Q2Q backhaul недоступний + buffer fill > 50%. Soldier-side `helium_compat_emit()` (попередній план) **відкинуто**. | `00_03 §1.2 L3` + `02_05 §6.1` | P2, blocker для повної resilience policy (без нього L3 fallback архітектурно неможливий) |
-| ARCH.35 | **Queen Flash Ring Buffer (W25Q32 overflow tier)** — поточний CIFO 50-slot RAM cache переповнюється за ~30 хв при 100 Soldiers/Queen × 1 пакет/год (на 200 Soldiers/Queen — за 15 хв). Додати SPI NOR Flash чип Winbond W25Q32JV (~$0.50, 4 MB, SOIC-8) до Queen BOM як overflow tier: ~190k слотів × 21 байт = ~7 діб буферизації при 100 Soldiers/год. Ring-buffer pointer (`write_ptr`/`read_ptr`) у RTC backup DR20-DR21. Drain order: спочатку Flash (FIFO), потім RAM. Енерго-impact: ~700 µA·s/добу (negligible проти 3.2 Вт·год/добу LTE-M phase 2.5). | `00_03 §1.2 L1` + `02_05 §2.1` + `02_05 §BOM` | P1, blocker для resilience policy на верхньому краю scaling |
-| HW.31 | **Queen Antenna Split (REVISED 2026-05-16)** — раніше BOM Queen позиція 11 була «868/LTE-M dual-band SMA», що шкодить покриттю на 868 МГц (high VSWR на вузькому ISM). Розділено на: **поз. 11** = wideband LTE-M/NB-IoT cellular (700-2700 МГц, покриває Kyivstar B1/B3/B7/B8/B20), опційно LTE+GNSS combo для SIM7070G PPS time sync; **поз. 12** = LoRa 868 МГц **tuned** 5 dBi fiberglass omni (Mobilemark OD8-868, Taoglas ALL.4101). Окремі RF-порти SX1262 vs SIM7070G — жодного combining. | `02_05 §7 BOM` | P0, blocked by 02_05 BOM freeze; вплив: ~5 dBi gain regain on LoRa link to Soldiers |
-| ✅ OPS.5 | **Projects V2 TRL field schema — 1-9 + SRL/MRL (СУПЕРСЕДЕД 2026-05-28)** — ~~раніше TRL розширювали до 1-12~~. **Корекція (2026-05-28, методологічна):** «TRL 10-12» нестандартні (NASA/ISO 16290 = 1-9); відкинуто. Тепер `lib/github_bootstrap.rb` має `TRL_OPTIONS = (1..9)` + нове поле **Readiness Horizon** (`READINESS_HORIZON_OPTIONS = SRL:Concept/Pilot/Deployed + MRL:8/9/10`) для Beyond-TRL-9 R&D (00_04 §1, 00_06 §7). `bin/setup_github_project.sh` — thin wrapper над `rake github:project_fields` (споживає `GithubBootstrap::FIELDS`, SSOT). 18 RSpec прикладів. 👤 **Залишилось:** перезапустити bootstrap, щоб додати поле `Readiness Horizon` на live-дошку (TRL:10-12 опцій ніхто не використовував, тож re-tag не потрібен; залишкові невживані опції 10-12 видалити вручну в UI за бажанням). | `00_07 §1.1` + `00_04 §1` + `00_06 §7` + `lib/github_bootstrap.rb` | ✅ Schema у коді (2026-05-28); 👤 bootstrap-run на live-дошці |
+**4. Credentials Layout (після ротації)**
+
+```yaml
+# config/credentials.yml.enc (decrypted view)
+peaq_signing_key: "new_key_hex_64_chars"
+peaq_signing_key_previous: "old_key_hex_64_chars"  # видалити через 72 години
+peaq_node_url: "https://peaq-node.example.com"
+```
+
+> **Зв'язок:** Emergency Revocation Runbook → `docs/06_04_Secrets_Checklist` §5.4
+
+### `Chainlink::OracleDispatchService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/chainlink/oracle_dispatch_service.rb` |
+| **Вхід** | `telemetry_log` (TelemetryLog AR instance) |
+| **Що робить** | Відправляє верифіковану телеметрію до Chainlink Functions DON. Guard clause: `verified_by_iotex? == true`. Payload: `peaq_did`, `lorenz_state` (σ,ρ,β,z), `zk_proof_ref`, `tree_did`, `created_at` (partition key). **[BLOCKER-09 / S6.15 ✅]** ABI делегований у `Web3::ChainlinkRouterVersion` registry (`app/services/web3/chainlink_router_version.rb`) — `VERSION_ORDER = [:v1]`, кожна версія тримає `:abi`, canonical `:signature` та pre-computed keccak256 `:selector` (v1 = `sendRequest(uint64,bytes,uint16,uint32,bytes32)` → `0x461d2762`). Перед on-chain dispatch виконується `pick_router_version`: (a) читає `CHAINLINK_ROUTER_VERSION` ENV (default `:v1`); (b) `eth_getCode(router_address)` + `selector_present_in_code?` — якщо активний selector відсутній у байт-коді Router'а, пробує `fallback_for(version)` (одна крок назад); (c) raises `DispatchError` якщо ні активна, ні fallback версія не підтверджена; (d) `CHAINLINK_ROUTER_BYTECODE_CHECK=false` вимикає probe для staging/RPC без `eth_getCode`. **Процес upgrade ABI:** додати новий запис у `REGISTRY` (наприклад `:v2`), додати `:v2` у `VERSION_ORDER` (наприкінці — chronological order), пере-обчислити selector через `Eth::Util.keccak256(canonical_signature)`, потім перемкнути `CHAINLINK_ROUTER_VERSION=v2` у Kamal/Akash env coordinated з deploy нового Router'а — попередня версія залишається як автоматичний fallback. **[BLOCKER-04]** `WEB3_STRICT_MODE=true` → raises `DispatchError` при відсутності credentials замість stub mode. |
+| **Зовнішні виклики** | Polygon RPC → `FunctionsRouter.sendRequest` |
+| **Вихід** | `request_id` (String). Оновлює `TelemetryLog.chainlink_request_id`, `oracle_status = "dispatched"`. |
+
+### `Ed25519Crypto::SigningService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/ed25519_crypto/signing_service.rb` |
+| **Вхід** | `seed_hex`, `message` або `public_key_hex`, `signature_hex` |
+| **Що робить** | Ed25519 криптографія для non-EVM мереж (Solana, peaq). Генерація ключів, підпис, верифікація. Валідація hex-рядків на довжину (32/64 bytes). |
+| **Вихід** | `generate_keypair → { seed_hex:, public_key_hex: }`. `sign → signature_hex (String)`. `verify → Boolean`. Raises `SigningError`. |
 
 ---
 
-## 🏛️ Архітектурні пропозиції (довгострокові)
+## 📜 6. Домен: NaaS Контракти (Contract Management)
 
-| ID | Пропозиція | Джерело | Milestone |
-|----|-----------|---------|-----------|
-| ARCH.1 | Fractal topology: L2 Conductor nodes (Hub Trees, formerly "Sergeant"; H-LDSE hierarchical routing, geohashing) | `00_01` | Post-TRL 7 |
-| ARCH.2 | Ingress Proxy (Rust/Go) + Kafka для >1M packets/hour | `00_01`, `06_01` | Series D |
-| ARCH.5 | Cross-Registry Export (Verra, Gold Standard, UNFCCC) | `04_02` | Post-TRL 7 |
-| ARCH.6 | Federated Learning auto-retraining (monthly cycle, A/B testing) — **обмежено L2 Conductors / L3 Queens; ніколи на L1 Soldier** (compute budget paradox, `00_06 §7.2` revised 2026-05-16: 0.47F supercap + STOP2 300 nA не витримує жодного gradient epoch'у) | `04_02`, `00_06 §7.1-7.2` | Post-TRL 7 |
-| ARCH.7 | Edge Data Fusion: transmit 2-byte λ-exponent замість 16-byte Z payload | `00_01` | Post-TRL 7 |
-| ARCH.8 | Event-Triggered Reporting: heartbeat 1/day normal, continuous on anomaly | `00_01` | Post-TRL 6 |
-| ARCH.9 | Network Sharding: isolate anomalous clusters to prevent storm propagation | `00_01` | Post-TRL 7 |
-| ARCH.10 | Queen-to-Queen Backhaul Mesh: LoRa SF12 inter-Queen relay (Starlink fallback) | `00_01` | Post-TRL 8 |
-| ARCH.11 | Energy-Aware Routing: route metric = f(hop_count, remaining_energy, bio_potential) | `00_01` | Post-TRL 7 |
-| ARCH.12 | Merkle Tree state root (замість flat SHA-256) для partial verification / ISO 14064 | `05_04` | TRL 9 |
-| ARCH.13 | EigenLayer AVS як альтернатива direct L1 write (~$0.01/week vs $5-15/week) | `05_04` | Research |
-| ARCH.14 | Read-Only PostgreSQL Replicas для analytics та Oracle queries | `00_01`, `06_01` | Post-TRL 7 |
-| ARCH.16 | Mobile app для foresters (Phase 2 roadmap) | `00_02` | Post-TRL 7 |
-| ARCH.17 | Bonding Curves для dynamic SCC pricing | `05_03` | TRL 9+ |
-| ARCH.18 | Детерміністична Fixed-Point арифметика (Integer Math): для досягнення побітової ідентичності розрахунків (consensus) між STM32 (Soldier) та GCP/Akash (Backend), необхідно відмовитись від IEEE 754 Floating-Point. Всі вхідні дані мають множитись на 10⁶ (або 10⁸) і розраховуватись у 64-бітних цілих числах (`int64_t` у C, `Integer` у Ruby). Це усуне апаратний drift при розрахунку Атрактора Лоренца. Потребує повного переписування математики в прошивці з урахуванням ризиків переповнення буферів (overflows) під час множення великих чисел. | `03_04`, `05_02` | Post-TRL 7 |
-| ARCH.19 | BSP-кластеризація IoT-графу для заміни flat TTL-mesh при масштабуванні: Binary Space Partitioning дерево на основі географічних координат Queen. Зменшує broadcast collisions та енергоспоживання. Кожна Queen знає тільки своїх сусідів | `08_02` | Post-TRL 7 |
-| ARCH.20 | Petri Net PN-модель Rails моноліту: формальна верифікація відсутності deadlock при 10,000 concurrent IoT connections. Sidekiq + Puma + PostgreSQL modeling. Конволюційний метод для зменшення state space explosion у 10-100 разів | `08_02` | R&D (Супруненко, ЧНУ) |
-| ARCH.22 | Arithmetic compression для LoRa payload: lambda-exponent (2 байти) замість повного Z (16 байт). Потенційна економія ~34% TX часу (21→~14 bytes). Event-Triggered Reporting: "мовчання = здоров'я" — 24× зниження трафіку | `08_02`, `00_01` | Post-TRL 7 |
-| ARCH.23 | Multi-Attribute Utility Function для автономного рішення TX на MCU: оцінка важливості поточного пакету (Vcap, delta_t, acoustic, bio_status) — відправляти лише якщо utility > threshold. Оцінка: 30-40% зниження TX | `08_02` | Post-TRL 7 (Ярмілко, ЧНУ) |
-| ARCH.24 | CE/FCC/RoHS/EMC/IP68 compliance roadmap для EU/NA ринків: CE-RED (868 МГц LoRa), FCC Part 15/90, RoHS-2, IP68 (IEC 60529), REACH. Кожна сертифікація потребує 3-6 місяців та спеціалізованої лабораторії | `08_02` | Pre-mass production (Косенюк, ЧНУ) |
-| ARCH.25 | Gyroid geometric validation scripts: Python/C++ верифікація 65% пористості per-slice, topological integrity mesh, capillary channel connectivity via BFS (breadth-first search). Запускається після кожного nTop build для запобігання помилкам DMLS | `08_02` | Before DMLS factory order |
-| ARCH.26 | **Синхронні Вікна (TDMA) та CAD Preamble Detection — вирішення Проблеми Рандеву для mesh relay.** Поточна архітектура: Queen always-on (`Radio.Rx(LORA_RX_INFINITE)`), Soldier має лише 600 мс post-TX RX window — mesh relay між Солдатами стохастичний і ненадійний за межами прямої видимості Queen. **Три рівні рішення:** (L1) Queen always-on ✅ реалізовано; (L2) TDMA Sync Windows — Queen транслює beacon з точним часом (NTP через LTE), Солдати синхронізують RTC, кожні 15 хвилин координоване 2-секундне RX-вікно для mesh relay. Залежить від FW.20 (LoRa Time Sync); (L3) CAD — SX1262 `Radio.StartCad()` дозволяє wake на ~2 мс/секунду для детекції LoRa-преамбули без повного RX. Критично для PANIC mode: Солдат при chainsaw detection посилає довгу преамбулу (~1 сек), сусідні Провідники ловлять через CAD навіть між TDMA-вікнами. **Firmware зміни:** Soldier: CAD periodic wakeup (LPTIM або RTC sub-second alarm), beacon RX handler, RTC sync logic. Queen: beacon TX (periodic broadcast з UTC timestamp + network schedule). **Енергобюджет:** CAD wake 1/сек × 2 мс × 4.5 мА = ~9 µA середнє — допустимо для Провідників (дерева з високим vcap), неприйнятно для слабких Солдатів. Рольова диференціація: Солдат (TX-only, глухий) vs Провідник (TX+CAD, еліта з надлишком енергії). | `00_01`, `03_01`, `03_02` | Post-TRL 6 (Firmware + Queen beacon) |
-| ARCH.29 | **RTOS Deadlock-Free верифікація через Petri Nets** — формальна PN-модель firmware tasks (Sensing/Compute/TX/OTA/WDT) на Soldier + reachability graph аналіз для доведення відсутності circular wait. Відрізняється від ARCH.20 (Petri Net Rails моноліт) тим що моделює embedded RTOS scheduling | `08_02` §1.2 (Ярмілко) | Post-TRL 6 (R&D — Ярмілко, ЧНУ) |
-| ARCH.30 | **Parallel CFD gyroid simulation на Akash GPU** — domain decomposition алгоритм для 3D TPMS-симуляцій на heterogeneous GPU вузлах Akash. Скорочує CFD lead-time з ~2 годин до real-time валідації геометрії перед DMLS order. Cross-ref ARCH.25 (gyroid validation scripts) | `08_02` §1.4 (Онищенко) | Post-TRL 7 (методологія + Akash GPU integration) |
-| ARCH.31 | **SOP-в-Phlex inline UI для EwsAlert** — інтеграція 7 SOP документів (drought/epidemic/vandalism/fire/seismic/fault/entropy) як inline-інструкцій, що показуються при кліку на EwsAlert у дашборді. UX: forester отримує немедіане runbook замість пошуку у документах | `08_05` + `04_02` | Post-TRL 6, cross-ref E.54 + UNI.12 |
-| ARCH.32 | **Shape Up 6-week cycle Petri Net formalization** — формальна верифікація фази Shape Up (betting table → build → cool-down) щоб довести: будь-яка фіча може бути завершена у межах cycle constraints. Цільова стаття Q1 *IEEE Transactions on Software Engineering* | `08_02`, `00_05` | Post-TRL 7 (методологія + R&D, Супруненко ЧНУ) |
-| ARCH.33 | **ECDH P-256 key exchange як альтернатива HKDF-only provisioning** — мерехтливий розгляд: замість per-device HKDF (FW.1) використати ECDH у factory або field provisioning. Plus: Perfect Forward Secrecy без shared master key. Minus: Curve25519/P-256 потребує ~512 байт SRAM + 50 мс CPU на handshake | `08_02` §1.1 (Vector 2, Ярмілко), `03_05` | Research alternative (узгодити з FW.17 Hash Ratchet) |
+### `ContractHealthCheckService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/contract_health_check_service.rb` |
+| **Вхід** | `naas_contract` (NaasContract), `target_date` (Date, default: `cluster.local_yesterday`) |
+| **Що робить** | Перевіряє здоров'я кластера: якщо > 20% активних дерев мають `stress_index >= 0.83` → Slashing. Відсутність даних > 24 год = автоматичне порушення. |
+| **Зовнішні виклики** | `BurnCarbonTokensWorker.perform_async` (при breach) |
+| **Вихід** | `nil`. Side effect: `naas_contract.update!(status: :breached)`. |
+
+### `ContractTerminationService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/contract_termination_service.rb` |
+| **Вхід** | `naas_contract` (NaasContract) |
+| **Що робить** | Дострокове розірвання контракту. Валідація: `status_active?` та `min_days_before_exit`. Розраховує `calculate_prorated_refund` та `calculate_early_exit_fee`. |
+| **Зовнішні виклики** | `BurnCarbonTokensWorker.perform_async` (якщо `burn_accrued_points == true`) |
+| **Вихід** | `{ refund: BigDecimal, fee: BigDecimal, burned: Boolean }`. |
 
 ---
 
-## 🗄️ Архів закритих пунктів (мігровано в канон)
+## 🚨 7. Домен: Надзвичайне Реагування (Emergency Response)
 
-> Повністю завершені пункти, винесені з активного трекера 2026-05-28. Знання — у канонічних доках (стовпець «Канон»); повна історія — у git. Тримаємо лише вказівник для крос-реф цілісності (CLAUDE.md та живі пункти посилаються на ці ID).
+### `EmergencyResponseService`
 
-| ID | Пункт | Канон |
-|----|-------|-------|
-| ARCH.42 | ATECC608B AES-128 vs AES-256 — DECIDED (Variant B) | `03_05 §3.7` |
-| SEC.6 | ATECC608B Secure Element — оцінка інтеграції | `03_05 §3.7`, §3.4 |
-| SEC.10 | Emergency-TX anti-replay frame counter (DR0 packing) | `03_02`, `03_01 §2` |
-| SEC.11 | Lorenz Seed Provenance (DCI hardening, K_seed HKDF) | `03_04`, `03_05 §3.4а`, `04_02`, `05_02` |
-| FW.5 | Lorenz β-пертурбація від delta_t/vcap (Variant B+) | `03_04`, `05_02` |
-| FW.18 | TinyML confidence threshold (RTC DR13/14 dual-zone) | `03_03`, `03_01 §2`, `04_06` |
-| FW.29 | Panic vs saturated acoustic disambiguation (PANIC_FLAG_BIT) | `03_03 §5.3` |
-| FW.29-PACK | StatusByte layout collision fix (5-bit growth_points) | `03_01 §11.5`, `03_04 §4.3-5.2`, `05_02` |
-| FW.43 | 03_05 §3.1 SSOT drift fix (post-FW.1 hardcoded-key ghost) | `03_05 §3.1/§3.4г` |
-| S6.12 | TokenomicsEvaluator oracle-guards audit (KYC all-paths) | `04_02`, `05_02` |
-| OPS.7 | Sync labels.yml + Projects V2 ↔ 00_07 §4 | `00_07 §4.3/§4.4` |
-| OPS.8 | TreeFamily seed drift vs Lorenz SSOT fix | `03_04 §4.1`, `04_01` |
-| BIZ.4 | DAO Governance (SilkenGovernor + Timelock) | `05_03`, `07_01` |
-| PUMA-RACK-1 | Idempotency write off response path (`rack.response_finished`) | `06_05 §7` |
-| TRL Матриця | Per-module TRL (мігровано з 00_08) | `00_06 §1` |
-| E.8 / DIFF.7 | SNR tiebreaker у Queen CIFO eviction | `03_02`, `04_06` |
-| E.28 | Kamal `pre-build` hook idempotency audit | `06_01` |
-| E.35 | Flash-loan defense (SilkenGovernor governance params) | `05_03` |
-| E.42 | TelemetryLog cleanup `dispatched` guard | `04_02` |
-| E.47 | Solana RPC production guard (raise on missing ENV) | `05_01` |
-| E.49 | Celo RPC fallback cascade (ResilientClient) | `04_02`, `05_01` |
-| E.62 | Dead `clusters.active_firmware_id` assoc removed | `04_01` |
-| ARCH.21 | Brownout PVD → Lorenz state save в RTC | `03_01`, `08_02` |
-| ARCH.28 | RTC Backup Domain allocation policy | `03_01 §2` |
-| ARCH.27 | Node-role flag (Soldier/Provisioner, Flash magic) | `03_01 §1.11` |
+| | |
+|---|---|
+| **Файл** | `app/services/emergency_response_service.rb` |
+| **Вхід** | `ews_alert` (EwsAlert AR instance) |
+| **Що робить** | Визначає протокол фізичної відповіді за типом загрози: `severe_drought` → відкрити water_valve (2г), `fire_detected` → water_valve (4г) + fire_siren (1г), `insect_epidemic` → water_valve (1г), `seismic_anomaly` → seismic_beacon (30хв). Пріоритизує актуатори за відстанню до дерева (`SilkenNet::GeoUtils`). Масове `insert_all` для ActuatorCommand. |
+| **Зовнішні виклики** | `ActuatorCommandWorker.perform_async` per command |
+| **Вихід** | `nil`. Side effect: Масово створює `ActuatorCommand` записи. |
 
 ---
 
-> **Як оновлювати цей документ:**
-> 1. Знайти відповідний пункт (S1.1, FW.3, HW.7, тощо)
-> 2. Змінити `[ ]` → `[x]` для виконаних підзадач
-> 3. Для нових знахідок — додавати у відповідну секцію + посилання на джерело docs
-> 4. Раз на квартал — повний docs audit з оновленням «Top-Critical Path» секції зверху
+## 🔧 8. Домен: Апаратне Забезпечення та Безпека (Hardware, IoT & Security)
+
+### `HardwareKeyService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/hardware_key_service.rb` |
+| **Вхід** | `.provision(device)` або `.rotate(device_uid)` |
+| **Що робить** | **Provision** (post-ARCH.42 Variant B, 2026-05-23): атомарно деривує **AES ключ за device_type** — Tree → `derive_lora_key` (16 байт, info `"silken-aes-128-lora-key"`); Gateway → `derive_device_key` (32 байти, info `"silken-aes-256-device-key"`). Плюс `K_seed` для атрактора Лоренца (`SilkenNet::SeedDerivation.derive_seed`, 32 байти). Зберігає у `HardwareKey` (`aes_key_hex` conditional length + `lorenz_seed_hex` [SEC.11]). HKDF-only — raise `SecurityError` без `PROVISIONING_MASTER_KEY` (no SecureRandom fallback ANYWHERE; pre-prod hard cutover). **Rotate**: Dual-Key Handshake — старий AES ключ → `previous_aes_key_hex`, генерує новий тієї самої довжини, відправляє Downlink `sys/key_update` шифрований старим ключем. Захист від подвійної ротації (`RotationPendingError`). |
+| **Зовнішні виклики** | `OpenSSL::KDF.hkdf` (через `SilkenNet::SeedDerivation`), `ActuatorCommandWorker.perform_async` (для key update downlink) |
+| **Вихід** | Provision: `HardwareKey` instance з обома секретами. Rotate: `new_hex_key` (String, **32 hex для Tree LoRa / 64 hex для Gateway CoAP** після ARCH.42). Raises `RotationPendingError`, `SecurityError`. |
+
+### `OtaHmacKeyService` 🔐 [FW.23]
+
+| | |
+|---|---|
+| **Файл** | `app/services/ota_hmac_key_service.rb` |
+| **Вхід** | `cluster_id` (Integer або String) |
+| **Що робить** | Per-cluster OTA HMAC ключ `K_ota` для аутентифікації bytecode на Soldier (dual-gate). Дериває `K_ota = HKDF-SHA256(PROVISIONING_MASTER_KEY, salt="cluster:#{id}", info="silken-ota-hmac-v1", len=32)`. **Domain separation** від `HardwareKeyService` AES device-keys: info `"silken-aes-128-lora-key"` (Tree LoRa) та `"silken-aes-256-device-key"` (Gateway CoAP) — компрометація одного K-вектора не розкриває інших трьох. Слідує патерну SEC.11: raise `SecurityError` без `PROVISIONING_MASTER_KEY` (no SecureRandom fallback в production; dev/test pin-ять ключ у `spec/rails_helper.rb`). |
+| **Зовнішні виклики** | `OpenSSL::KDF.hkdf` |
+| **Публічні методи** | `.fetch_for(cluster_id) → String` (64-символьний HEX, upper); `.fetch_binary_for(cluster_id) → String` (32 binary bytes) — для прямого `OpenSSL::HMAC.digest` |
+| **Вихід** | 64-символьний HEX або 32-байтна binary-string. |
+| **Cross-ref** | [03_05 §3.4б](03_05_Hardware_Symmetric_Crypto_and_Security) — повний протокол OTA HMAC dual-gate. |
+
+### `OtaPackagerService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/ota_packager_service.rb` |
+| **Вхід** | `firmware` (BioContractFirmware або TinyMlModel), `chunk_size:` (default 512 bytes CoAP), `cluster_id:` (опціонально — Integer/String; вмикає HMAC trailer [FW.23]) |
+| **Що робить** | Фрагментує `firmware.binary_payload` на чанки. Додає заголовок `[0x99][Index:uint16][Total:uint16]` + CRC16-CCITT per chunk. **[FW.23]** При `cluster_id:` — після bytecode-чанків емітує 3 HMAC trailer-чанки (детально нижче). |
+| **[FW.8] `build_threshold_config_block(tree)`** | Клас-метод. Будує `CMD_SET_THRESHOLDS` (0x9A) OTA Config Block для передачі per-species Lorenz порогів на Soldier без перекомпіляції. Читає `tree.effective_lorenz_thresholds` → упаковує у 10-байтовий payload: `[z_min×100:int16_le][z_max×100:int16_le][z_opt×100:int16_le][species_id:uint8][config_version:uint8][crc16:uint16_le]`. Prefixed: `[CMD_SET_THRESHOLDS:1][len:uint16_le][payload]`. |
+| **[FW.23] `compute_hmac_tag(bytecode, version_id, lora_total_chunks, cluster_id:)`** | Клас-метод. Обчислює HMAC-SHA256 по `bytecode \|\| version_id_be(4) \|\| lora_total_chunks_be(2)`. Anti-replay: `version_id` прив'язує тег до конкретної ревізії. Anti-truncation: `lora_total_chunks` в тезі — скидання будь-якого trailing-чанку детектується як HMAC mismatch на Soldier. Повертає 32-byte binary digest. |
+| **[FW.23] `build_hmac_trailer_chunks(hmac_tag, lora_total_chunks)`** | Клас-метод. Розбиває 32-байтний тег на 3 LoRa-форматованих 16-байтових блоки: `[0x9B][seg_idx:2 BE][lora_total:2 BE][hmac_seg:11]`. Сегмент 3 має 10 реальних байт + 1 NUL PAD. Queen relay-ює їх stateless; Soldier збирає через `Parse_HMAC_Trailer_Chunk`. |
+| **OTA Command Constants (SSOT)** | `CMD_OTA_BYTECODE=0x99` (mruby chunks), `CMD_SET_THRESHOLDS=0x9A` (FW.8 Lorenz Z), `CMD_HMAC_TRAILER=0x9B` (FW.23 OTA HMAC печатка), `CMD_TIME_SYNC=0x9C` (FW.20 RTC correction), `CMD_SET_AUDIO_THRESHOLDS=0x9D` (FW.18 TinyML confidence thresholds). Повна карта опкодів: [03_01 §4.5а](03_01_Firmware_Lifecycle_and_DMA). |
+| **HMAC Constants** | `HMAC_TAG_BYTES=32`, `HMAC_TRAILER_SEGMENTS=3`, `HMAC_SEG_BYTES=11`, `HMAC_TRAILER_BLOCK=16` |
+| **Вихід (без cluster_id)** | `{ manifest: { version, total_size, checksum, sha256, total_chunks }, packages: Enumerator<16-byte blocks> }` |
+| **Вихід (з cluster_id)** | `{ manifest: { version, total_size, checksum, sha256, total_chunks, lora_total_chunks, total_packages, hmac_signed: true, hmac_cluster_id }, packages: Enumerator<bytecode_chunks + 3 trailer_chunks> }` — `total_packages = total_chunks + 3`; `OtaTransmissionWorker` ітерує по `packages` без змін у логіці pacing. |
+
+### `Security::WeakKeyDetector` 🔐 [SEC.9]
+
+| | |
+|---|---|
+| **Файл** | `app/services/security/weak_key_detector.rb` |
+| **Вхід** | `value` (String, nullable — типово вміст ENV-змінної), `hint:` (String, опц. — назва секрету для повідомлень) |
+| **Що робить** | Виявляє слабкі / відомі test-vector master-секрети. Перевіряє три інтерпретації введеного значення (raw bytes, hex-decoded, base64-decoded — лише якщо round-trip lossless) проти трьох категорій патернів: **(1) Known test vectors** — FIPS-197 Appendix B (AES-128, той самий вектор, що мав firmware ключ в оригінальному BLOCKER), FIPS-197 C.1/C.2/C.3, NIST SP 800-38A F.5, RFC 3686 §6, RFC 4231 Test Cases 1/3/6/7, FIPS 198-1; перевіряє і exact match, і prefix match (≥8 байт overlap). **(2) Degenerate patterns** — all-zero, all-0xFF, single-byte repeat, strictly monotonic byte run (delta ±1). **(3) Placeholder substrings** (ASCII only) — `CHANGEME`, `PLACEHOLDER`, `TODO`, `your-master-…`, `replace-me`, `not-a-real-key`, `<…>` template artefacts тощо. |
+| **Зовнішні виклики** | — (in-memory). Залежить від `OpenSSL`, `Base64`. |
+| **Публічні методи** | `.detect(value, hint:) → nil \| String` (повертає reason-string з опц. префіксом hint, якщо знайдено патерн); `.weak?(value, hint:) → Boolean` |
+| **Тест coverage** | `spec/services/security/weak_key_detector_spec.rb` — 30+ examples, fuzz через RFC vectors, edge-cases для round-trip base64 та bytestring-encoding |
+| **Інвокери** | `config/initializers/master_key_strength_check.rb` (boot-time guard, див. нижче) |
+| **Cross-ref** | [03_05 §3.1а](03_05_Hardware_Symmetric_Crypto_and_Security), [00_08 SEC.9](00_08_Action_Plan_Tracker). Закриває оригінальний BLOCKER (firmware AES key перших 16 байт співпадали з FIPS-197 Appendix B). |
+
+#### Boot-time master key guard (initializer)
+
+| | |
+|---|---|
+| **Файл** | `config/initializers/master_key_strength_check.rb` |
+| **Що робить** | У `Rails.env.production?` (включно з canopy) після `after_initialize` перевіряє `ENV["PROVISIONING_MASTER_KEY"]`: (1) blank → raise `SecurityError` з посиланням на `docs/03_05 §3.4а`; (2) непустий, але `Security::WeakKeyDetector.detect` повертає reason → raise `SecurityError` з cause. У dev/test guard вимкнений (там зафіксований стабільний non-secret fixture у `spec/rails_helper.rb` — інакше весь suite не завантажиться). |
+| **Bypass** | `SILKENNET_SKIP_MASTER_KEY_STRENGTH_CHECK=1` — для one-off rescue-boot при флеші zaжатого кластера. Логується гучно, не може стати рутиною. |
+| **Зв'язок з HKDF tree** | Captured-критично: master-ключ є коренем для **чотирьох** info-strings (post-ARCH.42): `HardwareKeyService.derive_lora_key` (Tree AES-128 LoRa, info `"silken-aes-128-lora-key"`), `HardwareKeyService.derive_device_key` (Gateway AES-256 CoAP, info `"silken-aes-256-device-key"`), `OtaHmacKeyService` (K_ota, info `silken-ota-hmac-v1`), `SilkenNet::SeedDerivation` (Lorenz `K_seed`, info `silken-lorenz-seed`). Компрометація master = каскадна компрометація всіх чотирьох — тому guard працює fail-closed до запуску HTTP-сервера. |
+
+---
+
+## 💰 9. Домен: Фінансові Оракули (Finance Oracles)
+
+### `PriceOracleService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/price_oracle_service.rb` |
+| **Вхід** | — (class method) |
+| **Що робить** | Отримує поточну ціну SCC/USDC з Uniswap V3 Quoter (Polygon). Кеш 5 хвилин. Timeout 15 сек. Fallback: $25.50 (Series A base price). Mock в dev/test. |
+| **Зовнішні виклики** | Polygon RPC → `Quoter.quoteExactInputSingle` |
+| **Вихід** | `current_scc_price → Float` (USD). |
+
+---
+
+## 🌐 10. Домен: Мультичейн — Паралельні Рейки (Multi-chain)
+
+### `Solana::MintingService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/solana/minting_service.rb` |
+| **Вхід** | `telemetry_log` (TelemetryLog AR instance) |
+| **Що робить** | USDC мікро-винагороди на Solana. **[MAINNET READY]** Guard: `verified_by_iotex?` + `oracle_status_fulfilled?` (enum method). **[BLOCKER-1]** `verify_oracle_balance!` — перевіряє баланс SOL оракула через `getBalance` RPC; raises при `< MIN_ORACLE_BALANCE_LAMPORTS` (0.05 SOL = 50M lamports). Розраховує `reward_lamports = 10_000 + (growth_points × 100)`, де `growth_points` — stored value [FW.29-PACK] 0..62 (wire 5-bit × 2 backend upscale). Діапазон: 10_000–16_200 lamports (0.01–0.0162 USDC). 4-крокова транзакція: `getLatestBlockhash` → бінарний SPL Token Transfer Message (compact-u16 + account keys + Ed25519-header) → Ed25519 підпис через `Ed25519Crypto::SigningService` (hex-keypair з `SOLANA_WALLET_KEYPAIR`) → `sendTransaction` (base64). ATA отримувача резолюється динамічно через `getTokenAccountsByOwner` RPC. `SOLANA_WALLET_KEYPAIR` (mandatory), `SOLANA_FEE_PAYER_PUBKEY`, `SOLANA_FEE_PAYER_TOKEN_ACCOUNT`, `SOLANA_USDC_MINT_ADDRESS` — обов'язкові ENV. |
+| **Зовнішні виклики** | `Web3::HttpClient.post` → Solana RPC JSON API (`getLatestBlockhash`, `getTokenAccountsByOwner`, `sendTransaction`) |
+| **Вихід** | `tx_signature` (String). Створює `BlockchainTransaction` зі статусом `:sent` (очікує `BlockchainConfirmationWorker`). |
+
+### `Celo::CommunityRewardService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/celo/community_reward_service.rb` |
+| **Вхід** | `cluster` (Cluster AR instance), `target_date` (Date) |
+| **Що робить** | ReFi incentive: відправляє 5 cUSD організації якщо `stress_index <= 0.2` та немає fraud. ERC-20 `transfer` на Celo. `Kredis.lock` проти race conditions. **[BLOCKER-1]** `verify_oracle_balance!` — перевіряє баланс CELO оракула через `get_balance`; raises при `< MIN_ORACLE_BALANCE_WEI` (0.05 CELO). **[E.49]** RPC fallback cascade: `Web3::RpcConnectionPool.client_for("CELO_RPC_URL", fallback: DEFAULT_RPC_URL, fallback_env_keys: RPC_FALLBACK_ENV_KEYS)` де `RPC_FALLBACK_ENV_KEYS = %w[CELO_RPC_URL_FALLBACK_1 CELO_RPC_URL_FALLBACK_2]`. При наявності щонайменше двох заповнених URL'ів повертається `Web3::ResilientClient` з circuit breaker (3 збої / 60с cooldown) — автоматичний failover при HTTP 429 / `Net::ReadTimeout` / `Errno::ECONNREFUSED`. Якщо fallback ENV порожні — поведінка без змін (одиночний `Eth::Client`). |
+| **Зовнішні виклики** | Celo RPC (`CELO_RPC_URL` + опц. fallback ENVs), `Web3::RpcConnectionPool`, `Web3::WeiConverter` |
+| **Вихід** | `tx_hash` (String) або `nil`. Створює `BlockchainTransaction`. |
+
+### `KlimaDao::RetirementService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/klima_dao/retirement_service.rb` |
+| **Вхід** | `wallet` (Wallet AR instance), `amount_to_retire` (Numeric/String) |
+| **Що робить** | ESG carbon retirement через KlimaDAO на Polygon. Двокроковий: `approve(klima_address, amount_wei)` → `retire(amount_wei)`. Атомарна DB-транзакція: `balance -= amount`, `esg_retired_balance += amount`. Raises `InsufficientBalanceError`, `InvalidTokenTypeError`. |
+| **Зовнішні виклики** | Polygon RPC (2 транзакції: approve + retire) |
+| **Вихід** | `nil`. Side effects: оновлює `wallet.balance`, `wallet.esg_retired_balance`. Створює `BlockchainTransaction`. |
+
+### `Polygon::HadronComplianceService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/polygon/hadron_compliance_service.rb` |
+| **Вхід** | `wallet` (для `verify_investor!`) або `naas_contract` (для `register_asset!`) |
+| **Що робить** | **KYC**: перевіряє `hadron_kyc_status` через Polygon Hadron Identity API. **RWA**: реєструє лісову ділянку як Real World Asset (ERC-3643). **[BLOCKER-04]** `WEB3_STRICT_MODE=true` → raises `ComplianceError` при відсутності `hadron_api_key` (вимкнення simulation mode у production). Без strict mode — simulation fallback для dev/test. |
+| **Зовнішні виклики** | `Web3::HttpClient.post` → `HADRON_API_URL/identity/kyc/verify` або `HADRON_API_URL/assets/rwa/register` |
+| **Вихід** | `verify_investor! → "approved"/"rejected"`. `register_asset! → asset_id (String)`. |
+
+### `Treasury::MonitorService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/treasury/monitor_service.rb` |
+| **Вхід** | — (no args) |
+| **Що робить** | **[NEW]** Централізований моніторинг балансів Oracle-гаманців на всіх 4 мережах: Polygon (MATIC, min 0.05), Solana (SOL, min 0.05 = 50M lamports), Celo (CELO, min 0.05), Ethereum (ETH, min 0.01 — weekly anchoring). Для EVM-мереж: `Eth::Key` → `client.get_balance`. Для Solana: `Web3::HttpClient.post` → `getBalance` RPC. `RPC_TIMEOUT = 10с` на кожну мережу. Результат: масив Hash з `{ network, currency, balance_raw, balance_human, ratio, status (:healthy/:critical/:error) }`. |
+| **Зовнішні виклики** | `Web3::RpcConnectionPool.client_for` (Polygon, Celo, Ethereum), `Web3::HttpClient.post` (Solana RPC) |
+| **Prometheus** | `ORACLE_BALANCE` (gauge per network), `ORACLE_BALANCE_RATIO` (gauge, < 1.0 = critical), `TREASURY_CHECK_ERRORS_TOTAL` (counter per network/error_type) |
+| **Side Effects** | `EwsAlert.create(alert_type: :system_fault, severity: :critical)` при balance < threshold |
+| **Вихід** | `Array<Hash>` — звіт по 4 мережах |
+
+### `Treasury::MintBatchCollectorService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/treasury/mint_batch_collector_service.rb` |
+| **Вхід** | — (no args) |
+| **Що робить** | **[NEW]** Sidekiq-level агрегація pending `BlockchainTransaction` записів для оптимізації газу. Збирає `status: :pending, blockchain_network: "evm"`, групує за `token_type` (SCC/SFC), розділяє на urgent (старше `MAX_PENDING_AGE_MINUTES=30хв` — відправляє негайно) та standard (чекає `MIN_BATCH_SIZE=5`). Делегує `BlockchainMintingService.call_batch(ids)` пакетами по `OPTIMAL_BATCH_SIZE=100` (max `MAX_BATCH_SIZE=200`). Gas savings: `batchMint(100) ≈ 30-40%` дешевше ніж `100 × mint()`. Працює паралельно з `MintCarbonCoinWorker` (oracle-driven immediate). `MAX_TRANSACTIONS_PER_RUN = 1000`. |
+| **Зовнішні виклики** | `BlockchainMintingService.call_batch` |
+| **Вихід** | `nil`. Side effect: транзакції відправлені пакетами. |
+
+### `Ethereum::StateAnchorService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/ethereum/state_anchor_service.rb` |
+| **Вхід** | — (no args) |
+| **Що робить** | Тижневий SHA-256 state root → Ethereum L1 з повним аудит-трейлом. **[BLOCKER-2]** Перед TX створює `EthereumAnchor` запис (status: `pending`) для crash recovery. **[BLOCKER-3]** Gas management: `DEFAULT_GAS_LIMIT=100_000`, `DEFAULT_MAX_FEE_GWEI=100`, `DEFAULT_PRIORITY_FEE_GWEI=2` — всі перекриваються ENV. **[BLOCKER-4]** Inline guard: перевіряє ETH-баланс wallet (`DEFAULT_MIN_ANCHOR_BALANCE_ETH = 0.01 ETH`, governance-aware через `SystemParameter(:oracle_min_balance_eth)`) перед TX; при недостатньому балансі — `EthereumAnchor.status = failed` + raise. **[BLOCKER-6]** `generate_state_root` обгорнуто в `transaction(isolation: :repeatable_read)` (SNAPSHOT ISOLATION) і повертає `{ state_root, total_scc, total_sfc, active_tree_count, chain_hash, anchored_at }` — усі шість компонентів зберігаються в `EthereumAnchor` для незалежної верифікації через `EthereumAnchor#verify_state_root`. **[E.53/E.54]** Formula: `SHA256("#{total_scc}\|#{total_sfc}\|#{active_tree_count}\|#{chain_hash}\|#{anchored_at.iso8601}")`. `total_sfc` (sum of confirmed `forest_coin` `BlockchainTransaction.amount`) додано бо governance-токен впливає на quorum/voting power у DAO. `active_tree_count` (`Tree.active.count`) додано як метрика покриття екосистеми — різка зміна без audit events є сигналом маніпуляції. **[DOUBLE-ANCHOR GUARD]** Перед створенням нового state_root перевіряє `EthereumAnchor.in_flight` (status `:pending` або `:sent` за останній тиждень): якщо знайдено `:sent` — повертає його без re-send (TX може бути в мемпулі); якщо `:pending` — продовжує з тим самим state_root для crash-recovery. На `Net::ReadTimeout`/`Net::OpenTimeout`/`IOError` зберігає status `:pending` (TX may be in-flight) — наступний ретрай резюмує цей самий anchor. Після успішної TX — `anchor.update!(status: :sent, tx_hash:)`. |
+| **Зовнішні виклики** | Ethereum Mainnet RPC (`ALCHEMY_ETHEREUM_RPC_URL`), `StateRootAnchor` contract (`storeStateRoot(bytes32)`) |
+| **Вихід** | `EthereumAnchor` (AR instance). Raises при недостатньому балансі, timeout або connection error. |
+
+### `Filecoin::ArchiveService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/filecoin/archive_service.rb` |
+| **Вхід** | `audit_log` (AuditLog AR instance) |
+| **Що робить** | Архівує AuditLog до IPFS/Filecoin через Pinata API. Payload: chain_hash, metadata, добове зведення `AiInsight` кластерів організації. Ідемпотентний: `return if ipfs_cid.present?`. |
+| **Зовнішні виклики** | `Web3::HttpClient.post` → `FILECOIN_PINNING_API_URL` (Pinata) |
+| **Вихід** | `cid` (String). Оновлює `audit_log.ipfs_cid`. |
+
+### `Filecoin::VerificationService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/filecoin/verification_service.rb` |
+| **Вхід** | `audit_log` (AuditLog AR instance) |
+| **Що робить** | Верифікує цілісність: завантажує JSON з IPFS за `ipfs_cid`, порівнює `chain_hash` з локальним. |
+| **Зовнішні виклики** | `Web3::HttpClient.get` → `FILECOIN_GATEWAY_URL/{cid}` |
+| **Вихід** | `{ verified: Boolean, cid:, chain_hash: }` або `{ verified: false, local_hash:, remote_hash: }`. |
+
+### `Streamr::BroadcasterService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/streamr/broadcaster_service.rb` |
+| **Вхід** | `telemetry_log` (TelemetryLog AR instance) |
+| **Що робить** | Real-time broadcast телеметрії у Streamr P2P мережу. Payload: `tree_id`, `peaq_did`, `z_value`, `bio_status`, `alerts` (температура, акустика). Non-blocking, non-financial. |
+| **Зовнішні виклики** | `Web3::HttpClient.post` → `brubeck.streamr.network/api/v1/streams/{stream_id}/data` |
+| **Вихід** | `nil`. Raises `BroadcastError` (не критично — ловиться у воркері). |
+
+### `TheGraph::QueryService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/the_graph/query_service.rb` |
+| **Вхід** | — (no args, class instance methods) |
+| **Що робить** | GraphQL запити до The Graph subgraph (Polygon). `fetch_total_carbon_minted` — сума `carbonMintEvents.amount`. `fetch_protocol_financials` — `totalMinted`, `totalBurned`, `totalPremiums`. |
+| **Зовнішні виклики** | `Web3::HttpClient.post` → `the_graph_api_url` |
+| **Вихід** | `fetch_total_carbon_minted → Integer`. `fetch_protocol_financials → { total_minted:, total_burned:, total_premiums: }`. |
+
+### `Dclimate::VerificationService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/dclimate/verification_service.rb` |
+| **Вхід** | `alert` (EwsAlert AR instance) |
+| **Що робить** | **[MAINNET READY]** Супутникова верифікація EWS-алертів через dClimate FIRMS API (NASA Near Real-Time Global Active Fire, VIIRS 375 м). HTTP GET до `DCLIMATE_BASE_URL/v4/geo/grid-history/{FIRMS_DATASET}` з координатами дерева та часовим вікном ±1 день. Інтерпретація: FRP ≥ 10 МВт + confidence ≥ 50% → `:fire_confirmed`; ясне небо без аномалій → `:clear_sky_no_fire`; cloud_cover > 70% або відсутні дані → `:obscured_by_clouds`. Підтримує обидва формати відповіді: `{"data": [...]}` (JSON array) та GeoJSON `{"features": [...]}`. VIIRS string confidence (`high/nominal/low`) конвертується у числові значення. Мережеві збої (`Web3::HttpClient::RequestError`) → безпечний fallback до `:obscured_by_clouds`. Авторизація Bearer через `Rails.credentials.dclimate.api_key`. `generate_dclimate_ref` включає метадані супутника для аудит-трейлу. **3 результати — severity-aware:** `fire_confirmed` → InsurancePayoutWorker; `clear_sky_no_fire` → BurnCarbonTokensWorker (Slashing за фрод); `obscured_by_clouds` — **гілкується за `EwsAlert#severity`:** для `:critical` (`fire_detected` / `severe_drought`) → `ForestBountyService.create_bounty!(ews_alert, type: :drone_verification)` як **Forester Guild Fallback Oracle** (E.20/E.34 — див. §11 `DclimateVerificationWorker` + ["Planned: Forester Guild"](#-planned-forester-guild--proof-of-physical-work-міністерство-праці)) `[PLANNED — blocked by ForestBountyService, Post-TRL 6/7]`; для `:low`/`:medium` → raise `OrbitalLagError` (Sidekiq retry, 15 спроб ≈ 48+ год, `sidekiq_retries_exhausted` → `satellite_status: :inconclusive` для DAO audit). **⚠️ Implementation gap:** поточний `handle_obscured_by_clouds` (TRL 8 baseline) raise'ить `OrbitalLagError` для **всіх** severity-рівнів; severity-розгалуження приземлиться разом з імплементацією `ForestBountyService`. |
+| **Зовнішні виклики** | `Web3::HttpClient.get` → dClimate FIRMS API (`DCLIMATE_BASE_URL`). `InsurancePayoutWorker.perform_async` або `BurnCarbonTokensWorker.perform_async`. |
+| **Вихід** | `nil`. Side effects: оновлює `alert.satellite_status` та `alert.dclimate_ref`, тригерує воркери. |
+
+### `Toucan::BridgeService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/toucan/bridge_service.rb` |
+| **Вхід** | `blockchain_transaction_id` (Integer), `created_at_iso` (String, ISO 8601, опціонально) |
+| **Що робить** | SCC → TCO2 bridge через Toucan Protocol на Polygon. `deposit(scc_address, amount_wei)` на ToucanCarbonBridge контракті. Використовує `BlockchainTransaction.find_with_partition_pruning` для partition-aware lookup. |
+| **Зовнішні виклики** | Polygon RPC → `ToucanCarbonBridge.deposit` |
+| **Вихід** | `tx_hash` (String). |
+
+---
+
+## 📖 10b. Codex (Lore Layer) Сервіси
+
+Сервіси Lore-шару Gaia 2.0. Повна специфікація: **`docs/04_05_Codex_Lore_Module`**.
+
+### `Codex::NodeImportService`
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/node_import_service.rb` |
+| **Вхід** | `root:` (Pathname, default `Rails.root.join("db/seeds/codex")`), `logger:` (default `Rails.logger`) |
+| **Що робить** | Idempotent UPSERT seed-корпусу: 4 `Codex::Realm` + 79 `Codex::Node` з YAML-файлів. Ключ — `slug`. Зберігає DAO-промотовані `seed_origin`. Помилки на одному файлі не зривають весь імпорт (per-file `transaction` + isolated rescue). |
+| **Зовнішні виклики** | — (file I/O + DB) |
+| **Вихід** | `Result` (Struct) з полями `realms_upserted`, `nodes_upserted`, `errors` + `success?` |
+| **Інвокери** | `bin/rails codex:seed` (rake), `db/seeds.rb` (dev only) |
+
+### `Codex::MarkdownRenderer`
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/markdown_renderer.rb` |
+| **Вхід** | `markdown` (String, nullable) |
+| **Що робить** | Мінімальний markdown→HTML рендер з білим списком тегів (`p`, `h2..h4`, `ul/ol/li`, `strong`, `em`, `blockquote`, `code`, `pre`, `a`, `br`) і атрибутів (`href`, `rel`, `target`). `<script>` та інші теги стрипаються `Rails::HTML5::SafeListSanitizer`. URL-схеми `javascript:` / `data:` переписуються на `#` ще до санітайзера. Завжди повертає `html_safe`. |
+| **Зовнішні виклики** | — (in-memory) |
+| **Вихід** | `ActiveSupport::SafeBuffer` (html_safe) |
+| **Інвокери** | `Codex::Show` Phlex компонент (для `context_md`/`cyber_meaning_md`/`lore_md`), `Codex::Comments::Item` (для `body_md`), `Codex::CommentBlueprint#body_html`. |
+
+### `Codex::AttunementBroadcastWorker` (Phase 2)
+
+| | |
+|---|---|
+| **Файл** | `app/workers/codex/attunement_broadcast_worker.rb` |
+| **Черга** | `default` (#5) — ADR-CDX-4 (UI broadcasts ніколи не на hot path) |
+| **Retry** | 3 |
+| **Вхід** | `node_id` (Integer), `user_id` (Integer) |
+| **Що робить** | Re-load Node (post-commit `attunement_count`) → `ActionCable.server.broadcast` на public `codex_node_<id>_attunements` (з лічильником) + private `codex_node_<id>_attunements_user_<uid>` (з `attuned: bool`). |
+| **Інвокери** | `Codex::AttunementsController#create / #destroy` |
+| **Тригер** | toggle attunement → live counter via Solid Cable |
+
+### Phase 2 controllers (без окремого Service-шару — логіка тонка)
+
+- `Api::V1::Codex::AttunementsController` — `find_or_initialize_by` + counter cache + worker enqueue. Idempotent toggle: re-POST оновлює `intensity`/`quote`, ніколи не дублює.
+- `Api::V1::Codex::CommentsController` — `Idempotency-Key` обов'язковий для JSON writes (24h TTL у `Rails.cache`); inline `ActionCable.server.broadcast` на `codex_node_<id>_comments` з `Codex::CommentBlueprint`-серіалізацією.
+
+### `Codex::FractionChangeService` (Phase 3)
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/fraction_change_service.rb` |
+| **Вхід** | `user:` (User), `node:` (Codex::Node), `now:` (Time, injectable for specs) |
+| **Що робить** | Єдина точка мутації фракції. Two outcomes (success): **initial pick** — створює рядок з `chosen_at` = `last_changed_at` = now; **re-pick** — оновлює `codex_node_id` + `archetype_key` (денормалізація) + `last_changed_at`, `chosen_at` залишається immutable. Перед мутацією перевіряє cooldown (7 днів). Денормалізує `archetype_key` з Node і `house_color_token` з realm.accent_token. Enqueue `FractionAuditWorker` тільки після успішного save. |
+| **Failure** (handled) | Cooldown active → `Result(success: false, errors: ["cooldown_active"], cooldown_until: ...)`. Lifecycle blocked → `Result(success: false, errors: ["node is not pickable"])`. Всі handled, не raise. |
+| **Зовнішні виклики** | `Codex::FractionAuditWorker.perform_async` (transient enqueue failure не rollback'ить мутацію — audit є async by design) |
+| **Вихід** | `Result` Struct (`success?`, `fraction`, `cooldown_until`, `previous_node_id`, `errors`) |
+| **Інвокери** | `Api::V1::Codex::FractionsController#create` |
+
+### `Codex::FractionAuditWorker` (Phase 3)
+
+| | |
+|---|---|
+| **Файл** | `app/workers/codex/fraction_audit_worker.rb` |
+| **Черга** | `default` (#5) — ADR-CDX-4 |
+| **Retry** | 3 |
+| **Вхід** | `user_id` (Integer), `fraction_id` (Integer), `previous_node_id` (Integer or nil) |
+| **Що робить** | Записує `AuditLog(action: "codex.fraction.chosen", auditable: fraction, metadata: {codex_node_id, archetype_key, previous_node_id, changed_at})` через звичайний `create!` (immutable chain hash compute через before_create callback). |
+| **No-op коли** | user не має `organization_id` (системні боти типу `oracle.executioner@system`); user/fraction не знайдено в DB. |
+| **Інвокери** | `Codex::FractionChangeService` |
+
+### `Codex::PairSelectorService` (Phase 4)
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/pair_selector_service.rb` |
+| **Вхід** | `user:`, `realm:` (default first ordered), `now:` (injectable clock) |
+| **Що робить** | Pickable nodes у realm (lifecycle ∉ destroyed/extinct) → anchor через `ORDER BY RANDOM() LIMIT 8` + min `match_count` → opponent з Elo bucket ±200; fallback на будь-який інший вузол. Підписує `pair_seed = HMAC-SHA256(secret_key_base, "user_id|realm_id|ts|left_id|right_id")[0..64]`. Зберігає у Redis `codex:pair_seed:<seed>` TTL 5 хв з payload `"user_id|realm_id|left_id|right_id|ts"`. |
+| **Failure** | `not enough nodes`, `no realm available`, unsaved user — handled через `Result(success: false, error: ...)`. |
+| **Інвокери** | `MatchesController#new`, `MatchesController#create` (для next-pair after vote) |
+
+### `Codex::VoteRecorderService` (Phase 4)
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/vote_recorder_service.rb` |
+| **Вхід** | `user:`, `pair_seed:`, `winner_slug:` (or nil for skip), `skip:` (Boolean) |
+| **Що робить** | Атомарно DEL'ить Redis seed (replay-proof), створює `Codex::Match` + обчислює Elo deltas через `EloMath` (K=32, decay при `match_count > 30` на обох sides), enqueue `EloRecomputeWorker`. Skip → 0/0 deltas, але рядок все одно зберігається (для PairSelector avoidance heuristics). |
+| **Failure** | `seed_invalid_or_consumed`, `seed_user_mismatch`, `winner_not_in_pair`, `nodes_missing`, validation — handled via Result struct. |
+| **Інвокери** | `MatchesController#create` |
+
+### `Codex::EloMath` (Phase 4 — pure module)
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/elo_math.rb` |
+| **API** | `EloMath.deltas(left_elo:, right_elo:, winner:, match_count_left:, match_count_right:)` → `[delta_left, delta_right]`. `EloMath.expected(left, right)` → win probability. |
+| **Constants** | `K_BASE = 32`, `K_DECAY = 16`, `DECAY_THRESHOLD = 30`. K halves once both nodes pass the threshold (settled archetypes don't yo-yo). |
+
+### `Codex::EloRecomputeWorker` (Phase 4)
+
+| | |
+|---|---|
+| **Файл** | `app/workers/codex/elo_recompute_worker.rb` |
+| **Черга** | `low` (#9) — ADR-CDX-4 (Battle never blocks Proof-of-Growth hot-path) |
+| **Retry** | 3 |
+| **Вхід** | `left_node_id`, `right_node_id`, `delta_left`, `delta_right` |
+| **Що робить** | Pre-computed deltas передаються як args (не recompute у воркері — what the Arena UI showed at vote-time is what gets persisted). Атомарно `UPDATE codex_nodes SET attunement_elo = attunement_elo + ?, match_count = match_count + 1` для обох вузлів у транзакції. No SELECT-then-UPDATE race. |
+| **Інвокери** | `Codex::VoteRecorderService` |
+
+### `Codex::PresenceTracker` (Phase 5)
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/presence_tracker.rb` |
+| **API** | `.touch(user_id:, tree_id:)` / `.leave(user_id:, tree_id:)` / `.observers_for_tree(tree_id) → Array<Integer>` / `.observed?(tree_id) → Boolean` |
+| **Storage** | Redis Set `codex:presence:tree:<tree_id>` of user_ids, TTL 10 min refreshed on every `touch`. |
+| **Що робить** | Records "user U is currently observing tree T" so the Discovery hook in `TelemetryUnpackerService` can fan out probes only when someone is watching. Cheap `SMEMBERS`/`EXISTS` calls; rescues all Redis exceptions → `[]` / `false`. **Never blocks `uplink`.** |
+| **Caller** | A future Stimulus heartbeat controller on `Tree::Show` (every 60 s while page is visible). |
+
+### `Codex::DiscoveryEngine` (Phase 5 — pure rule evaluator)
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/discovery_engine.rb` |
+| **API** | `Codex::DiscoveryEngine.evaluate(user:, trigger_type:, payload: {})` → `Array<Codex::Node>` (nodes the user just unlocked) |
+| **Reads** | `Codex::DiscoveryRule.cached_active_by_condition` (1-hour TTL, busted on rule mutation). |
+| **Adapters** | Hash `ADAPTERS` keyed by `condition_type` symbol. **Phase 6 ships all 7**: `tree_observation_minutes` (Wallet→Tree→TelemetryLog count proxy, org-scoped), `match_count` (with optional `realm_slug` filter), `attunement_streak_days` (consecutive trailing days), `oracle_dispatched` (TelemetryLog `oracle_status IN (dispatched, fulfilled)`, org-scoped), `acoustic_class_count` (TelemetryLog `acoustic_events ≥ params['min_events']` proxy for high-class CMSIS-NN activity, org-scoped), `cluster_visited` (TelemetryLog from user's org's trees inside cluster matching `params['cluster_name']`), `firmware_version_seen` (TelemetryLog whose `BioContractFirmware.version` matches `params['version']`). All telemetry-joined adapters short-circuit when `user.organization_id.blank?`. |
+| **Skips** | rules whose Node is already in this user's `Codex::Discovery`; unknown `condition_type` → debug log + skip; unsaved user → `[]`. |
+
+### `Codex::DiscoveryProbeWorker` (Phase 5)
+
+| | |
+|---|---|
+| **Файл** | `app/workers/codex/discovery_probe_worker.rb` |
+| **Черга** | `default` (#5) — ADR-CDX-4 (Discovery is cosmetic; never blocks Proof-of-Growth) |
+| **Retry** | 3 |
+| **Вхід** | `user_id`, `trigger_type` (string), `payload` (hash with optional `trigger_ref_type` / `trigger_ref_id` / `tree_id`) |
+| **Що робить** | Calls `Codex::DiscoveryEngine.evaluate`; for each unlocked Node, atomically `find_or_create_by(user_id:, codex_node_id:)`; broadcasts on `codex:discoveries:user:<user_id>` only when `previously_new_record?` → race-safe single broadcast across concurrent workers. Rescues `RecordNotUnique` / `RecordInvalid` from concurrent inserts. |
+| **Інвокери** | `TelemetryUnpackerService.commit_telemetry` (presence-gated fan-out), `Codex::EloRecomputeWorker` (match_milestone — Phase 6 wire-up), `Codex::FractionChangeService` (fraction_choice — Phase 6 wire-up), `Codex::AttunementsController` (attunement_streak — Phase 6 wire-up). |
+
+### `Codex::DiscoveryRuleImportService` (Phase 5)
+
+| | |
+|---|---|
+| **Файл** | `app/services/codex/discovery_rule_import_service.rb` |
+| **API** | `Codex::DiscoveryRuleImportService.call(path: SEED_PATH)` → `Result(created:, updated:, skipped:)` |
+| **Що робить** | Idempotent UPSERT loader for `db/seeds/codex/discovery_rules.yml`. UPSERT key = `name`. Resolves `node_slug` to `Codex::Node` (skip + warn if missing — supports any seed-run order). Resolves `created_by_user_email` to `User`, falls back to `User.oracle_executioner` for system-owned seeds. |
+| **Caller** | `db/seeds.rb` (after `Codex::NodeImportService`). |
+
+### TelemetryUnpackerService Discovery hook (Phase 5)
+
+The finalizer `commit_telemetry` ends with a fire-and-forget `enqueue_codex_discovery_probes(tree, log)` that:
+
+1. `defined?(::Codex::PresenceTracker)` guard (graceful in Phase-1-only deploys).
+2. `observers = Codex::PresenceTracker.observers_for_tree(tree.id)` — cheap Redis `SMEMBERS`.
+3. `return if observers.empty?` — most packets fire **zero** Sidekiq jobs.
+4. `observers.each { |uid| Codex::DiscoveryProbeWorker.perform_async(uid, "telemetry_observation", payload) }` with `payload` containing `tree_id`, `trigger_ref_type: "TelemetryLog"`, `trigger_ref_id: log.id_value`.
+5. `rescue StandardError` → log warn → uplink finalisation continues. Discovery is cosmetic; Redis/Sidekiq hiccup must never abort the uplink batch.
+
+### Phase 3 controller (FractionsController)
+
+`Api::V1::Codex::FractionsController` — 3 ендпоінти, всі делегують до сервісу:
+- `#create` — `Codex::FractionChangeService.call(user:, node:)`. Success → 201 + Blueprint. Cooldown → 429 + `cooldown_until`. Validation → 422.
+- `#me` — рендерить `Codex::Fractions::Card` (HTML) або 204 (JSON, коли fraction nil).
+- `#picker` — рендерить `Codex::Fractions::Picker` Turbo Frame для `?realm=<slug>`.
+
+### `Api::V1::Codex::CitationsController` (Phase 6)
+
+| | |
+|---|---|
+| **Файл** | `app/controllers/api/v1/codex/citations_controller.rb` |
+| **POST** | `forester+` (Pundit `Codex::CitationPolicy#create?`). Required body: `codex_node_slug`, `citable_type`, `citable_id`. Optional: `note` (≤140). `Idempotency-Key` обов'язкова для JSON; replay returns the cached payload. DB-UNIQUE on `(codex_node_id, citable_type, citable_id, created_by_user_id)` is the second line of defence — duplicate → 422. |
+| **DELETE** | own ≤ 24 h grace (`record.created_by_user_id == user.id && created_at >= 24.hours.ago`), admin+ bypass. |
+| **Type whitelist** | `CITABLE_CLASS_MAP` lambda registry inside the controller — Brakeman-clean (no `safe_constantize` on user input). Bogus `citable_type` → 400. Allowed: `Tree`, `Cluster`, `AiInsight`, `EwsAlert`, `OracleVision` (falls back to `AiInsight` if `OracleVision` const missing), `NaasContract`. |
+| **Broadcast** | `codex_citations:<Type>:<id>` envelope `{ op: "append" \| "remove", data \| id }`. Failure rescued — never rolls back the write. |
+
+### `Api::V1::Codex::Admin::NodesController` (Phase 6)
+
+| | |
+|---|---|
+| **Файл** | `app/controllers/api/v1/codex/admin/nodes_controller.rb` |
+| **Policy** | `Codex::Admin::NodePolicy` — asymmetric: `index?`/`show?`/`update?` admin+, `create?`/`destroy?` super_admin only. |
+| **Use-case** | DAO node curation: publish toggle (set `published_at`), geo correction (`latitude`/`longitude`/`geo_region`), copy fix (`title_*`/`subtitle_*`/`*_md`). New DAO entries get `seed_origin: :dao_proposal` server-side (immutable on update). |
+| **External refs** | JSONB `external_refs` is passed through unmodified — `Codex::Node#external_refs_must_be_array_of_links` is the SSOT validator. |
+| **Rails 8 enums** | `lifecycle_status` invalid value raises `ArgumentError`; controller rescues into 422 with the underlying message. |
+
+### Phase 6 cross-domain Discovery probes
+
+Three lore-aware operations now call `Codex::DiscoveryProbeWorker.perform_async` after the primary write commits. **All three are fail-open** — a Sidekiq enqueue hiccup never rolls back the user-facing operation.
+
+| Caller | Trigger | Payload |
+|---|---|---|
+| `Codex::EloRecomputeWorker#perform` | `match_milestone` | `match_id`, `trigger_ref_type: "Codex::Match"`, `trigger_ref_id`. Resolves the most-recent Match referencing either node (delta-only `perform` doesn't carry `user_id`). |
+| `Codex::FractionChangeService#enqueue_discovery_probe` | `fraction_choice` | `fraction_id`, `codex_node_id`, `previous_node_id`, `trigger_ref_type: "Codex::Fraction"`, `trigger_ref_id`. Initial pick → `previous_node_id: nil`. |
+| `Api::V1::Codex::AttunementsController#enqueue_discovery_probe` | `attunement_streak` | `codex_node_id`, `trigger_ref_type: "Codex::Attunement"`, `trigger_ref_id`. Fired alongside `AttunementBroadcastWorker`. |
+
+### `Codex::Citation` model helpers (Phase 6)
+
+| Helper | Use |
+|---|---|
+| `Codex::Citation.for_target(target)` | per-page render — `where(citable_type: target.class.base_class.name, citable_id: target.id)`. |
+| `Codex::Citation.bulk_for(targets)` | N+1-free table render — returns `Hash[[type, id]] = [citations…]` keyed for O(1) lookup; eager-loads `:node` once per type batch. Used by `Alerts::Index` etc. |
+| `Codex::Citation#within_edit_grace?` | mirrors Comment 24 h grace; returns `false` when `created_at` is nil (unsaved). |
+
+---
+
+## ⚙️ 11. Реєстр Воркерів (Workers Registry)
+
+### Пріоритети черг (9 рівнів, строге дотримання)
+
+| Черга | Порядок (Strict) | Призначення |
+|-------|-----------------|-------------|
+| `uplink` | 1 (найвищий) | Вхідна телеметрія |
+| `alerts` | 2 | EWS тривоги, супутникова верифікація |
+| `critical` | 3 | Slashing, страхові виплати, реанімація екосистеми |
+| `downlink` | 4 | OTA прошивки, команди актуаторів |
+| `default` | 5 | Агрегація, перевірка контрактів, токеноміка |
+| `web3_critical` | 6 | Blockchain confirmation, мінтинг, IoTeX, Chainlink |
+| `web3` | 7 | peaq DID, Celo, Solana, Puro.earth |
+| `web3_low` | 8 | Ethereum L1, KlimaDAO, Hadron, Governance Parameter Sync |
+| `low` | 9 (найнижчий) | Аудит, Filecoin, Streamr |
+
+> **Примітка:** Sidekiq `:strict: true` дренує черги послідовно згори-донизу. Числа — порядок дренування, не ваги.
+
+> ⚠️ **DOC.8 — Cleanup constraint (TelemetryLog):** Будь-який cleanup-воркер на `telemetry_logs` **зобов'язаний** виключати `oracle_status = 'dispatched'`. Ці записи знаходяться в open Chainlink-callback flight; їх видалення зламає `OracleCallbacksController` (RecordNotFound + 5 retry без мінтингу). Канонічне виконання — `InsightGeneratorService.cleanup_old_logs!` (тригериться з `InsightBatchCallbacks` після успішного денного циклу). Не реалізуйте паралельні cleanup-job'и — викликайте сервіс. Cross-ref: [04_01 TelemetryLog model warning](04_01_Data_Models_and_Entities#telemetrylog--сирий-пакет-телеметрії).
+
+> ⚠️ **DOC.10 — Sidekiq Pro shims active (Phase 7 deferred upgrade):** Кодова база викликає `Sidekiq::Batch`, `Sidekiq::Limiter`, `expires_in:`, але ліцензований гем `sidekiq-pro` поки що **не в Gemfile**. `config/initializers/sidekiq_pro.rb` надає no-op shim-и щоб тести й dev-середовище не падали — у production це означає що `on(:success)` колбеки **не спрацьовують**, rate-limiter `web3_rpc 50/sec` **не діє**, а `expires_in: 5.minutes` на uplink-задачах **не TTL-ить** stale jobs. Перед billion-tree запуском треба:
+> 1. Додати `gem "sidekiq-pro", "~> 8.1"` (потребує license token у `BUNDLE_GEMS__CONTRIBSYS__COM`).
+> 2. Видалити shim і замість нього у `sidekiq_pro.rb` зробити `raise "sidekiq-pro required" unless defined?(Sidekiq::Pro)`.
+> 3. Розщепити Sidekiq на 4 процеси з queue-pinning (uplink окремо, web3_* окремо, critical/alerts/downlink окремо, default/low окремо) — single-process × 15 threads не витягне peak ~ N_trees / 3600 jobs/sec.
+> 4. Увімкнути `super_fetch` (zero job-loss на SIGKILL/OOM) для `uplink`, `web3_critical`, `critical`.
+> 5. Увімкнути `reliable_push` у клієнті (захист enqueue-у від Redis failover).
+> 6. Збільшити Redis pool: `pool_size = concurrency + 5` (зараз буфер = 0).
+
+> ✅ **DOC.11 — Cron / partition guardian:** `PartitionMaintenanceWorker` запускається `30 0 * * *` UTC (cron у `config/sidekiq.yml`), створює партиції на поточний + наступний місяць для **4 RANGE-таблиць**: `telemetry_logs`, `gateway_telemetry_logs`, `blockchain_transactions`, `codex_matches` (Phase 4 — Codex Battle Arena). Phase 7 додав `Sentry.capture_exception` у `rescue` блок щоб тиха помилка партиціювання не призвела до `no partition of relation` PostgreSQL крешу 1-го числа місяця. Якщо додаєте нову RANGE-таблицю — внесіть її в `PartitionMaintenanceWorker::PARTITIONED_TABLES` І оновіть `spec/workers/partition_maintenance_worker_spec.rb` (очікуване число OK-ліній = `tables × 2 months`).
+
+---
+
+### 📡 Uplink — Вхідна Телеметрія
+
+#### `UnpackTelemetryWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `uplink` |
+| **Retry** | 3, expires_in: 5 хвилин (Sidekiq Pro) |
+| **Тригер** | CoAP daemon (`lib/daemons/`) при отриманні UDP-пакета |
+| **Вхід** | `encoded_payload` (Base64), `sender_ip` (String), `gateway_uid` (String, опціонально) |
+| **Сервіси** | `TelemetryUnpackerService.call` |
+| **Side Effects** | AES-256-CBC дешифрування (Dual-Key), ActionCable raw hex broadcast, Turbo Stream broadcast `telemetry_feed` |
+
+#### `GatewayTelemetryWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `uplink` |
+| **Retry** | 2, expires_in: 5 хвилин |
+| **Тригер** | `TelemetryUnpackerService` при DID=0x00000000 (Queen sentinel) |
+| **Вхід** | `queen_uid` (String), `stats` (Hash: voltage_mv, temperature_c, cellular_signal_csq) |
+| **Сервіси** | Немає — пряма робота з `Gateway`, `GatewayTelemetryLog` |
+| **Side Effects** | Створює `GatewayTelemetryLog`. Перевіряє `critical_fault?` → `EwsAlert.create!` → (via `after_create_commit` Transactional Outbox) → `AlertNotificationWorker.perform_async`. |
+
+---
+
+### 📢 Alerts — Тривоги та Верифікація
+
+#### `AlertNotificationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `alerts` |
+| **Retry** | 5, expires_in: 5 хвилин |
+| **Тригер** | `EwsAlert.after_create_commit :dispatch_notifications!` (Transactional Outbox — єдиний тригер після PR #226) |
+| **Вхід** | `ews_alert_id` (Integer) |
+| **Сервіси** | — |
+| **Side Effects** | ActionCable broadcast до dashboard. Знаходить stakeholders організації через `.find_each(batch_size: 500)`, збирає args у масив → `Sidekiq::Client.push_bulk("class" => SingleNotificationWorker, "args" => bulk_args)` — один Redis round-trip замість N окремих `LPUSH`. |
+
+> **⚠️ Rate Limiting (Post-TRL 8):** При кластерах з 5000+ стейкхолдерів `push_bulk` створить 5000 `SingleNotificationWorker` джобів, кожен з яких робить HTTP-запит до Twilio/FCM. Це гарантовано призведе до HTTP 429 (Too Many Requests) від провайдерів. **Рішення:** Замість тисяч окремих воркерів, використовувати нативні Bulk API:
+> - **FCM:** Multicast-повідомлення — до 500 device tokens за 1 HTTP-запит (`send_multicast`)
+> - **Twilio:** Notify Service — до 10,000 номерів за 1 API виклик (`create_notification`)
+> - **Батчинг:** `AlertNotificationWorker` має групувати recipients по каналу (`:sms` / `:push`) та відправляти батчами по 500 (FCM) або 10,000 (Twilio), а не делегувати кожне повідомлення окремому воркеру.
+
+#### `SingleNotificationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `alerts` |
+| **Retry** | 5, expires_in: 10 хвилин |
+| **Тригер** | `AlertNotificationWorker` |
+| **Вхід** | `user_id`, `ews_alert_id`, `channel` (`:sms` або `:push`) |
+| **Сервіси** | — (Twilio/FCM стаби) |
+
+#### `DclimateVerificationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `alerts` |
+| **Retry** | 15 (≈ 48+ годин орбітального вікна) |
+| **Тригер** | Sidekiq cron або ручний запуск при fire/drought EwsAlert |
+| **Вхід** | `alert_id` (Integer) |
+| **Сервіси** | `Dclimate::VerificationService.new(alert).perform` |
+| **Side Effects** | При вичерпанні ретраїв: `alert.satellite_status = :inconclusive` (DAO audit). |
+
+> **⚠️ Критична проблема орбітального вікна (Post-TRL 8):** При `severity: :critical` (наприклад, `fire_detected`) чекати 48 годин на прояснення хмар неприпустимо. Якщо dClimate повертає `:obscured_by_clouds` для критичних тривог, воркер не повинен просто йти в retry-sleep.
+>
+> **Рішення — Forester Guild як Fallback Oracle (E.20):** При `severity: :critical` + `:obscured_by_clouds` → миттєво створити `ForestBountyService.create_bounty!(ews_alert, type: :drone_verification)`. Фізичний виліт рейнджера з дроном (Proof-of-Physical-Work) стає **Резервним Оракулом**, який закриває тривогу швидше за супутник. Пріоритет: Post-TRL 6 (E.20 в трекері).
+
+---
+
+#### `ClusterEntropyAnalyzerWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `alerts` |
+| **Retry** | 3 |
+| **Тригер** | Періодичний (рекомендовано: щогодини через Sidekiq cron) |
+| **Вхід** | `cluster_id` (Integer) |
+| **Сервіси** | `SilkenNet::EntropyCalculatorService.call(z_values)` |
+| **Side Effects** | Оновлює `cluster.entropy_score` (денормалізація). При entropy < `CRITICAL_ENTROPY_THRESHOLD` (0.65) створює `EwsAlert` (type: `entropy_anomaly`, severity: `medium`). Redis silence filter: 1 год per cluster. Prometheus gauge: `silkennet_cluster_entropy_score`. Інвалідація кешу `oracle_expected_yield_24h`. |
+| **Примітка** | Аналізує Z-значення за останні 24 години (partition-aware query). Мінімум 30 точок даних для статистичної значущості. Alignment: ЧДТУ task #12 (08_04). Чому Z-value, а не HRNG seed: `chaos_seed` НЕ передається у 21-байтному пакеті (03_01, Phase 2). |
+
+---
+
+### 🚨 Critical — Фінансово Критичні Операції
+
+#### `BurnCarbonTokensWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `critical` |
+| **Retry** | 5 |
+| **Тригер** | `ContractHealthCheckService`, `Dclimate::VerificationService` (fraud), `ContractTerminationService` |
+| **Вхід** | `organization_id`, `naas_contract_id`, `tree_id` (опціонально) |
+| **Сервіси** | `BlockchainBurningService.call` |
+| **Side Effects** | Створює `MaintenanceRecord` (decommissioning). ActionCable + Turbo Stream broadcast. |
+
+#### `InsurancePayoutWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `critical` |
+| **Retry** | 10 |
+| **Тригер** | `Dclimate::VerificationService` (fire_confirmed), cron при triggered insurances |
+| **Вхід** | `insurance_id` (Integer) |
+| **Сервіси** | `Etherisc::ClaimService.new(insurance).claim!` (при `uses_etherisc?`) або `BlockchainMintingService.call` |
+| **Side Effects** | `insurance.pay!`, `BlockchainConfirmationWorker.perform_in(30.seconds, ...)`. Перевіряє супутниковий консенсус (Cosmic Eye guard). |
+
+#### `EcosystemHealingWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `critical` |
+| **Retry** | 3 |
+| **Тригер** | Після закриття `EwsAlert` через `MaintenanceRecord` |
+| **Вхід** | `record_id` (Integer, MaintenanceRecord) |
+| **Сервіси** | — |
+| **Side Effects** | `actuator.mark_idle!` (при repair), `tree.decommission!` (при decommissioning), `tree.declare_deceased!` + `PuroEarthPassportWorker.perform_async` (при biomass_extraction), `alert.resolve!`. |
+
+---
+
+### 📡 Downlink — Команди на Пристрої
+
+#### `ActuatorCommandWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `downlink` |
+| **Retry** | 3 (include `CoapEncryption`) |
+| **Тригер** | `EmergencyResponseService`, `HardwareKeyService` |
+| **Вхід** | `command_id` (Integer), `explicit_key` (hex, опціонально) |
+| **Сервіси** | — |
+| **Side Effects** | CoAP PUT до Queen gateway. `actuator.mark_active!`, `command.acknowledge!`. Планує `ResetActuatorStateWorker.perform_in(duration_seconds, ...)`. При `sidekiq_retries_exhausted`: `command.fail!` + Turbo Stream broadcast помилки. |
+
+#### `OtaTransmissionWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `downlink` |
+| **Retry** | false (самостійна retry-логіка) |
+| **Тригер** | Ручний запуск через API або після OTA mismatch detection |
+| **Вхід** | `queen_uid`, `firmware_type` (`mruby`/`firmware`/`tinyml`/`weights`), `record_id`, `chunk_index` (default 0), `retry_count` (default 0) |
+| **Сервіси** | `OtaPackagerService.prepare(firmware, chunk_size: CHUNK_SIZE, cluster_id: gateway.cluster_id)` |
+| **Side Effects** | CoAP PUT до Queen (AES-256-CBC). Pacing: `perform_in(0.4.seconds, ...)` між чанками. **[FW.23]** Worker завжди форвардить `gateway.cluster_id` (колонка `NOT NULL` у `gateways`), тож `packages` Enumerator автоматично містить 3 HMAC trailer-чанки `[0x9B]` після bytecode; логіка pacing без змін. Queen relay-ює `[0x9B]`-чанки stateless; Soldier верифікує dual-gate перед FLASH write. `total_chunks` worker'а береться з `manifest[:total_packages]` (= bytecode + 3 trailer) і саме за цим лічильником Turbo Stream `OtaProgressBar` рахує процент та переводить шлюз у `:idle` — без фолбеку на `total_chunks` шлюз би "завершив" OTA за 3 чанки до отримання HMAC печатки. При `sidekiq_retries_exhausted`: `gateway.update!(state: :faulty)` — запобігає Gateway stuck у `:updating`. |
+
+#### `ResetActuatorStateWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `downlink` |
+| **Retry** | 3 |
+| **Тригер** | `ActuatorCommandWorker.perform_in(duration_seconds, ...)` |
+| **Вхід** | `command_id` (Integer) |
+| **Сервіси** | — |
+| **Side Effects** | `actuator.mark_idle!`, `command.confirm!`. Turbo Stream broadcast кард актуатора. |
+
+---
+
+### ⚖️ Default — Агрегація та Токеноміка
+
+> ⚠️ **SSOT Note:** `DailyAggregationWorker`, `InsightGeneratorOrchestratorWorker` та `GenerateClusterInsightWorker` використовують чергу `low`, а не `default`. Вони розміщені тут для збереження логічної групи "добовий цикл". Черга вказана коректно в таблицях. `ClusterHealthCheckWorker` та `PartitionMaintenanceWorker` використовують чергу `default` (коректно).
+
+#### `DailyAggregationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `low` |
+| **Retry** | 3, unique_for: 24 години |
+| **Тригер** | Sidekiq cron: щодня 01:00 UTC |
+| **Вхід** | `date_string` (String ISO8601, опціонально — default вчора UTC) |
+| **Сервіси** | `InsightGeneratorOrchestratorWorker.perform_async(target_date.to_s)` |
+| **Side Effects** | → `InsightGeneratorOrchestratorWorker` (batch), який після успіху викликає `InsightBatchCallbacks#on_success` → `ClusterHealthCheckWorker`. При відсутності телеметрії: `EwsAlert` GLOBAL_BLACKOUT для кожного активного кластера — **тільки в будні дні** (`target_date.on_weekday?`); вихідні мовчки ігноруються. |
+
+> **[S6.8] Weekend Telemetry Blackout — обґрунтування поведінки:**
+>
+> Система НЕ генерує GLOBAL_BLACKOUT алерти на вихідних (`Saturday`/`Sunday`). Це by design:
+> 1. **Сезонні паттерни EBFC:** У зимовий період метаболізм дерев знижується, delta_t збільшується, і Soldier може не мати достатньо енергії для TX кожну годину. У вихідні дні зниження телеметрії — очікувана поведінка.
+> 2. **False positive reduction:** Оператори (foresters) не на зміні у вихідні — масові false alarm алерти створюють "alert fatigue" і знижують довіру до EWS системи.
+> 3. **Телеметрія НЕ втрачається:** Пакети від Soldiers/Queens продовжують надходити і обробляються через `UnpackTelemetryWorker` як зазвичай. Лише BLACKOUT-алерт (відсутність даних за весь день) не генерується.
+> 4. **Агрегація продовжується:** Якщо дані ІСНУЮТЬ у вихідні — `InsightGeneratorOrchestratorWorker` запускається нормально. Пропускаються лише blackout-алерти.
+>
+> Код: `app/workers/daily_aggregation_worker.rb:45` — `if target_date.on_weekday?`
+
+#### `InsightGeneratorOrchestratorWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `low` |
+| **Retry** | 3, unique_for: 24 години |
+| **Тригер** | `DailyAggregationWorker` (після перевірки наявності телеметрії) |
+| **Вхід** | `date_string` (String ISO8601, опціонально — default вчора UTC) |
+| **Що робить** | Визначає кластери з даними за день через `InsightGeneratorService#cluster_baselines` (один SQL-запит). Створює `Sidekiq::Batch`, реєструє `InsightBatchCallbacks`, розбиває кластери на чанки по `CLUSTER_BATCH_SIZE = 100` та enqueue `GenerateClusterInsightWorker` для кожного чанку. Ідемпотентність — на рівні child-воркерів (per-cluster delete+insert). |
+| **Side Effects** | Sidekiq Pro Batch → N × `GenerateClusterInsightWorker`. Після успіху всіх чанків: `InsightBatchCallbacks#on_success`. |
+
+#### `GenerateClusterInsightWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `low` |
+| **Retry** | 3 |
+| **Тригер** | `InsightGeneratorOrchestratorWorker` (всередині `Sidekiq::Batch`) |
+| **Вхід** | `cluster_ids` (Array<Integer>), `date_string` (String ISO8601) |
+| **Що робить** | Викликає `InsightGeneratorService#process_cluster_batch(cluster_ids)` — обробляє чанк кластерів: per-cluster delete+insert `AiInsight`, fraud detection, ML-модель, денормалізація `latest_stress_index`. |
+| **Side Effects** | Оновлення `AiInsight`. `AlertDispatchService.create_fraud_alert!` при виявленні фроду. |
+
+#### `InsightBatchCallbacks` _(Sidekiq Batch Callback — not a Worker)_
+
+| Параметр | Значення |
+|----------|----------|
+| **Файл** | `app/callbacks/insight_batch_callbacks.rb` |
+| **Тип** | Sidekiq Pro Batch callback клас (не Worker; живе у `app/callbacks/`, не `app/workers/`) |
+| **Тригер** | `InsightGeneratorOrchestratorWorker` (реєструє через `batch.on(:success, InsightBatchCallbacks, "date" => ...)`) |
+| **`on_success`** | Спрацьовує тільки якщо **всі** `GenerateClusterInsightWorker` jobs завершились успішно. Запускає: 1) `ClusterHealthCheckWorker.perform_async(date_string)` — аудит NaaS-контрактів; 2) `InsightGeneratorService.cleanup_old_logs!` — видаляє `TelemetryLog` старше 7 днів (крім `oracle_status='dispatched'`). |
+
+#### `ClusterHealthCheckWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `default` |
+| **Retry** | 3 |
+| **Тригер** | (1) `InsightBatchCallbacks#on_success` — після успішного завершення всіх `GenerateClusterInsightWorker` чанків (real-time після ≈01:00 UTC batch); (2) Sidekiq cron `0 2 * * *` (`cluster_health_arbitration` у `config/sidekiq.yml`) — захисний fallback, відпрацьовує навіть коли denний batch мав нуль кластерів з даними і callback не спрацював. |
+| **Вхід** | `date_string` (String ISO8601, опціонально). Якщо `nil` — кожен кластер бере `cluster.local_yesterday` (per-tenant timezone). |
+| **Сервіси** | `contract.check_cluster_health!(target_date)` → `ContractHealthCheckService` |
+| **Side Effects** | При healthy → `CeloRewardWorker.perform_async`. При breached → `ContractHealthCheckService` → `BurnCarbonTokensWorker.perform_async`. Оновлює `cluster.health_index`. **⚠️ Double-trigger caveat:** callback + cron можуть викликати worker двічі на день для тих самих кластерів — `recalculate_health_index!` ідемпотентний, але `CeloRewardWorker.perform_async` без advisory lock може відправити cUSD двічі. Захист — на рівні `Celo::CommunityRewardService` (Kredis.lock), див. §10. |
+
+#### `TokenomicsEvaluatorWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `default` |
+| **Retry** | 3, unique_for: 60 хвилин |
+| **Тригер** | Sidekiq cron: щогодини |
+| **Вхід** | — |
+| **Сервіси** | — |
+| **Side Effects** | `Sidekiq::Batch` → `EvaluateTreeBatchWorker` по 1000 гаманців. Callback `TokenomicsBatchCallbacks#on_success`. |
+
+#### `TokenomicsBatchCallbacks` _(Sidekiq Batch Callback — not a Worker)_
+
+| Параметр | Значення |
+|----------|-----------|
+| **Файл** | `app/callbacks/tokenomics_batch_callbacks.rb` |
+| **Тип** | Sidekiq Pro Batch callback клас (не Worker; живе у `app/callbacks/`) |
+| **Тригер** | `TokenomicsEvaluatorWorker` (реєструє через `batch.on(:success, TokenomicsBatchCallbacks, ...)`) |
+| **`on_success`** | Спрацьовує тільки якщо **всі** `EvaluateTreeBatchWorker` jobs завершились успішно. Запускає: `MintCarbonCoinWorker.perform_async` (без аргументів — auto-discovery всіх pending BlockchainTransaction). |
+
+#### `EvaluateTreeBatchWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `default` |
+| **Retry** | 3 |
+| **Тригер** | `TokenomicsEvaluatorWorker` (Sidekiq Pro Batch child) |
+| **Вхід** | `wallet_ids` (Array\<Integer>), `cycle_id` (String UUID) |
+| **Сервіси** | — |
+| **Side Effects** | `wallet.lock_and_mint!(points, threshold)` при `balance >= 10_000`. → `MintCarbonCoinWorker` (implicit через lock_and_mint!). |
+
+#### `PartitionMaintenanceWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `default` |
+| **Retry** | 3 |
+| **Тригер** | Sidekiq cron: щодня (рекомендовано 00:30 UTC, перед `DailyAggregationWorker`) |
+| **Вхід** | — |
+| **Сервіси** | — (пряма робота з `ActiveRecord::Base.connection`) |
+| **Side Effects** | `CREATE TABLE IF NOT EXISTS ... PARTITION OF ...` для таблиць `telemetry_logs`, `gateway_telemetry_logs`, `blockchain_transactions`, `codex_matches` (Codex Phase 4 Battle Arena — додано до `PARTITIONED_TABLES`). Перевіряє та створює партиції для поточного та наступного місяця (формат: `{table}_y{YYYY}m{MM}`). DDL-операція ідемпотентна — повторний запуск безпечний. Phase 7 додав `Sentry.capture_exception` у `rescue` блок щоб тихий збій DDL не призвів до `no partition of relation` на 1-му числі наступного місяця. |
+
+---
+
+### 🔗 Web3 Critical — Часочутливий Блокчейн
+
+#### `BlockchainConfirmationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_critical` |
+| **Retry** | 10, unique_for: 10 хвилин |
+| **Тригер** | `BlockchainMintingService`, `BlockchainBurningService`, `InsurancePayoutWorker`, `ToucanBridgeWorker` |
+| **Вхід** | `tx_hash` (String) |
+| **Сервіси** | — |
+| **Side Effects** | `eth_get_transaction_receipt` (Polygon RPC). При `0x1`: `tx.confirm!`. При revert: `tx.fail!`. Retry при pending (ще в мемпулі). **[MEMPOOL LIMBO GUARD]** `sidekiq_retries_exhausted` handler: при вичерпанні всіх 10 ретраїв (~15-20 хвилин поллінгу) делегує до `MintingRollbackService.call(transactions: BlockchainTransaction.where(tx_hash:, status: :sent))`. Запобігає зависанню транзакцій у статусі `:sent` з замороженим `locked_balance` після потрапляння job у Sidekiq Dead queue. |
+
+#### `MintCarbonCoinWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_critical` |
+| **Retry** | 5 |
+| **Includes** | `Web3CircuitBreaker` — `with_circuit_breaker("polygon_rpc")` |
+| **Тригер** | `OracleCallbacksController#create` (Chainlink DON webhook) або `TokenomicsEvaluatorWorker` (cron fallback) або `TokenomicsBatchCallbacks#on_success` |
+| **Вхід** | `telemetry_log_id` (опціонально), `created_at_iso` (опціонально) |
+| **Сервіси** | `BlockchainMintingService.call_batch` або `.call` |
+| **Side Effects** | При вичерпанні ретраїв: `MintingRollbackService.call` (розблоковує `locked_balance`). |
+
+#### `IotexVerificationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_critical` |
+| **Retry** | 5 |
+| **Includes** | `Web3CircuitBreaker` — `with_circuit_breaker("iotex_w3bstream")` |
+| **Тригер** | `TelemetryUnpackerService` (після `commit_telemetry`) |
+| **Вхід** | `telemetry_log_id`, `created_at_iso` (ISO8601 6 decimals) |
+| **Сервіси** | `Iotex::W3bstreamVerificationService.new(log).verify!` |
+| **Side Effects** | `log.update!(verified_by_iotex: true, zk_proof_ref:)`. → `ChainlinkDispatchWorker.perform_async`. |
+
+#### `ChainlinkDispatchWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_critical` |
+| **Retry** | 5 |
+| **Includes** | `Web3CircuitBreaker` — `with_circuit_breaker("chainlink_functions")` |
+| **Тригер** | `IotexVerificationWorker` |
+| **Вхід** | `telemetry_log_id`, `created_at_iso` |
+| **Сервіси** | `Chainlink::OracleDispatchService.new(log).dispatch!` |
+| **Side Effects** | `log.update!(chainlink_request_id:, oracle_status: "dispatched")`. |
+
+#### `ToucanBridgeWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_critical` |
+| **Retry** | 5 |
+| **Тригер** | Ручний запуск при bridging request |
+| **Вхід** | `blockchain_transaction_id` (Integer), `created_at_iso` (String, ISO 8601, опціонально) |
+| **Сервіси** | `find_blockchain_tx_with_pruning(blockchain_transaction_id, created_at_iso)`, `Toucan::BridgeService.call(blockchain_transaction_id, created_at_iso)` |
+| **Side Effects** | `tx.mark_as_sent!`. `wallet.locked_balance -= locked_points`, `wallet.toucan_bridged_balance += locked_points`. `BlockchainConfirmationWorker.perform_in(30.seconds, ...)`. |
+
+---
+
+### 🌐 Web3 — Стандартні Мультичейн
+
+#### `PeaqRegistrationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3` |
+| **Retry** | 5 |
+| **Тригер** | При реєстрації нового дерева (API або скрипт) |
+| **Вхід** | `tree_id` (Integer) |
+| **Сервіси** | `Peaq::DidRegistryService.new(tree).register!` |
+| **Side Effects** | `tree.update!(peaq_did:)`. Ідемпотентний guard. |
+
+#### `CeloRewardWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3` |
+| **Retry** | 3 |
+| **Includes** | `Web3CircuitBreaker` — `with_circuit_breaker("celo_cusd")` |
+| **Тригер** | `ClusterHealthCheckWorker` (при healthy кластері) |
+| **Вхід** | `cluster_id`, `target_date_string` |
+| **Сервіси** | `Celo::CommunityRewardService.new(cluster, date).reward_community!` |
+
+#### `SolanaMicroRewardWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3` |
+| **Retry** | 3 |
+| **Includes** | `Web3CircuitBreaker` — `with_circuit_breaker("solana_spl")` |
+| **Тригер** | `OracleCallbacksController#create` (Chainlink DON fulfillment callback, при `oracle_status == "fulfilled"`) |
+| **Вхід** | `telemetry_log_id`, `created_at_iso` (опціонально) |
+| **Сервіси** | `Solana::MintingService.new(log).mint_micro_reward!` |
+
+#### `PuroEarthPassportWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3` |
+| **Retry** | 5 |
+| **Тригер** | `EcosystemHealingWorker` при `biomass_extraction` |
+| **Вхід** | `maintenance_record_id` (Integer) |
+| **Сервіси** | Phase 1: `PuroEarth::PassportService.new(payload).anchor!` (on-chain anchoring → Polygon D-MRV Registry). Phase 2: `PuroEarth::RegistryApiService.new(payload, tx_hash:).submit!` (REST API → Puro.earth CORC) |
+| **Side Effects** | `record.update!(biomass_passport_tx_hash: tx_hash)`. `record.update!(puro_earth_corc_ref: corc_ref)` (якщо REST API успішний). `BlockchainConfirmationWorker.perform_in(30.seconds, tx_hash)`. Phase 2 non-blocking: REST API failure не скасовує on-chain anchoring. |
+
+#### `MintBatchCollectorWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3` |
+| **Retry** | 3 |
+| **Lock** | `until_executed` |
+| **Тригер** | Sidekiq cron: `*/5 * * * *` (кожні 5 хвилин) |
+| **Вхід** | — |
+| **Сервіси** | `Treasury::MintBatchCollectorService.call` |
+| **Side Effects** | Збирає pending TX та відправляє через `BlockchainMintingService.call_batch`. Gas savings ~30-40%. |
+
+---
+
+### 💤 Web3 Low — Не Критичний Блокчейн
+
+#### `EthereumAnchorWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_low` |
+| **Retry** | 5, unique_for: 7 днів |
+| **Тригер** | Sidekiq cron: щопонеділка 03:00 UTC |
+| **Вхід** | — |
+| **Сервіси** | `Ethereum::StateAnchorService.new.anchor_to_l1!` |
+
+#### `KlimaRetirementWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_low` |
+| **Retry** | 3 |
+| **Тригер** | Ручний запуск через API (ESG reporting) |
+| **Вхід** | `wallet_id`, `amount` |
+| **Сервіси** | `KlimaDao::RetirementService.new(wallet, amount).retire_carbon!` |
+
+#### `HadronAssetRegistrationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_low` |
+| **Retry** | 5 |
+| **Тригер** | При активації NaasContract |
+| **Вхід** | `naas_contract_id` (Integer) |
+| **Сервіси** | `Polygon::HadronComplianceService.new.register_asset!(naas_contract)` |
+
+#### `TreasuryMonitorWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_low` |
+| **Retry** | 3 |
+| **Lock** | `until_executed` |
+| **Тригер** | Sidekiq cron: `*/15 * * * *` (кожні 15 хвилин) |
+| **Вхід** | — |
+| **Сервіси** | `Treasury::MonitorService.call` |
+| **Side Effects** | Оновлює Prometheus gauges (`ORACLE_BALANCE`, `ORACLE_BALANCE_RATIO`). Створює `EwsAlert` при критичних балансах. Логує `healthy/critical/error` counts. |
+
+#### `Governance::ParameterSyncWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_low` |
+| **Retry** | 3, unique_for: 24 hours |
+| **Тригер** | Sidekiq cron: `30 3 * * *` (щоденно 03:30 UTC) |
+| **Вхід** | — |
+| **Сервіси** | `Eth::Contract` (ProtocolParameters ABI) через `Web3::RpcConnectionPool` |
+| **ENV** | `PROTOCOL_PARAMETERS_CONTRACT_ADDRESS`, `ALCHEMY_POLYGON_RPC_URL` |
+| **Side Effects** | Зчитує 13 on-chain параметрів (8 Lorenz + 3 tokenomics + 2 slashing) з `ProtocolParameters.sol`. Fixed-point conversion (uint256/1e18 → BigDecimal). Порівнює з `SystemParameter` і оновлює змінені (source: `"governance"`, updated_by: `User.oracle_executioner`). Timeout 10s per RPC call. |
+
+---
+
+### 📦 Low — Аудит та Зберігання
+
+#### `AuditLogWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `low` |
+| **Retry** | 3 |
+| **Тригер** | Різні контролери та сервіси (аудит фінансових дій) |
+| **Вхід** | `attrs` (Hash для `AuditLog.create!`) |
+| **Сервіси** | — |
+| **Side Effects** | `AuditLog.create!` → `FilecoinArchiveWorker.perform_async(log.id)`. |
+
+> **🔗 Chain Integrity Invariant (Concurrency Guard).** `chain_hash` будується як SHA-256(previous_chain_hash | chain_payload) — це створює сувору залежність від порядку. Без серіалізації паралельні Sidekiq-потоки можуть прочитати один і той самий `AuditLog.last` для організації і утворити форки ланцюга. **Mitigation у коді** (`app/models/audit_log.rb`, [auditable]):
+> 1. Single-row insert (`AuditLog.create!`): `before_create :compute_chain_hash` бере `pg_advisory_xact_lock(827549841, organization_id)` (transaction-scoped). Lock автоматично знімається при COMMIT/ROLLBACK — не потрібно `lock_release`. Паралельні організації не блокують одна одну (lock keyed на `organization_id`).
+> 2. Bulk insert (`AuditLog.bulk_record!(entries)`): групує entries за `organization_id`, бере той самий advisory lock per org, обчислює послідовно chain_hash для кожного row перед `insert_all`. Один SQL батч, одна транзакція, нульовий fork ризик.
+> 3. Інтеграційна перевірка `AuditLog.verify_chain_integrity(org_id)` доступна для cool-down аудиту й Filecoin verification (`{ valid: false, broken_at: id }` при будь-якому дефекті).
+>
+> **Чому advisory lock, а не `SELECT ... FOR UPDATE` / `Kredis.lock`:** advisory locks PG безкоштовні (in-memory у PG), не вимагають реального рядка-предка (на стадії genesis рядка немає), не залежать від Redis (Kredis fallback на Solid Cache додає latency). Transaction-scoped семантика гарантує авто-релізу при ROLLBACK через Sidekiq retry.
+
+#### `FilecoinArchiveWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `low` |
+| **Retry** | 5 |
+| **Тригер** | `AuditLogWorker` |
+| **Вхід** | `audit_log_id` (Integer) |
+| **Сервіси** | `Filecoin::ArchiveService.new(audit_log).archive!` |
+
+#### `StreamrBroadcastWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `low` |
+| **Retry** | 3 |
+| **Тригер** | `TelemetryUnpackerService` (паралельно) |
+| **Вхід** | `telemetry_log_id`, `created_at_iso` |
+| **Сервіси** | `Streamr::BroadcasterService.new(log).broadcast!` |
+| **Side Effects** | Non-critical: при `BroadcastError` лише логує, не reraise. |
+| **Prometheus** | `STREAMR_BROADCAST_FAILURES_TOTAL.increment` при `BroadcastError` — [E.50] |
+
+---
+
+## 🔄 12. Карта Ланцюгів Викликів (Call Chains)
+
+### ⚡ Real-time Uplink (per CoAP packet)
+
+```
+CoAP UDP (port 5683)
+  └─→ UnpackTelemetryWorker [uplink]
+        ├─→ TelemetryUnpackerService
+        │     ├─→ [SEC.11] resolve (x_prev, y_prev, z_prev):
+        │     │     ├─ warm: prev TelemetryLog.lorenz_state_x/y/z
+        │     │     └─ cold: SilkenNet::SeedDerivation.derive_initial_state(K_seed, epoch_day)
+        │     ├─→ SilkenNet::Attractor.calculate_z_from_state
+        │     │     └─ persist log.lorenz_state_x/y/z + cold_start_flag
+        │     ├─→ AlertDispatchService.analyze_and_trigger!
+        │     │     └─→ EmergencyResponseService.call
+        │     │           └─→ ActuatorCommandWorker [downlink]
+        │     │                 └─→ ResetActuatorStateWorker [downlink]
+        │     ├─→ IotexVerificationWorker [web3_critical]
+        │     │     └─→ Iotex::W3bstreamVerificationService
+        │     │           └─→ ChainlinkDispatchWorker [web3_critical]
+        │     │                 └─→ Chainlink::OracleDispatchService
+        │     │                       [Callback] → MintCarbonCoinWorker [web3_critical]
+        │     │                                       └─→ BlockchainMintingService
+        │     │                                             └─→ BlockchainConfirmationWorker [web3_critical]
+        │     └─→ StreamrBroadcastWorker [low] (non-blocking)
+        └─→ GatewayTelemetryWorker [uplink] (при DID=0x00)
+              └─→ (AlertNotificationWorker [alerts] — через EwsAlert.after_create_commit при critical_fault)
+```
+
+### ⏰ Щоденний Цикл (01:00 UTC)
+
+```
+Sidekiq Cron 01:00 UTC
+  └─→ DailyAggregationWorker [low]
+        └─→ InsightGeneratorOrchestratorWorker [low]
+              ├─→ InsightGeneratorService#cluster_baselines (1 SQL)
+              └─→ Sidekiq::Batch → N × GenerateClusterInsightWorker [low]
+                    └─→ InsightGeneratorService#process_cluster_batch
+                          └─→ AlertDispatchService.create_fraud_alert! (при fraud)
+                    [on_success] InsightBatchCallbacks
+                          ├─→ ClusterHealthCheckWorker [default]
+                          │     ├─→ ContractHealthCheckService
+                          │     ├─→ CeloRewardWorker [web3] (якщо healthy)
+                          │     │     └─→ Celo::CommunityRewardService
+                          │     └─→ BurnCarbonTokensWorker [critical] (якщо breached)
+                          │           └─→ BlockchainBurningService
+                          │                 └─→ BlockchainConfirmationWorker [web3_critical]
+                          └─→ InsightGeneratorService.cleanup_old_logs!
+```
+
+### ⏰ Щогодинний Цикл (Tokenomics)
+
+```
+Sidekiq Cron (кожну годину)
+  └─→ TokenomicsEvaluatorWorker [default]
+        └─→ Sidekiq::Batch → EvaluateTreeBatchWorker [default] ×N
+              └─→ wallet.lock_and_mint!
+                    └─→ MintCarbonCoinWorker [web3_critical]
+                          └─→ BlockchainMintingService
+                                └─→ BlockchainConfirmationWorker
+```
+
+### ⏰ Щотижневий Цикл (Monday 03:00 UTC)
+
+```
+Sidekiq Cron Monday 03:00 UTC
+  └─→ EthereumAnchorWorker [web3_low]
+        └─→ Ethereum::StateAnchorService
+              → SHA256(scc_total + chain_hash + timestamp) → Ethereum L1
+```
+
+### ⏰ Щоденний Цикл Governance Sync (03:30 UTC)
+
+```
+Sidekiq Cron 03:30 UTC (щоденно)
+  └─→ Governance::ParameterSyncWorker [web3_low]
+        └─→ Eth::Contract (ProtocolParameters.sol) via Web3::RpcConnectionPool
+              ├─→ isParameterSet(key) × 13 параметрів (Timeout 10s per call)
+              ├─→ getParameter(key) для встановлених параметрів
+              ├─→ Fixed-point conversion (uint256 / 1e18 → BigDecimal)
+              └─→ SystemParameter.set(key, value, source: "governance")
+```
+
+### ⏰ Цикл Казначейства (кожні 15 хвилин)
+
+```
+Sidekiq Cron */15 * * * *
+  └─→ TreasuryMonitorWorker [web3_low]
+        └─→ Treasury::MonitorService.call
+              ├─→ Polygon: Eth::Client.get_balance (MATIC)
+              ├─→ Solana: Web3::HttpClient.post → getBalance (SOL)
+              ├─→ Celo: Eth::Client.get_balance (CELO)
+              ├─→ Ethereum: Eth::Client.get_balance (ETH)
+              ├─→ Prometheus gauges: ORACLE_BALANCE, ORACLE_BALANCE_RATIO
+              └─→ EwsAlert.create (при balance < threshold)
+```
+
+### ⏰ Цикл Батч-Колектора (кожні 5 хвилин)
+
+```
+Sidekiq Cron */5 * * * *
+  └─→ MintBatchCollectorWorker [web3]
+        └─→ Treasury::MintBatchCollectorService.call
+              ├─→ BlockchainTransaction.where(status: :pending, blockchain_network: "evm")
+              ├─→ Group by token_type (SCC / SFC)
+              ├─→ Partition: urgent (>30 min) vs standard (>=5 batch)
+              └─→ BlockchainMintingService.call_batch(ids) ×N (per 100 batch)
+```
+
+### ⚡ Oracle Callback (Chainlink DON → Workers)
+
+```
+POST /api/v1/oracle_callbacks
+  └─→ OracleCallbacksController#create
+        ├─→ MintCarbonCoinWorker [web3_critical]  (при oracle_status == "fulfilled")
+        │     └─→ BlockchainMintingService
+        │           └─→ BlockchainConfirmationWorker [web3_critical]
+        └─→ SolanaMicroRewardWorker [web3]        (паралельно, той самий callback)
+              └─→ Solana::MintingService
+```
+
+### 🛰️ Страховий Ланцюг (EWS → DIP → Payout)
+
+```
+EwsAlert (fire_detected)
+  └─→ DclimateVerificationWorker [alerts]
+        └─→ Dclimate::VerificationService
+              ├─→ fire_confirmed → InsurancePayoutWorker [critical]
+              │     └─→ (Etherisc DIP) Etherisc::ClaimService → BlockchainConfirmationWorker
+              │     └─→ (Internal) BlockchainMintingService → BlockchainConfirmationWorker
+              └─→ clear_sky_no_fire → BurnCarbonTokensWorker [critical] (fraud slashing)
+```
+
+### 🌉 Toucan Bridge Ланцюг
+
+```
+API request → ToucanBridgeWorker [web3_critical]
+  └─→ Toucan::BridgeService (SCC → TCO2)
+        └─→ BlockchainConfirmationWorker [web3_critical]
+```
+
+### 📦 Audit + Filecoin Ланцюг
+
+```
+Financial action
+  └─→ AuditLogWorker [low]
+        └─→ AuditLog.create!
+              └─→ FilecoinArchiveWorker [low]
+                    └─→ Filecoin::ArchiveService (IPFS CID)
+```
+
+---
+
+## 🌍 13. Зовнішні API Залежності
+
+| Сервіс | Мережа/Протокол | ENV / Credential | Воркер/Сервіс |
+|--------|----------------|-------------------|---------------|
+| **Polygon RPC** (Alchemy) | EVM JSON-RPC | `ALCHEMY_POLYGON_RPC_URL` | BlockchainMintingService, BlockchainBurningService, ChainAuditService, ChainlinkDispatchService, KlimaDao, ToucanBridgeService, PriceOracleService |
+| **Ethereum L1 RPC** | EVM JSON-RPC | `ALCHEMY_ETHEREUM_RPC_URL` | StateAnchorService |
+| **Solana RPC** | JSON-RPC 2.0 | `SOLANA_RPC_URL`, `SOLANA_WALLET_KEYPAIR` (mandatory), `SOLANA_FEE_PAYER_PUBKEY`, `SOLANA_FEE_PAYER_TOKEN_ACCOUNT`, `SOLANA_USDC_MINT_ADDRESS` | Solana::MintingService |
+| **Celo RPC** | EVM JSON-RPC | `CELO_RPC_URL` (primary) + опц. `CELO_RPC_URL_FALLBACK_1`, `CELO_RPC_URL_FALLBACK_2` (E.49 cascade через `Web3::ResilientClient`) | Celo::CommunityRewardService, MintingRollbackService |
+| **IoTeX W3bstream** | HTTPS REST | `iotex_w3bstream_url`, `iotex_api_key` | Iotex::W3bstreamVerificationService |
+| **peaq Network** | HTTPS REST | `peaq_node_url`, `peaq_signing_key` | Peaq::DidRegistryService |
+| **Chainlink Functions** | On-chain (Polygon) | `CHAINLINK_FUNCTIONS_ROUTER`, `CHAINLINK_SUBSCRIPTION_ID` | Chainlink::OracleDispatchService |
+| **dClimate API** | HTTPS REST | `DCLIMATE_BASE_URL` (default: `https://api.dclimate.net`), `DCLIMATE_FIRMS_DATASET` (default: `firms_nrt_global-area_v2`), `Rails.credentials.dclimate.api_key` (Bearer) | Dclimate::VerificationService |
+| **Streamr Network** | HTTPS REST | `streamr_stream_id`, `streamr_api_key` | Streamr::BroadcasterService |
+| **Filecoin/IPFS** (Pinata) | HTTPS REST | `filecoin_api_key` / `FILECOIN_PINNING_API_URL` | Filecoin::ArchiveService, VerificationService |
+| **The Graph** | GraphQL | `the_graph_api_url` | TheGraph::QueryService |
+| **Polygon Hadron** | HTTPS REST | `hadron_api_key` / `HADRON_API_URL` | Polygon::HadronComplianceService |
+| **Etherisc DIP** | On-chain (Polygon) | `ETHERISC_DIP_CONTRACT_ADDRESS` | Etherisc::ClaimService |
+| **Puro.earth D-MRV Registry** | On-chain (Polygon) + HTTPS REST | `PURO_EARTH_REGISTRY_CONTRACT_ADDRESS`, `ORACLE_PRIVATE_KEY` (on-chain); `PURO_EARTH_API_URL` (default: `https://api.puro.earth`), `Rails.credentials.puro_earth.api_key` або `PURO_EARTH_API_KEY` (REST) | PuroEarth::PassportService, PuroEarth::RegistryApiService |
+| **KlimaDAO** | On-chain (Polygon) | `KLIMA_RETIREMENT_CONTRACT` | KlimaDao::RetirementService |
+| **Toucan Protocol** | On-chain (Polygon) | `TOUCAN_BRIDGE_CONTRACT_ADDRESS` | Toucan::BridgeService |
+| **Uniswap V3 Quoter** | On-chain (Polygon) | `POLYGON_RPC_URL` | PriceOracleService |
+| **CoAP Gateway** | CoAP/UDP | `gateway.ip_address` (dynamic) | ActuatorCommandWorker, OtaTransmissionWorker |
+
+---
+
+## 🧭 13b. SSOT Drift Register (Doc ↔ Code Sync)
+
+> **Принцип:** Цей документ — SSOT. Тобто:
+> - якщо **код випередив документ** — оновлюємо документ (тут, у `04_02`) щоб реальність відображалася;
+> - якщо **документ випередив код** — створюємо/оновлюємо запис у `docs/00_08_Action_Plan_Tracker` як невиконану задачу;
+> - якщо **нема ні там, ні там** — приймаємо рішення (потрібне → реєструємо в `00_08`; не потрібне → видаляємо плани з `04_02`).
+>
+> Цей реєстр фіксує **відомі divergence-точки** та їх статус. Періодичний аудит — кожен Cool-down цикл Shape Up (`00_05`).
+
+| Дата | Зона | Тип drift | Що зроблено | Cross-ref |
+|------|------|-----------|-------------|-----------|
+| 2026-05-12 | `Security::WeakKeyDetector` + `master_key_strength_check.rb` initializer | Code ahead of doc (були в `00_08`/`03_05`, але §8 04_02 їх не описувала) | Додано в §8 (renamed → "Hardware, IoT & Security") | [SEC.9](00_08_Action_Plan_Tracker), [03_05 §3.1а](03_05_Hardware_Symmetric_Crypto_and_Security) |
+| 2026-05-12 | `Celo::CommunityRewardService` RPC fallback cascade | Code matched doc (E.49 синхронно виконано: код + 04_02 + .env.example + 00_08) | `RPC_FALLBACK_ENV_KEYS` додано, External API row оновлено | [E.49](00_08_Action_Plan_Tracker) |
+| 2026-05-12 | `MintingRollbackService` (Celo branch) | Code bug + doc gap (fallback указував на polygon-rpc.com для Celo TX) | Виправлено per-chain dispatch; doc оновлено | [E.49](00_08_Action_Plan_Tracker) |
+| 2026-05-12 | `MintBatchCollectorWorker` секція | Doc misplacement (queue `web3` був у "💤 Web3 Low") | Перенесено у "🌐 Web3 — Стандартні Мультичейн" | §11 |
+| 2026-05-12 | `ClusterHealthCheckWorker` heading | Doc structure bug (таблиця без `####` заголовка) | Додано `#### ClusterHealthCheckWorker` | §11 |
+| 2026-05-18 | `MintingRollbackService#fetch_evm_transaction_receipt` | **Code bug — double-spend hole.** Сервіс читав `receipt["status"]` напряму, тоді як eth gem 0.5.x повертає wrapped JSON-RPC envelope (`{"result":{"status":…}}`) → всі confirmed/pending транзакції класифікувались як `:reverted`, кошти розблоковувались поверх вже-надісланого on-chain mint'у. Spec фіксував саме хибну flat-форму, тож регрес не світився у CI. | Витягнуто `classify_evm_receipt(envelope)` — приймає обидві форми (production wrapped + legacy flat); додано 4 нові spec example у `describe "JSON-RPC envelope shape (real eth gem 0.5.x)"`; запис у §4 оновлено. | §4 MintingRollbackService; `spec/services/minting_rollback_service_spec.rb` |
+| 2026-05-18 | `SilkenNet::SeedDerivation` API назви | Doc-ahead-of-code: doc посилався на `derive_initial_state`, `bytes_to_signed_unit_float`, keyword-args `derive_seed(device_uid:)` — у коді реально `initial_state`, `signed_unit_float`, позиційний `derive_seed(device_uid)`. | Назви, повернений тип (`derive_seed → 64-char HEX`) та сигнатура виправлені у §3; згадки у `Attractor` (cold-start) теж оновлено. | §3 SilkenNet::SeedDerivation / Attractor |
+| 2026-05-18 | `Ethereum::StateAnchorService.generate_state_root` формула | Code ahead of doc (E.53 SFC supply + E.54 active_tree_count): код хешує 5 компонентів і обгорнутий у REPEATABLE READ, doc показував стару 3-компонентну формулу й не згадував double-anchor guard / pending-resume. | §10 переписано: повний 5-компонентний SHA-256, snapshot isolation, double-anchor guard, timeout-as-pending recovery; `EthereumAnchor#verify_state_root` зафіксовано як SSOT-метод верифікації. | §10 Ethereum::StateAnchorService |
+| 2026-05-18 | `PartitionMaintenanceWorker::PARTITIONED_TABLES` | Code ahead of doc: код тримає 4 RANGE-таблиці (включно з `codex_matches` Phase 4), doc перераховував 3. | §11 оновлено: `codex_matches` додано до списку; згадано Sentry rescue. | §11 PartitionMaintenanceWorker (узгоджено з DOC.11) |
+| 2026-05-18 | `OtaTransmissionWorker` cluster_id forwarding | **Code bug + doc drift — FW.23 HMAC trailer був ВИМКНЕНИЙ у проді.** Doc обіцяв `OtaPackagerService.prepare(firmware, cluster_id: cluster.id)`, але worker викликав `prepare(firmware_obj, chunk_size: CHUNK_SIZE)` без `cluster_id:`, тож `hmac_enabled?` повертав false → жодного `0x9B` трейлеру → Soldier dual-gate не мав HMAC печатки для верифікації → tampered/replayed OTA байткод проходив. `total_chunks` зчитувався з `manifest[:total_chunks]` (bytecode-only) замість `total_packages` (bytecode + 3 trailer), тож при міграції на signed-stream шлюз би переходив у `:idle` на 3 чанки раніше HMAC seal'у. | Worker передає `cluster_id: gateway.cluster_id` (NOT NULL у схемі) + читає `total_packages \|\| total_chunks`; spec має 2 нові examples у `describe "[FW.23] HMAC trailer cluster_id forwarding"`; doc оновлено. | `app/workers/ota_transmission_worker.rb`; `spec/workers/ota_transmission_worker_spec.rb`; §11 OtaTransmissionWorker |
+| 2026-05-18 | `ClusterHealthCheckWorker` double-trigger → подвійна cUSD виплата | **Code bug** — `config/sidekiq.yml` має `cluster_health_arbitration` cron на 02:00 UTC, і ТА сама job ставиться через `InsightBatchCallbacks#on_success` після 01:00 батчу. Worker (`recalculate_health_index!`) ідемпотентний, але `CeloRewardWorker.perform_async(cluster_id, date)` без guard'у; `Celo::CommunityRewardService.reward_community!` тримав лише `Kredis.lock(lock:web3:oracle:<address>)` — це серіалізує усі Celo TX'и, не дедуплікує `(cluster, date)`. Здоровий кластер отримував 10 cUSD на день замість 5. | Додано `reward_already_sent?` guard у `Celo::CommunityRewardService` — перевіряє `BlockchainTransaction.where(sourceable: cluster, token_type: :cusd, status: [:sent, :confirmed, :processing], created_at: target_date.beginning_of_day...+1.day).exists?`; failed/manual_review TX'и НЕ блокують admin retry. Spec має 2 нові examples (skip on existing, retry on failed). Doc для `ClusterHealthCheckWorker` оновлено — обидва тригери задокументовані з посиланням на guard. | §11 `ClusterHealthCheckWorker`; `app/services/celo/community_reward_service.rb`; `spec/services/celo/community_reward_service_spec.rb` |
+| 2026-05-29 | `ContractHealthCheckService` / `BlockchainBurningService` slashing path | **Doc-ahead + financial-safety bug (open).** `00_01 §6.2` стверджує, що `BlockchainBurningService` перевіряє `cause_classification` перед `slash()`, і специфікує формулу `damage_ratio^1.3 × min(penalty_factor,2.0)`. Реальність коду: (1) `cause_classification` **не існує ніде** (grep → 0) — немає A/B/C routing; (2) `BlockchainBurningService` палить **лінійно** `total_minted × calculate_damage_ratio` без penalty_factor/GAMMA; (3) `ContractHealthCheckService#perform` слешить на `daily_insights.empty?` (коментар: «Starlink-блекаут») та `stress_index>=0.83` → force-majeure comms-loss = незворотний burn інвесторських токенів, класифікований як ніщо. | **Не виправлено цією зміною** (незворотна фінансова логіка → DAO/founder-go). Зафіксовано принцип: `00_01 §6.5` (correlated comms-loss guard) + §6.6. Fix tracked: `00_08` SLASH-1. | `00_01 §6.2/§6.5`; `00_08` SLASH-1; `contract_health_check_service.rb`, `blockchain_burning_service.rb` |
+| — (відкрите) | `ClusterEntropyAnalyzerWorker` cron | Doc-only feature: §11 каже "Sidekiq cron, щогодини", але у `config/sidekiq.yml` запису немає, і жоден інший шлях не викликає воркер (єдина згадка поза тестами — коментар у `prometheus.rb`). Без cron `silkennet_cluster_entropy_score` gauge ніколи не оновлюється → entropy_anomaly алерти не спрацьовують. | Не виправлено цією зміною: воркер приймає `cluster_id` — для cron потрібен окремий orchestrator-воркер що проходить `Cluster.find_each` і фан-аутить через `perform_async`. Залишається на reviewer'а як окремий PR. | §11 `ClusterEntropyAnalyzerWorker` |
+| — (відкрите) | `InsurancePayoutWorker` сweep cron | Doc-only feature: §11 каже "cron при triggered insurances", але у `config/sidekiq.yml` запису немає. Якщо `Dclimate::VerificationService` enqueue впав, або всі 10 retry вичерпались, страховка лишається у `:triggered` назавжди — кошти у DAO Treasury не доходять до постраждалої організації. | Не виправлено цією зміною: треба окремий sweep-worker, що бере `ParametricInsurance.status_triggered` і робить `perform_async(id)`. Залишається на reviewer'а як окремий PR. | §11 `InsurancePayoutWorker` |
+| — (відкрите) | Forester Guild / Cross-Registry / Federated Learning | Doc-only "Planned" — в коді **відсутні**; статус нормальний (Post-TRL 6/7) | Зберігати як design RFC; не маркувати code drift | §"Planned" |
+
+### Як додавати нові записи
+
+1. Виявили divergence (наприклад, нову константу, новий guard clause, новий ENV у коді який не описаний тут) — додайте рядок у таблицю з датою.
+2. Якщо drift вимагає коду — заведіть запис у `docs/00_08` з тим самим UID (`E.NN` / `SEC.NN` / `S6.NN`) і посиланням сюди.
+3. Drift register **не замінює** оновлення відповідної секції — обидва місця мають бути синхронізовані.
+
+> **Anti-pattern:** "Тимчасово впишу у 04_02, а виправлю код пізніше". Якщо завдання потребує > 1 PR — заведіть `00_08` запис, не блюрте тут.
+
+---
+
+## 🌲 Planned: Forester Guild — Proof-of-Physical-Work (Міністерство Праці)
+
+> **Нотатка N14 інтегрована (Сесія 3).** Відсутній модуль: хто фізично вкручує анкери, міняє обладнання, реагує на EWS-тривоги?
+
+### Проблема
+
+Gaia 2.0 має бездоганну цифрову державу (фінанси, суди, екологія, ідентифікація). Але хто виконує **фізичну** роботу?
+
+- Хто монтує нові анкери?
+- Хто замінює батарею у Queen після зимового дефіциту?
+- Хто виїжджає на місце при `EwsAlert` severity = critical?
+
+Поточно: `MaintenanceRecord` — лише лог. Немає системи призначення задач, немає оплати, немає верифікації виконання.
+
+### Архітектура Forester Guild
+
+```
+EwsAlert (critical/high severity)
+        │
+        ▼
+ForestBountyService.create_bounty!(ews_alert)
+        │ on-chain: SmartContract Bounty (USDC на Polygon)
+        ▼
+LocalRanger receives SingleNotificationWorker (SMS/Telegram)
+        │
+        │ Ranger виїжджає → виконує роботу → GPS-позначка
+        ▼
+ForestBountyService.claim_bounty!(ranger_id, proof)
+        │ proof: фото + GPS + timestamp (IPFS hash)
+        ▼
+MaintenanceRecord.create! (з proof_cid + bounty_tx_hash)
+        │
+        ▼
+USDC transferred → Ranger wallet (Polygon)
+        │
+        ▼
+FilecoinArchiveWorker → immutable proof archive
+```
+
+**Нові компоненти:**
+
+| Компонент | Тип | Призначення |
+|-----------|-----|------------|
+| `ForestBountyService` | Service | Створення/закриття bounty задач для лісників |
+| `ForestBountyWorker` | Worker (`alerts` queue) | Асинхронне створення on-chain bounty при EwsAlert |
+| `ProofOfPhysicalWork` | Model | Зберігає: фото, GPS, timestamp, IPFS CID, ranger_id |
+| `ForesterGuild` | Model | Реєстр верифікованих лісників з рейтингом |
+| `BountySmartContract.sol` | Solidity | USDC bounty lock/release з time-based expiry |
+
+**Інтеграція з існуючими моделями:**
+- `MaintenanceRecord` отримує нові поля: `bounty_tx_hash`, `proof_cid`, `ranger_id`, `payout_amount_usdc`
+- `EwsAlert` отримує: `bounty_id`, `bounty_status` (open/claimed/expired)
+
+**Пріоритет:** Post-TRL 6. Не блокує прототип.
+
+### Архітектурний дизайн: Task Assignment Algorithm 🤖 (S6.10)
+
+> **Cross-ref:** [00_08 S6.10](00_08_Action_Plan_Tracker), [00_08 E.20](00_08_Action_Plan_Tracker), [00_08 E.34](00_08_Action_Plan_Tracker) (dClimate fallback → Forester Guild).
+
+Workflow вище показує **створення** bounty та **claim**, але **алгоритм матчингу ranger↔bounty** і пріоритезація не визначені. Без цього система деградує до first-come-first-served race (далекий ranger може вкрасти bounty у локального) або silent expiry (життєво-критична `EwsAlert :critical` залишається без виконавця, бо нікому не повідомили). Цей розділ закриває S6.10.
+
+#### Етап 1 — Bounty Creation (з `EwsAlert`)
+
+`ForestBountyService.create_bounty!(ews_alert, type:)` створює `Bounty` запис з полями:
+
+| Поле | Тип | Призначення |
+|------|-----|-------------|
+| `ews_alert_id` | FK | Зв'язок з тригерною тривогою |
+| `geo_location` | PostGIS POINT | Координати дерева/Queen (для distance scoring) |
+| `severity` | enum | `:critical` (час життя 6 год) / `:high` (24 год) / `:medium` (72 год) / `:low` (7 днів) |
+| `task_type` | enum | `:fire_response` / `:drone_verification` / `:hardware_replacement` / `:vandalism_inspection` / `:routine_maintenance` |
+| `payout_usdc_cents` | bigint | Розмір винагороди (пов'язано з `severity` + `task_type` через `BountyPricingService`) |
+| `required_skills` | array<enum> | `[:drone_pilot, :climbing, :electronics, :firefighting]` — capability bitmap |
+| `required_certifications` | array<string> | `["EWS_RESPONSE_L1", "DRONE_FAA_PART107"]` (cross-ref `Forester#certifications`) |
+| `expires_at` | timestamp | `created_at + severity_ttl(severity)` |
+| `state` | AASM | `pending → assigned → in_progress → submitted → verified → paid` (або `expired/disputed`) |
+| `assigned_ranger_id` | FK nullable | Заповнюється після матчингу (Етап 3) |
+| `assignment_attempt` | int | Лічильник fallback-розширень радіусу (Етап 4) |
+
+#### Етап 2 — Candidate Pool (фільтрація)
+
+`BountyAssignmentService.candidates(bounty)` повертає ranked-list `Forester` записів, **відфільтрованих** за наступними hard constraints:
+
+```
+candidates = Forester.active
+                     .verified                      # KYC через Hadron pipeline
+                     .with_capabilities(bounty.required_skills)
+                     .with_certifications(bounty.required_certifications)
+                     .within_radius(bounty.geo_location, max_radius_km(bounty.severity))
+                     .not_currently_busy            # ranger без open assigned bounty
+                     .not_blacklisted_for(bounty.ews_alert.tree.cluster)
+```
+
+`max_radius_km(severity)` — escalation-friendly:
+
+| Severity | Початковий радіус | Експонентне розширення (Етап 4) |
+|----------|-------------------|----------------------------------|
+| `:critical` | 25 км | 50 → 100 → unlimited (через 30 хв each) |
+| `:high` | 50 км | 100 → 200 → unlimited (через 2 год each) |
+| `:medium` | 100 км | 200 → unlimited (через 12 год each) |
+| `:low` | 200 км | unlimited після 24 год |
+
+#### Етап 3 — Scoring & Ranking (matching algorithm)
+
+Кожен candidate отримує **composite score** ∈ [0, 1]:
+
+```
+score(ranger, bounty) =
+    0.40 × distance_score(ranger.last_known_location, bounty.geo_location)
+  + 0.25 × reputation_score(ranger.success_rate, ranger.completed_count)
+  + 0.20 × responsiveness_score(ranger.median_ack_time_minutes)
+  + 0.10 × specialization_match(ranger.preferred_task_types, bounty.task_type)
+  + 0.05 × cluster_familiarity(ranger.cluster_history, bounty.ews_alert.tree.cluster)
+```
+
+де:
+
+- `distance_score = max(0, 1 - distance_km / max_radius_km)` (haversine + PostGIS `ST_Distance_Sphere`)
+- `reputation_score = success_rate × log10(completed_count + 1) / log10(101)` (Wilson score lower bound для bounty count < 30 — захист від "lucky beginner"-overweight)
+- `responsiveness_score = exp(-median_ack_time_minutes / 30)` (швидкість реакції на попередні bounty notifications)
+- `specialization_match = 1.0` якщо ranger робив >5 bounty цього task_type, 0.5 якщо 1-5, 0.0 якщо 0
+- `cluster_familiarity = 1.0` якщо ranger робив >3 bounty у тому ж `Cluster`, 0.5 — у сусідньому, 0.0 — нове місце
+
+Ваги (`0.40 / 0.25 / 0.20 / 0.10 / 0.05`) — стартові, налаштовуються через `SystemParameter(:forester_assignment_weights, ...)` (динамічно через `BIZ.4` DAO Governance, не hardcoded).
+
+#### Етап 4 — Notification Cascade (escalation)
+
+```
+ForestBountyService.assign_and_notify!(bounty):
+  candidates = BountyAssignmentService.candidates(bounty).rank_by_score
+  top_n = candidates.first(N_for_severity(bounty.severity))
+                                              # critical=1, high=3, medium=5, low=10
+
+  if top_n.empty?
+    bounty.escalate!                          # експонентне розширення радіусу
+    ForestBountyExpansionWorker.perform_in(retry_delay(bounty), bounty.id)
+    return
+  end
+
+  if bounty.severity == :critical
+    # Single best ranger — exclusive lock на 10 хвилин
+    bounty.assign_to!(top_n.first, exclusive_until: 10.minutes.from_now)
+    SinglePushNotificationWorker.perform_async(top_n.first.id, bounty.id, :urgent)
+  else
+    # Top-N notification — first to claim wins
+    bounty.offer_to!(top_n)                   # state: pending → offered
+    top_n.each do |ranger|
+      SinglePushNotificationWorker.perform_async(ranger.id, bounty.id, :standard)
+    end
+  end
+```
+
+**Escalation тригери (через `ForestBountyExpansionWorker`):**
+
+| Подія | Дія |
+|-------|-----|
+| Top-1 critical не ack'нув за 10 хв | Розблокувати exclusive lock, escalate radius, повторно запустити assignment |
+| Top-N standard ніхто не claim'ив за 30 хв | Escalate radius, повторно notify (з fresh top-N) |
+| Bounty досягло `expires_at` | Залежно від severity: critical → SMS-fallback на регіонального координатора + emergency dispatcher webhook (E.34); інші → fail з notification до `EwsAlert.user` |
+
+#### Етап 5 — Conflict Resolution (race condition при concurrent claim)
+
+При `severity ≠ :critical` Top-N rangers отримують одночасну notification → race на `claim_bounty!`. Pessimistic-lock на DB рівні:
+
+```ruby
+# ForestBountyService.claim_bounty!(bounty_id, ranger_id, gps_proof)
+ActiveRecord::Base.transaction do
+  bounty = Bounty.lock("FOR UPDATE NOWAIT").find(bounty_id)
+  raise BountyAlreadyClaimedError if bounty.state != "offered"
+  raise BountyExpiredError if bounty.expired?
+  raise UnauthorizedClaimError unless bounty.offered_to?(ranger_id)
+
+  bounty.assign_to!(ranger_id, exclusive_until: nil)
+  bounty.start_in_progress!(gps_check_in: gps_proof)
+end
+```
+
+`NOWAIT` гарантує: лузер race миттєво отримає `LockWaitTimeout` → конвертується у `BountyAlreadyClaimedError` з friendly UI message «Цю задачу щойно взяв інший ranger» (без блокування Sidekiq worker'а на DB lock).
+
+#### Етап 6 — Verification & Payout
+
+`ForestBountyService.verify_and_payout!(bounty)`:
+
+1. **Submission validation:** `proof_cid` (IPFS) існує + GPS-точка у радіусі 100 м від `bounty.geo_location` + `submitted_at <= expires_at + 1.hour` grace
+2. **EXIF/timestamp check:** Photo metadata не tampered (cross-ref `EXIF::ProofValidator` — окремий сервіс)
+3. **Optional second-pair-of-eyes** (для `:critical` payouts > $100): manual review forester admin + PostgreSQL row-level lock
+4. **On-chain payout:** `BlockchainTransaction(:pending)` → `PolygonUsdcTransferWorker` (queue: `web3`) → ranger wallet
+5. **`MaintenanceRecord.create!(bounty_tx_hash:, proof_cid:, ranger_id:, payout_amount_usdc:)`** — закриває цикл (cross-ref існуюча `MaintenanceRecord` модель)
+6. **`FilecoinArchiveWorker`** для immutable proof archive
+7. **Reputation update:** `ranger.update!(success_rate: ..., completed_count: ..., median_ack_time_minutes: ...)` — feedback в Етап 3 scoring
+
+#### Crash Recovery & Idempotency
+
+| Сценарій | Recovery |
+|----------|----------|
+| Ranger не submit'нув до `expires_at + grace` | `BountyExpirationSweepWorker` (cron 5 хв) → state = expired → reputation penalty + re-assign до наступного top-N |
+| Backend crash між `claim_bounty!` та `start_in_progress!` | Sidekiq retry → AASM ідемпотентний (re-applies same transition); Pessimistic lock не утримується між requests |
+| Подвійний payout (race у Етапі 6) | `BlockchainTransaction(unique_constraint: bounty_id)` + `MintingRollbackService` гарантує single-shot payout (cross-ref §4.2.2 BlockchainMintingService) |
+| Ranger підтримує kill switch (екстрена відмова) | `bounty.abandon!(ranger_id, reason)` → reputation penalty залежно від `severity` × `time_since_assigned` → re-assign до next top-N |
+
+#### Anti-Gaming & Sybil Resistance
+
+- **KYC через Hadron** (`Wallet#hadron_kyc_status == "approved"`) — обов'язкова попередня умова для `Forester#verified`
+- **Geo-staking:** ranger ставить депозит (refundable USDC) пропорційний радіусу свого operating area; reputation penalty списується з depo, при exhaustion → `Forester#suspended`
+- **Cluster blacklist:** `Cluster.exclude_forester!(ranger_id, reason)` — тривалий бан з конкретного кластера (наприклад, після проваленої verification або disputed proof)
+- **Captcha-style on-site challenges (Post-TRL 7):** для drone_verification — система генерує специфічну фото-pose-check (наприклад, "сфотографуй конкретний QR на анкері + ваше обличчя"), щоб ускладнити proof-replay attacks
+
+#### Інтеграція з dClimate Fallback (E.34)
+
+При `EwsAlert :critical` + `:obscured_by_clouds` (супутник не може verify) — `ForestBountyService.create_bounty!(ews_alert, type: :drone_verification)` стає **Резервним Оракулом**: ranger летить з дроном, фотографує/знімає відео, IPFS upload → `EwsAlert.resolve_via_bounty!(bounty)` закриває тривогу швидше за наступний clear satellite pass (24-48 год).
+
+---
+
+## 🌍 Planned: Cross-Registry API (Міністерство Закордонних Справ)
+
+> **Нотатка N15 інтегрована (Сесія 3).** Як SCC-токен буде визнаний у "старому світі" — Verra, Gold Standard, ООН?
+
+### Проблема
+
+Gaia 2.0 — ідеальна суверенна держава. Але вона ізольована. Корпоративний покупець карбон-кредитів не може використати SCC для звіту за стандартами:
+- **Verra VCS** (найбільший реєстр добровільних вуглецевих кредитів)
+- **Gold Standard** (фокус на SDGs)
+- **UNFCCC CDM** (Кіотський протокол / Паризька угода)
+
+### Архітектура Cross-Registry Export
+
+```
+AuditLog (щоденний snapshot)
+        │
+        ▼
+CrossRegistryExportService.call(format: :verra)
+        │ Перетворює Silken Net дані у стандарт реєстру
+        ▼
+Verra Registry XML / Gold Standard JSON / UNFCCC CDM format
+        │
+        ▼
+FilecoinArchiveWorker → IPFS hash (незмінний архів)
+        │
+        ▼
+VerraApiClient.submit_mrvr(xml_payload)  # MRV Report
+        │ або ручний upload через portal
+        ▼
+Verra визнає SCC → Carbon Credit Certificate
+```
+
+**Нові компоненти:**
+
+| Компонент | Тип | Призначення |
+|-----------|-----|------------|
+| `CrossRegistryExportService` | Service | Трансформація AuditLog у Verra/GS/UNFCCC формат |
+| `Verra::ApiClient` | Service | HTTP-клієнт до Verra Registry API |
+| `GoldStandard::ApiClient` | Service | HTTP-клієнт до Gold Standard API |
+| `CrossRegistryExportWorker` | Worker (`web3_low` queue) | Щомісячний автоматичний export |
+
+**MRV Report структура (Verra VCS):**
+```json
+{
+  "project_id": "silken-net-cherkasy-forest",
+  "monitoring_period": { "start": "2026-01-01", "end": "2026-03-31" },
+  "trees_monitored": 5000,
+  "biomass_growth_kg": 125000,
+  "carbon_sequestered_tonnes": 62.5,
+  "verification_method": "IoTeX_ZK_proof + peaq_DID + Ethereum_L1_anchor",
+  "blockchain_proof": "0x...",
+  "ipfs_archive": "bafybeig..."
+}
+```
+
+**Пріоритет:** Post-TRL 7. Критично для institutional sales. Не блокує прототип.
+
+---
+
+## 🧠 Planned: Federated Learning Loop (Міністерство Освіти)
+
+> **Нотатка N16 інтегрована (Сесія 3).** Поточна TinyML-модель тренується вручну через Rake-таску. Вона статична.
+
+### Проблема
+
+`silken_forest.marshal` — поточна ML-модель для `InsightGeneratorService`. Вона:
+- Тренується вручну командою `rake ml:train`
+- Не оновлюється автоматично при появі нових підтверджених даних
+- Не враховує сезонні зміни та нові патерни (нові шкідники, нові типи стресу)
+
+### Архітектура Federated Learning Loop
+
+```
+Щомісячний тригер (FederatedLearningWorker, cron: 1st of month, 04:00 UTC)
+        │
+        ▼
+Зібрати нові "чорні дані" за місяць:
+  - MaintenanceRecord (підтверджені патрульними аномалії)
+  - EwsAlert з resolution = "confirmed"
+  - TelemetryLog з відомим ground truth
+        │
+        ▼
+FederatedTrainingService.train(new_samples)
+  - Завантажує поточний silken_forest.marshal
+  - Донавчання на нових даних (incremental fit)
+  - Генерує новий marshal файл
+        │
+        ▼
+ModelValidationService.validate(new_model, test_set)
+  - Точність на тестовій вибірці > поточна? → proceed
+  - Якщо ні → discard, keep old model
+        │
+        ▼
+ActiveStorage: зберегти новий marshal як TinyMlModel.binary_payload
+OtaTransmissionWorker → OTA broadcast нової моделі на STM32-вузли
+AuditLogWorker → запис факту оновлення моделі
+```
+
+**Нові компоненти:**
+
+| Компонент | Тип | Призначення |
+|-----------|-----|------------|
+| `FederatedLearningWorker` | Worker (`low` queue) | Щомісячний цикл перенавчання |
+| `FederatedTrainingService` | Service | Incremental ML-тренування на нових підтверджених даних |
+| `ModelValidationService` | Service | A/B тест нової моделі vs поточної на holdout set |
+| `ModelAuditRecord` | Model | Лог кожного оновлення моделі (версія, точність, timestamp, deployer) |
+
+**Безпека:**
+- SHA256-хеш нового marshal файлу перевіряється перед OTA-розсилкою
+- `TinyMlModel.checksum` порівнюється на Soldier після отримання OTA
+- Rollback: якщо нова модель видає >5% false positives за тиждень → auto-revert до попередньої
+
+**Пріоритет:** Post-TRL 7. Не блокує прототип.
+
+---
+
+## Додаткові Матеріали
+
+### Математичні Модулі — Формальний Опис
+
+#### `SilkenNet::Attractor` — Атрактор Лоренца
+
+Система диференціальних рівнянь:
+
+$$\begin{cases} \dot{x} = \sigma(y - x) \\ \dot{y} = x(\rho - z) - y \\ \dot{z} = xy - \beta z \end{cases}$$
+
+Константи: σ = 10.0, ρ = 28.0, β = 8/3. Адаптивні параметри: акустика → σ (clamped 5–30), температура → ρ (clamped 10–50), `delta_t_s`/`vcap_mv` → β (clamped 2–4) [FW.5]. **[SEC.11]** Початкова точка `(x₀, y₀, z₀)` ∈ [-1, +1]³ деривується з per-device `K_seed` через `HMAC-SHA256(K_seed, "init|" || epoch_day_be)` (cold start) або читається з попереднього `TelemetryLog.lorenz_state_x/y/z` (warm continuation, mirror RTC DR16-DR18). DID **не** є входом атрактора — лише identifier (та `info`-string у HKDF при provisioning K_seed). 250 ітерацій × 0.01 timestep. **[FIX FW.7]** Float (IEEE 754 double) — байт-ідентично з firmware mruby для Dual Computation Integrity.
+
+Використовується для ідентифікації стресу дерева через відхилення траєкторії z у фазовому просторі. Верифікується ZK-proof через IoTeX W3bstream.
+
+---
+
+### Принципи Безпеки
+
+1. **Zero-Trust:** Кожен пакет шифрується hardware-bound AES ключем у `HardwareKey` (LoRa AES-128 для Tree↔Queen, CoAP AES-256 для Queen↔Rails — domain separation §3.4а у `03_05`).
+2. **Idempotency:** Всі фінансові воркери мають захист від повторного виконання (status guards / pessimistic lock).
+3. **Resilience:** Система підтримує 10+ ретраїв для Web3 операцій та 3–5 для апаратних команд.
+4. **Float Determinism:** Розрахунки Атрактора виконуються з Float (IEEE 754 double) ідентично firmware mruby для Dual Computation Integrity (BigDecimal вилучено — давав розбіжність Z після 250 ітерацій хаотичної системи).
+5. **ZK-Proof Guard:** Мінтинг токенів неможливий без IoTeX W3bstream верифікації (`verified_by_iotex? == true`).
+6. **Chainlink Guard:** Децентралізований оракул обов'язковий перед емісією — запобігає single-point-of-failure.
+7. **Hadron KYC:** Інституційні інвестори мусять пройти KYC/KYB через Polygon Hadron (ERC-3643) перед отриманням RWA-токенів.
+8. **L1 Finality:** Щотижневий state root на Ethereum Mainnet — незнищенний якір усієї економіки.
+9. **Immutable Archive:** SHA-256 chain_hash per organization → Filecoin/IPFS (CID) — дані доступні навіть після знищення серверів.
+
+### S3.1 — Guard Clause RSpec покриття (Виконано)
+
+Guard clauses повністю покриті RSpec тестами. Тести верифікують:
+
+| Сценарій | Spec файл | Тести |
+|----------|-----------|-------|
+| Oracle-driven: IoTeX guard | `spec/services/blockchain_minting_service_spec.rb` | 4 тести (not verified, pending, dispatched, failed) |
+| Oracle-driven: Chainlink guard | `spec/services/blockchain_minting_service_spec.rb` | 2 тести (pending/dispatched = blocked) |
+| Oracle-driven: successful flow | `spec/services/blockchain_minting_service_spec.rb` | 2 тести (both guards pass → mint + audit trail) |
+| Batch emission: bypass guards | `spec/services/blockchain_minting_service_spec.rb` | 2 тести (no telemetry_log → no guards → mint) |
+| Hadron KYC: always enforced | `spec/services/blockchain_minting_service_spec.rb` | 5 тестів (pending/rejected в обох flows, approved pass) |
+| Prometheus guard interaction | `spec/services/blockchain_minting_service_spec.rb` | 3 тести (metrics NOT incremented on guard rejection) |
+| IoTeX worker guards | `spec/workers/iotex_verification_worker_spec.rb` | 4 тести (already-verified skip, pipeline ordering, failure isolation) |
+| Chainlink worker guards | `spec/workers/chainlink_dispatch_worker_spec.rb` | 2 тести (idempotency, oracle_status tracking) |
