@@ -89,11 +89,11 @@
 
 #### S2.3 — Grafana Cloud alerting rules
 - **P0** · 👤 · → `06_03`
-- ✅ 12 alert rules IaC (4P0/5P1/3P2) → `deploy/grafana/alerts/` + counter `silkennet_telemetry_acoustic_overflow_total`. · [ ] 👤 замінити `${DATASOURCE_UID}` + notification channel (Slack/Email/PagerDuty)
+- ✅ 13 alert rules IaC (5P0/5P1/3P2) → `deploy/grafana/alerts/` + counter `silkennet_telemetry_acoustic_overflow_total`. · [ ] 👤 замінити `${DATASOURCE_UID}` + notification channel (Slack/Email/PagerDuty)
 
 #### S2.5 — PartitionMaintenanceWorker failure alert (silent monthly PG-crash guard)
 - **P1** · 🤖 · → `06_03 §BLOCKER-5`
-- 🔴 GAP (06_03-review 2026-05-29): §BLOCKER-5 рекомендує alert на провал `PartitionMaintenanceWorker` (інакше `no partition of relation` крах 1-го числа місяця для 4 RANGE-таблиць), але (a) НЕ серед 12 IaC-правил, (b) рек. expr `sidekiq_jobs_failed_total{class=…}` посилається на метрику, яку реєстр **не емітить**. · [ ] 🤖 counter `silkennet_partition_maintenance_failures_total` (increment у rescue воркера поряд із `Sentry.capture_exception`) + alert rule у `deploy/grafana/alerts/silkennet-alerts.yaml` + spec
+- ✅ закрито (2026-05-29): rescue воркера інкрементить counter `silkennet_partition_maintenance_failures_total` (рек. `sidekiq_jobs_failed_total` НЕ емітиться) + Sentry; P0 alert `sn-alert-partition-maintenance-failed` (`increase[24h]>0`) у `deploy/grafana/alerts/`; spec. Захист від `no partition of relation` крах 1-го числа для 4 RANGE-таблиць.
 
 #### S3.2 — dClimate Real API verification
 - **P1** · 👤 · → `05_01`
@@ -114,6 +114,10 @@
 #### INF.4 — Akash TLS strategy decision: hostname operator vs Cloudflare
 - **P1** · 👤+🤖 · → `06_02 §BLOCKER-5`
 - ✅ runbook: Опція A (Cloudflare HTTPS + direct UDP CoAP) рекоменд. + pre-flight + fallback B. Cloudflare НЕ proxies UDP → CoAP потребує direct ingress. · [ ] 👤 прийняти рішення (рекоменд. A) · [ ] 🤖 якщо Akash hostname — automation у `terraform/`
+
+#### INF.9 — deploy-production.yml workflow (відсутній)
+- **P2** · 🤖 · → `06_01 §INFO`
+- 🟡 GAP (06-review 2026-05-29): є лише `.github/workflows/deploy.yml` (Canopy). Production-деплой workflow відсутній. · [ ] 🤖 створити `deploy-production.yml` (trigger `on: release: types: [published]`, деплой без `-d canopy`) за зразком `deploy.yml`
 
 #### S4.3 — Akash SDL secrets
 - **P3** · 👤 · → `06_02`
@@ -599,6 +603,10 @@
 #### SEC.12 — HRNG-IV fallback hardening (CoAP CBC IV)
 - **P2** · 🔗 · → `03_05 §BLOCKER-4`
 - ✅ (2026-05-29) fallback IV → pure `coap_iv.h#coap_fallback_iv_word` (uid×device + `queen_unix_ts`×reboot + `coap_flush_seq`×flush) + 4 host-тести → **reuse закрито** по всіх осях. 🟡 Residual: IV передбачуваний на fallback — **low-severity** (CoAP-батч без chosen-plaintext вектора). · [ ] 🔗 повна unpredictability = key-derived IV `E_key(counter)` (AES-engine + SEC.8 restore) — bench-gated
+
+#### SEC.13 — peaq_did_compromised guard (revocation-runbook gap)
+- **P2** · 🤖 · → `06_04 §5.4`
+- 🔴 GAP (06-module review 2026-05-29): emergency-revocation runbook `06_04 §5.4 Крок 4` інструктує `update_all(peaq_did_compromised: true)` + guard у `BlockchainMintingService`, але **ні колонки, ні guard немає** → runbook впав би під час інциденту. Runbook позначено aspirational + interim mitigation (suspend provisioning + rotate minter key). · [ ] 🤖 колонка `trees.peaq_did_compromised` (schema squash → structure.sql + seeds) + mint guard + spec
 
 ## 🔀 Cross-cutting · Doc-drift (DOC) — синх з `04_02 §11` divergence registry
 
