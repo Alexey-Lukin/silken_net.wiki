@@ -211,7 +211,7 @@ Tier 5: Social Inclusion (EU)     ─┘  TRL 7 в Модулі 05
     [`03_04`](03_04_mruby_Lorenz_Attractor)). Замість гектарних вирубок
     — точкове видалення. Економія мільйонів грн + еко-PR.
 - **SSOT-мапінг:** [`02_05`](02_05_Queen_Hardware_and_Starlink) (LoRa
-  висотні точки), [`05_02 §SLA`](05_02_Proof_of_Growth_Pipeline) (B2B
+  висотні точки), [`07_01 §2 SLA`](07_01_Nature_as_a_Service_Contracts) (B2B
   subscription).
 - **Status:** ⚪ Conceptual.
 
@@ -530,3 +530,14 @@ Tier 5: Social Inclusion (EU)     ─┘  TRL 7 в Модулі 05
 4. **Single Source of Truth для зв'язків:** Якщо особа вже описана глибоко
    в 08_*, тут — тільки cross-link, не дубль профілю. Дубль профілю
    зруйнує SSOT.
+
+---
+
+## 🔗 Cross-references
+
+| Файл / Документ | Зв'язок |
+|---|---|
+| `07_01_Nature_as_a_Service_Contracts` | B2B/B2C контракти, SLA (§2) |
+| `08_03` / `08_04` / `08_05` / `08_06` / `08_07` | глибокі stakeholder/академ. профілі (SSOT — тут лише cross-link) |
+| `02_05` / `03_04` | LoRa висотні точки / Lorenz stress-аналіз |
+| `00_08_Action_Plan_Tracker` | UNI.x, BIZ.x stakeholder items |
