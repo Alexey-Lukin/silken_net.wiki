@@ -81,7 +81,7 @@
 
 #### S2.4 — Observability industrial-grade hardening
 - **P1** · 🤖+👤 · → `06_03 §2.9`
-- ✅ `external_labels` (env/service/source/release) у `config.alloy` — атрибуція prod/canopy + Akash multi-provider. · [x] 🤖 CI-валідація `config.alloy` ✅ (`grafana/alloy fmt`, CI job `alloy_config_validate`) · [ ] 🤖 `queue_config`/WAL tune + process/runtime метрики + cardinality budget · [ ] 👤 `up`-scrape alert + SLO/error-budget
+- ✅ `external_labels` (env/service/source/release) у `config.alloy` — атрибуція prod/canopy + Akash multi-provider. · [x] 🤖 CI-валідація `config.alloy` ✅ (`grafana/alloy fmt`, CI job `alloy_config_validate`) · [x] 🤖 process/runtime метрики ✅ (9 gauges: RSS/GC/threads/Puma; `sample_process_runtime!` + sample_connection_pool! wired; 13 specs) · [ ] 🤖 `queue_config`/WAL tune + cardinality budget · [ ] 👤 `up`-scrape alert + SLO/error-budget
 
 #### S2.2 — Grafana Cloud dashboards
 - **P0** · 👤 · → `06_03`
@@ -90,6 +90,10 @@
 #### S2.3 — Grafana Cloud alerting rules
 - **P0** · 👤 · → `06_03`
 - ✅ 12 alert rules IaC (4P0/5P1/3P2) → `deploy/grafana/alerts/` + counter `silkennet_telemetry_acoustic_overflow_total`. · [ ] 👤 замінити `${DATASOURCE_UID}` + notification channel (Slack/Email/PagerDuty)
+
+#### S2.5 — PartitionMaintenanceWorker failure alert (silent monthly PG-crash guard)
+- **P1** · 🤖 · → `06_03 §BLOCKER-5`
+- 🔴 GAP (06_03-review 2026-05-29): §BLOCKER-5 рекомендує alert на провал `PartitionMaintenanceWorker` (інакше `no partition of relation` крах 1-го числа місяця для 4 RANGE-таблиць), але (a) НЕ серед 12 IaC-правил, (b) рек. expr `sidekiq_jobs_failed_total{class=…}` посилається на метрику, яку реєстр **не емітить**. · [ ] 🤖 counter `silkennet_partition_maintenance_failures_total` (increment у rescue воркера поряд із `Sentry.capture_exception`) + alert rule у `deploy/grafana/alerts/silkennet-alerts.yaml` + spec
 
 #### S3.2 — dClimate Real API verification
 - **P1** · 👤 · → `05_01`
