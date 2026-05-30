@@ -12,10 +12,28 @@
 
 - **Поточний TRL:** TRL 9 — філософія імплементована та використовується як ядро проєкту.
 - **Головне правило:** Ніхто (ні людина, ні ШІ) не пише код і не паяє плати, доки Специфікація не затверджена у цій Wiki.
-- **Пов'язані модулі:**
-  - Операційна реалізація (Shape Up, R&D кластери, Betting Table) → [`00_05_Shape_Up_Operations_and_RnD_Clusters`](00_05_Shape_Up_Operations_and_RnD_Clusters)
-  - Стратегічна дорожня карта та TRL матриця → [`00_06_Strategic_Roadmap_and_HIL_Simulators`](00_06_Strategic_Roadmap_and_HIL_Simulators)
-  - GitHub Projects + IaC automation → [`00_07_GitHub_Projects_and_IaC_Automation`](00_07_GitHub_Projects_and_IaC_Automation)
+
+---
+
+## 🔗 Cross-references
+
+| Ресурс | Опис |
+|--------|------|
+| [00_05_Shape_Up_Operations_and_RnD_Clusters](00_05_Shape_Up_Operations_and_RnD_Clusters) | Операційна реалізація: Shape Up 6+2, R&D кластери, Betting Table |
+| [00_06_Strategic_Roadmap_and_HIL_Simulators](00_06_Strategic_Roadmap_and_HIL_Simulators) | TRL-матриця + per-domain TRL + HIL |
+| [00_07_GitHub_Projects_and_IaC_Automation](00_07_GitHub_Projects_and_IaC_Automation) | Projects V2 fields, labels-as-code, workflows |
+| [04_05_Codex_Lore_Module](04_05_Codex_Lore_Module) | Codex (read-only Atlas) застосовує ці ж AI-Native принципи |
+| [00_08_Action_Plan_Tracker](00_08_Action_Plan_Tracker) | Поточний backlog задач (SSOT) |
+
+## 📑 Зміст
+
+<!-- TOC:AUTO:START -->
+- [1. Метрика Прогресу: NASA TRL (Technology Readiness Level)](#-1-метрика-прогресу-nasa-trl-technology-readiness-level)
+- [2. Протокол Делегування ШІ (The AI Pipeline)](#-2-протокол-делегування-ші-the-ai-pipeline)
+- [3. Intent-First Development](#-3-intent-first-development)
+- [4. Три паралельні потоки (The Triple Stream)](#-4-три-паралельні-потоки-the-triple-stream)
+- [5. Управління через TRL-Ready Issues](#-5-управління-через-trl-ready-issues)
+<!-- TOC:AUTO:END -->
 
 ---
 
@@ -53,7 +71,7 @@
 2. **🚦 Validation Gate (ОБОВ'ЯЗКОВИЙ, перед SSOT):** Гіпотеза LLM стає «законом» ЛИШЕ після незалежної валідації одним із:
    - **аналітичні/чисельні скрипти** (Python/scipy, PySCF, OpenMM) з відтворюваними метриками;
    - **домен-експерт** (ЧНУ/ЧДТУ — Мінаєв, Гусак, Порубльов тощо);
-   - **крос-перевірка** (cross-validated In-Silico report, [`PIPELINE_STATUS.md`](../protocols/ebfc/in_silico/PIPELINE_STATUS.md)).
+   - **крос-перевірка** (cross-validated In-Silico report, [`PIPELINE_STATUS.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/PIPELINE_STATUS.md)).
    До проходження Gate результат маркується як **гіпотеза/draft**, а не SSOT.
 
 3. **Єдине Джерело Істини (SSOT / GitHub Wiki):** Архітектор фіксує **валідоване** рішення у Wiki як жорстку Специфікацію (Markdown). *Це закон — але тільки після Gate.*
@@ -88,7 +106,7 @@ AI-агенти розглядаються як автономні інжене�
 
 Hardware Stream історично був "повільним" потоком (друк металу → лабораторія → in vitro → польові тести). Це **усувається** через два паралельні Code-as-Engineering трекі:
 
-**Трек A — Code-as-Chemistry** (`01_03 §3.4`): AlphaFold 3 + OpenMM + PySCF + scipy/numpy для EBFC ферментів та матриці. **TRL 3→4 gate PASSED (2026-05-25)** — повний статус і числа: [`PIPELINE_STATUS.md`](../protocols/ebfc/in_silico/PIPELINE_STATUS.md).
+**Трек A — Code-as-Chemistry** (`01_03 §3.4`): AlphaFold 3 + OpenMM + PySCF + scipy/numpy для EBFC ферментів та матриці. **TRL 3→4 gate PASSED (2026-05-25)** — повний статус і числа: [`PIPELINE_STATUS.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/PIPELINE_STATUS.md).
 **Трек B — Code-as-CAD** (`01_02 §6 PicoGK`): code-native гіроїдна топологія через SDF/вокселі (PicoGK, C#); промислова TPMS-генерація доступна headless через **nTop Automate** (API/CLI), без GUI-кліків.
 
 > **⚠️ «Трек C — Code-as-Mechanics» ВИДАЛЕНО (2026-05-28):** важка механіка полімерів (в'язкопружність PEEK, Prony series, термонапруження Ti+PEEK, 20-річний creep) канонічно закріплена за **лабораторією Гусака (ЧНУ) на ANSYS LS-DYNA** ([`01_01 §4.3`](01_01_Coaxial_Gyroid_Topology_and_PEEK), [`08_01`](08_01_University_R_and_D_Protocols), [`08_03 §1F`](08_03_Joint_Publications_and_IP_Strategy)). Паралельний AI-трек на CalculiX дав би **другий, неузгоджений** результат і знецінив би роботу професорів. In-silico конвеєр Архітектора покриває лише **Хімію** (PySCF/OpenMM), **Геометрію** (CAD-as-code) та **Кінетику** (scipy) — FEA/creep лишається аутсорсною R&D-функцією ЧНУ.
@@ -124,14 +142,5 @@ Hardware Stream історично був "повільним" потоком (�
 
 > **⚠️ Корекція (2026-05-28): для Hardware/Chemistry (Atoms) самих CI-перевірок НЕДОСТАТНЬО.** Зелений CI доводить, що **код виконується**, а не що **фізика коректна** — PySCF-скрипт може відпрацювати без помилок і видати термодинамічно абсурдний результат. Тому:
 > - **Logic / Verification (Bytes / Proofs):** CI + HIL-симуляції + code review — достатньо (критерій (c)).
-> - **Hardware / Chemistry (Atoms):** CI необхідний, але НЕ достатній. Вимагаються **згенеровані ТА валідовані фізичні метрики** (напр., ΔG < 0, RMSD < поріг, k_ET у літературному діапазоні), підтверджені домен-експертом або крос-перевіркою (cross-validated In-Silico report, [`PIPELINE_STATUS.md`](../protocols/ebfc/in_silico/PIPELINE_STATUS.md)) — тобто пройдений **Validation Gate** (§2 крок 2).
+> - **Hardware / Chemistry (Atoms):** CI необхідний, але НЕ достатній. Вимагаються **згенеровані ТА валідовані фізичні метрики** (напр., ΔG < 0, RMSD < поріг, k_ET у літературному діапазоні), підтверджені домен-експертом або крос-перевіркою (cross-validated In-Silico report, [`PIPELINE_STATUS.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/PIPELINE_STATUS.md)) — тобто пройдений **Validation Gate** (§2 крок 2).
 
----
-
-## 🔗 6. Cross-ref
-
-- `docs/00_05_Shape_Up_Operations_and_RnD_Clusters` — операційний template 6+2 циклу, кластери, Betting Table.
-- `docs/00_06_Strategic_Roadmap_and_HIL_Simulators` — TRL Matrix + per-domain TRL + HIL-симулятори.
-- `docs/00_07_GitHub_Projects_and_IaC_Automation` — Projects V2 fields, labels (IaC), workflows.
-- `docs/00_08_Action_Plan_Tracker` — поточний backlog задач.
-- `docs/04_05_Codex_Lore_Module` — як Codex (read-only Atlas) використовує ці ж принципи для гейміфікаційного шару.

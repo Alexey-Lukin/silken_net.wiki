@@ -14,20 +14,40 @@
 
 - **Поточний TRL:** TRL 3 baseline; **TRL 3→4 gate PASSED** (2026-05-25) — Zero-Lab in-silico pipeline L1-L4 ✅
 - **Стратегічний пріоритет:** P0 — без академічної верифікації хардвер залишається теорією
-- **Пов'язані модулі:**
-  - Гіроїдний анкер → [`01_01_Coaxial_Gyroid_Topology_and_PEEK`](01_01_Coaxial_Gyroid_Topology_and_PEEK)
-  - Металургія → [`01_02_Ti_6Al_4V_Metallurgy_and_DMLS`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS)
-  - EBFC → [`01_03_EBFC_Enzymatic_Bio_Fuel_Cell`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)
-  - Кіберфізична валідація → [`08_02_Cybernetic_and_Mathematical_Validation`](08_02_Cybernetic_and_Mathematical_Validation)
-  - Публікації та IP → [`08_03_Joint_Publications_and_IP_Strategy`](08_03_Joint_Publications_and_IP_Strategy)
-  - ЧДТУ: Data Science, RF-верифікація, акустична валідація → [`08_04_CHDTU_Data_Science_Collaboration`](08_04_CHDTU_Data_Science_Collaboration)
-  - ЧІПБ: Пожежна безпека, параметричне страхування, SOP → [`08_05_CHIPB_Fire_Safety_Integration`](08_05_CHIPB_Fire_Safety_Integration)
-  - ЧМА: Біохімія EBFC, токсикологія металів, ксилемоінтеграція → [`08_06_CHMA_Biomedical_Integration`](08_06_CHMA_Biomedical_Integration)
-  - СЄУ: Токеноміка NaaS, RWA-легалізація, промисловий дизайн → [`08_07_SEU_Economics_and_Legal_Integration`](08_07_SEU_Economics_and_Legal_Integration)
+- **Відкрите:** ЧНУ MoU (зустрічі 6/8 травня — очікуємо рішення), biocompat/ICP-MS lab tests, синтез ксилемного соку → [`00_08`](00_08_Action_Plan_Tracker) (UNI.*).
 
 ---
 
-## 🛑 Блокери
+## 🔗 Cross-references
+
+| Ресурс | Зв'язок |
+|---|---|
+| [01_01_Coaxial_Gyroid_Topology_and_PEEK](01_01_Coaxial_Gyroid_Topology_and_PEEK) | Гіроїдний анкер |
+| [01_02_Ti_6Al_4V_Metallurgy_and_DMLS](01_02_Ti_6Al_4V_Metallurgy_and_DMLS) | Металургія |
+| [01_03_EBFC_Enzymatic_Bio_Fuel_Cell](01_03_EBFC_Enzymatic_Bio_Fuel_Cell) | EBFC |
+| [08_02_Cybernetic_and_Mathematical_Validation](08_02_Cybernetic_and_Mathematical_Validation) | Кіберфізична валідація |
+| [08_03_Joint_Publications_and_IP_Strategy](08_03_Joint_Publications_and_IP_Strategy) | Публікації та IP |
+| [08_04_CHDTU_Data_Science_Collaboration](08_04_CHDTU_Data_Science_Collaboration) | ЧДТУ (Data Science, RF, акустика) |
+| [08_05_CHIPB_Fire_Safety_Integration](08_05_CHIPB_Fire_Safety_Integration) | ЧІПБ (пожежна безпека, страхування) |
+| [08_06_CHMA_Biomedical_Integration](08_06_CHMA_Biomedical_Integration) | ЧМА (біохімія EBFC, токсикологія) |
+| [08_07_SEU_Economics_and_Legal_Integration](08_07_SEU_Economics_and_Legal_Integration) | СЄУ (токеноміка, RWA-legal) |
+| [00_08_Action_Plan_Tracker](00_08_Action_Plan_Tracker) | UNI.* (rectorate, MoU, lab tests) |
+
+## 📑 Зміст
+
+<!-- TOC:AUTO:START -->
+- [Відкриті передумови та статус ЧНУ-виходу](#-відкриті-передумови-та-статус-чну-виходу)
+- [1. Ключові Наукові Школи та Дослідники (Key Partners)](#-1-ключові-наукові-школи-та-дослідники-key-partners)
+- [2. Протоколи R&D (Hard Science Protocols)](#-2-протоколи-rd-hard-science-protocols)
+- [3. Стратегія Входу до Університету ("Золотий Міст")](#-3-стратегія-входу-до-університету-золотий-міст)
+- [4. Презентація Проєкту для Декана Онищенка (UNI.1)](#-4-презентація-проєкту-для-декана-онищенка-uni1)
+<!-- TOC:AUTO:END -->
+
+---
+
+## 🚧 Відкриті передумови та статус ЧНУ-виходу
+
+> Статуси трекаються в [`00_08`](00_08_Action_Plan_Tracker) (UNI.*); нижче — детальний контекст партнерства.
 
 - **Акселерований тест біосумісності не проведено** — блокує seed pitch deck та whitepaper
 - **Синтез штучного ксилемного соку Pinus sylvestris (Черкаський бір)** — потребує контакту з ботаніками
@@ -100,7 +120,7 @@
 - **Цвітеріонна мембрана:** DFT/MD моделювання гідратаційного шару **PSBMA** (8 H₂O на ланцюг) vs PEG (1 H₂O), термодинаміка адсорбції абієтинової кислоти на цвітеріонній поверхні. UCST behavior — фазовий перехід при 5°C, моделювання конформаційного колапсу ланцюгів для "winter-lock" ефекту.
 
 **Розширений pitch для Мінаєва (Gen 2.0 baseline):**
-> «У базовій архітектурі ([`01_03`](../01_03_EBFC_Enzymatic_Bio_Fuel_Cell)) ми перейшли на Gen 2.0 — одношаровий анодний стек з **деглікозильованою FAD-GDH** (без H₂O₂, без потреби в каталазі), захищений **геніпін-хітозан-CNC** матрицею (нетоксичний рослинний зшивач замість глутаральдегіду), з **Nafion-g-PSBMA** цвітеріонною мембраною (8 води/ланцюг, blocks абієтинову кислоту, σ = 45.2 мС/см). Катод — **гібрид Laccase + ZIF-нанозим** (×10 power density vs чиста Laccase, +7.5% з NaCl, 75% активності після 10 днів). Цільовий термін служби — 20–25 років з повною імунологічною невидимістю для CODIT-каскаду.
+> «У базовій архітектурі ([`01_03`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)) ми перейшли на Gen 2.0 — одношаровий анодний стек з **деглікозильованою FAD-GDH** (без H₂O₂, без потреби в каталазі), захищений **геніпін-хітозан-CNC** матрицею (нетоксичний рослинний зшивач замість глутаральдегіду), з **Nafion-g-PSBMA** цвітеріонною мембраною (8 води/ланцюг, blocks абієтинову кислоту, σ = 45.2 мС/см). Катод — **гібрид Laccase + ZIF-нанозим** (×10 power density vs чиста Laccase, +7.5% з NaCl, 75% активності після 10 днів). Цільовий термін служби — 20–25 років з повною імунологічною невидимістю для CODIT-каскаду.
 > Чи можете Ви зробити квантово-хімічне моделювання (DFT): (1) енергії зв'язування **деглікозильованої FAD-GDH** з осмієвим редокс-полімером на fMWCNT — як видалення глікозидних ланцюгів збільшує k_s через зменшення стеричної відстані FAD↔Os; (2) узгодження редокс-потенціалів FAD/FADH₂ та Os²⁺/Os³⁺ за теорією Маркуса; (3) орієнтацію Cu T1 центру лаккази на ZIF-нанозимі — DET через мультиметалічні Cu/Ce/Co/Au центри; (4) DFT/MD термодинаміка адсорбції абієтинової кислоти на PSBMA vs PEG — обґрунтування цвітеріонної переваги; (5) фазовий перехід UCST PSBMA при 5°C — моделювання "winter-lock" ефекту?
 > Також цікаво розрахувати, як osmium redox polymer і MWCNT впливають на електронний transfer у кислому середовищі (pH 4.5–5.5) з яблучною/лимонною кислотами.»
 
@@ -113,7 +133,7 @@
 >
 > Спільна Q1-стаття: *"In Silico Design of Long-Lived Enzymatic Bio-Fuel Cells for Tree-Integrated Energy Harvesting"* (Мінаєв B.F. + Архітектор Silken Net + AI-pipeline) — журнали *Journal of Chemical Theory and Computation* (Q1), *Computational and Structural Biotechnology Journal* (Q1).
 >
-> **Поточний статус Pipeline:** Zero-Lab L1-L4 PASSED (2026-05-25). L2 матриця стабільна (RMSD ≪ 3 Å, pH 4.5). **L3 DFT** — Os full model [Os(bpy)₂(1-MeIm)Cl]²⁺ (54 atoms): bias-corrected Δε ≈ **-0.07 eV** (within 0.14 eV of exp +140 мВ, Cosnier 1999); **ωB97X/def2-TZVP ✅ виконано** (adiabatic ΔSCF +0.884 eV). **Запит до школи Мінаєва:** co-authored Q1-стаття на базі цих ωB97X результатів. **Повні поточні числа — канонічний [`L3_quantum_chemistry.md`](../protocols/ebfc/in_silico/L3_quantum_chemistry.md) + [`SUMMARY.md`](../protocols/ebfc/in_silico/SUMMARY.md)** (не дублюємо).
+> **Поточний статус Pipeline:** Zero-Lab L1-L4 PASSED (2026-05-25). L2 матриця стабільна (RMSD ≪ 3 Å, pH 4.5). **L3 DFT** — Os full model [Os(bpy)₂(1-MeIm)Cl]²⁺ (54 atoms): bias-corrected Δε ≈ **-0.07 eV** (within 0.14 eV of exp +140 мВ, Cosnier 1999); **ωB97X/def2-TZVP ✅ виконано** (adiabatic ΔSCF +0.884 eV). **Запит до школи Мінаєва:** co-authored Q1-стаття на базі цих ωB97X результатів. **Повні поточні числа — канонічний [`L3_quantum_chemistry.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L3_quantum_chemistry.md) + [`SUMMARY.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/SUMMARY.md)** (не дублюємо).
 
 **Додатковий запит — біоміметичні покриття та інтерфазна хімія (Batch Integration Session 3):**
 - DFT-моделювання адсорбції **Zn-HAp** та **PEDOT:PSS** кластерів на TiO₂-поверхні Ti-6Al-4V: енергії зв'язування, заряд-перенос на межі покриття/метал, вплив на роботу EBFC.
@@ -279,7 +299,7 @@
 | **L3b** | Cathode DET hopping (ΔSCF) | ✅ Complete (3/3) | Cu-Co 2.34×10¹⁰, Co-Ce 1.1×10⁸, Ce-gr 3.07×10¹¹ s⁻¹. Total k_DET=1.09×10⁸ (10⁵× above turnover) |
 | **L4** | EBFC kinetics (MM+Arrhenius) | ✅ Validated (2026-05-25) | delta_t: healthy 36s, stressed 190s. MC 90% CI: 14-120s. BASELINE 60s justified. EIS: Rct=130Ω, Cdl=50µF/cm² |
 
-> **Для pitch Мінаєву:** Zero-Lab L1-L4 PASSED (TRL 3→4, 2026-05-25). DFT headline для співавторства: повна bpy модель (54 атоми), **ωB97X/def2-TZVP** adiabatic ΔSCF +0.884 eV (B3LYP corrected -0.07 eV = best), tunneling β·d=2.05, L3b k_DET=1.09×10⁸ s⁻¹. Конкретний запит — co-authored Q1 стаття з ωB97X результатами. **Повні поточні числа/статус/L3-caveats — канонічний [`L3_quantum_chemistry.md`](../protocols/ebfc/in_silico/L3_quantum_chemistry.md) + [`SUMMARY.md`](../protocols/ebfc/in_silico/SUMMARY.md) + [`PIPELINE_STATUS.md`](../protocols/ebfc/in_silico/PIPELINE_STATUS.md)** (не дублюємо тут).
+> **Для pitch Мінаєву:** Zero-Lab L1-L4 PASSED (TRL 3→4, 2026-05-25). DFT headline для співавторства: повна bpy модель (54 атоми), **ωB97X/def2-TZVP** adiabatic ΔSCF +0.884 eV (B3LYP corrected -0.07 eV = best), tunneling β·d=2.05, L3b k_DET=1.09×10⁸ s⁻¹. Конкретний запит — co-authored Q1 стаття з ωB97X результатами. **Повні поточні числа/статус/L3-caveats — канонічний [`L3_quantum_chemistry.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L3_quantum_chemistry.md) + [`SUMMARY.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/SUMMARY.md) + [`PIPELINE_STATUS.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/PIPELINE_STATUS.md)** (не дублюємо тут).
 
 **Кроки:**
 1. **Моделювання одношарового анодного стеку (Gen 2.0 priority):** DFT/TDDFT розрахунок (a) енергій зв'язування **деглікозильованої FAD-GDH** з Os²⁺/Os³⁺ медіатором на fMWCNT — вплив видалення глікозидних ланцюгів на k_s; (b) узгодження редокс-потенціалів за теорією Маркуса; (c) діелектричні властивості геніпін-зшитого хітозану з CNC-нанокристалами; (d) термодинаміка PSBMA-шару — гідратаційний бар'єр проти абієтинової кислоти.

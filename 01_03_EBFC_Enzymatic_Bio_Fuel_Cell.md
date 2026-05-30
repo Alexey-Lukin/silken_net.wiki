@@ -7,30 +7,31 @@
 
 ## ✅ Статус
 
-- **Поточний TRL:** TRL 3 baseline (2026-05-24); **TRL 3→4 gate PASSED** (2026-05-25) — всі 4 рівні in-silico Zero-Lab pipeline дали позитивний результат. Очікується in vitro Ti-coin валідація (Stage 2).
-- **Пов'язані модулі:**
-  - Фізичний носій (Ti-6Al-4V, DMLS) → [`01_02_Ti_6Al_4V_Metallurgy_and_DMLS`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS)
-  - Геометрія гіроїда → [`01_01_Coaxial_Gyroid_Topology_and_PEEK`](01_01_Coaxial_Gyroid_Topology_and_PEEK)
-  - Ксилемна реакція дерева → [`01_04_CODIT_and_Xylemointegration`](01_04_CODIT_and_Xylemointegration)
-  - Електричний приймач (BQ25570 MPPT) → [`02_03_BQ25570_MPPT_Nano_Power`](02_03_BQ25570_MPPT_Nano_Power)
-  - Буфер енергії (EDLC 0.47F) → [`02_04_EDLC_Supercapacitor_Buffer`](02_04_EDLC_Supercapacitor_Buffer)
-  - Біохімічна валідація ферментів → [`08_06_CHMA_Biomedical_Integration`](08_06_CHMA_Biomedical_Integration)
+- **Поточний TRL:** TRL 3 baseline (2026-05-24); **TRL 3→4 gate PASSED** (2026-05-25) — всі 4 рівні in-silico Zero-Lab pipeline дали позитивний результат. Очікується in vitro Ti-coin валідація (Stage 2). Відкриті: enzyme expression + ZIF/membrane synthesis (HW.5/HW.6), in vitro Ti-coin (HW.24) → [`00_08`](00_08_Action_Plan_Tracker).
 
 ---
 
-## 🛑 Блокери
+## 🔗 Cross-references
 
-> ⚠️ **АРХІТЕКТУРНИЙ РЕФАКТОРИНГ 2026-05-22:** Цей документ повністю переписаний на baseline Gen 2.0. Попередня Gen 1.0 архітектура (GOx + Catalase Combi-CLEA, глутаральдегід, PEG) визнана **нежиттєздатною** для довгострокового вживлення у дерево (≤ 3–5 років, токсичність зшивача, нестабільність PEG проти абієтинової кислоти, термодинамічна неспроможність). Gen 1.0 НЕ використовується навіть як baseline для TRL 3–5 — це тупиковий шлях. Прямий перехід на Gen 2.0 у всіх лабораторних тестах.
+| Ресурс | Опис |
+|--------|------|
+| [01_01_Coaxial_Gyroid_Topology_and_PEEK](01_01_Coaxial_Gyroid_Topology_and_PEEK) | Геометрія гіроїда (носій ферментів) |
+| [01_02_Ti_6Al_4V_Metallurgy_and_DMLS](01_02_Ti_6Al_4V_Metallurgy_and_DMLS) | Фізичний носій Ti-6Al-4V, поверхня (EAAE) |
+| [01_04_CODIT_and_Xylemointegration](01_04_CODIT_and_Xylemointegration) | Ксилемна реакція дерева; §4 PTFE-GDL (катод anti-flooding) |
+| [02_03_BQ25570_MPPT_Nano_Power](02_03_BQ25570_MPPT_Nano_Power) | Електричний приймач (MPPT boost) |
+| [02_04_EDLC_Supercapacitor_Buffer](02_04_EDLC_Supercapacitor_Buffer) | Буфер енергії (EDLC 0.47F) |
+| [08_06_CHMA_Biomedical_Integration](08_06_CHMA_Biomedical_Integration) | Біохімічна валідація ферментів (ЧМА) |
+| [00_08_Action_Plan_Tracker](00_08_Action_Plan_Tracker) | **Відкриті блокери** (SSOT): HW.5 enzyme/ZIF stack, HW.6 membrane/resin barrier, HW.24 Ti-coin |
 
-- **Доступність ферментів (HW.5a, critical):** Деглікозильована FAD-GDH (dgrGcGDH з *Glomerella cingulata* або *Aspergillus*) потребує рекомбінантної експресії у *Pichia pastoris*. Не доступна напряму через Sigma-Aldrich у production-масштабах. **Рішення:** контрактна експресія через B2B біотех (~$4–7K на 1000 анкерів, §6 Unit Economics). **Деглікозилювання — два шляхи (важливо):** (a) ***gene-level, preferred*** — оскільки L1 вже ідентифікував 11 N-X-S/T сайтів і замінив N→Q (§L1 Validation), ці мутації вбудовуються прямо в **синтетичний ген (dgr-mutant)** → *Pichia* фізично не може прикріпити цукри до цих позицій → крок PNGase F **взагалі не потрібен** (дешевше, простіше, відтворюваніше, без ризику денатурації); (b) ***post-expression, fallback*** — ферментативне зрізання PNGase F/endo-H, але **тільки в нативних умовах** (без SDS/DTT — інакше денатурація вб'є активність; до того ж щільно згорнутий білок може ховати сайти). Чому *Pichia*, а не *E. coli*: 600-аа еукаріотичний фермент в *E. coli* іде в нерозчинні inclusion bodies; *Pichia* секретує білок у середовище → радикально дешевша очистка. Повний execution-план — §3.7.
+## 📑 Зміст
 
-- **ZIF-нанозими — лабораторний синтез (HW.5b):** Лакказоподібні мультиметалічні нанозими (nCuCeAuZIF, nCoCuCeZIF) синтезуються сольвотермально, потім гібридизуються з природною лакказою. Потребує співпраці з кафедрою нанохіміі (ЧНУ ім. Богдана Хмельницького або матеріалознавча лабораторія НАН України). Розглядається як спільна публікація — [`08_03 §IP-Strategy`](08_03_Joint_Publications_and_IP_Strategy). **Bottleneck — відтворюваність:** ZIF/MOF дуже чутливі до умов синтезу (швидкість нагрівання/охолодження автоклава, співвідношення розчинників). Потрібні саме **наночастинки 40–80 нм**, а не макрокристали (макро відпадуть з електрода). **Жорстко прописати розмір частинок у T&C з обов'язковим SEM-контролем.**
-
-- **Геніпін vs глутаральдегід (HW.5c, RESOLVED):** Глутаральдегід (GA) повністю виключений з протоколу — доведено, що його вимивання у слідових кількостях провокує локальний некроз клітин паренхіми → запускає CODIT-каскад. Заміна — **геніпін (GNP)**, природний аглікон з *Gardenia jasminoides*. Нетоксичний, утворює стабільні зшивки при pH 4.5 (точний матч з кислотністю ксилеми сосни). Постачальник: Challenge Bioproducts, ~$50–80/грам.
-
-- **Цвітеріонна мембрана — SI-ATRP синтез (HW.6, supersedes PEG):** Мономер SBMA (sulfobetaine methacrylate) ковалентно "прищеплюється" до Nafion 117 через surface-initiated ATRP. Потребує спеціалізованого синтезу (інертна атмосфера, Cu(I)-каталіз). Контрактна синтез-лабораторія — Sigma або кастомний синтез ($1.5–2K на партію 1000 шт). **Найтонший хімічно крок — пришивка ініціатора:** Nafion хімічно інертний (фторполімер з сульфонатними групами); щоб пришити ATRP-ініціатор (2-bromoisobutyryl bromide), Nafion спершу треба перевести у **сульфонілхлоридну форму**. **Вимагати від лабораторії досвіду модифікації саме фторполімерів/Nafion** — це нетривіальна полімерна хімія, не загальний ATRP.
-
-- **Затоплення катода (flooding, HW.6a):** Катод (Zone 3) на межі кори/повітря працює через **трифазну межу (газ–рідина–тверде тіло)**: ZIF-нанозим/лакказа сидять у тонкій плівці електроліту (вода потрібна — ORR `O₂ + 4H⁺ + 4e⁻` споживає протони в розчині; k_DET пораховано саме в C-PCM, і chloride-тест іде в 0.25 М NaCl). Проблема flooding — **НЕ** контакт каталізатора з водою, а **надлишок макроскопічної води**, що заливає повітряні канали GDL → перекриває швидку дифузію атмосферного O₂ до плівки. Рішення — мікропориста гідрофобна PTFE-GDL (пори 0.2–1.0 µm): тримає повітряні канали відкритими, пропускає O₂, блокує краплі дощу/роси, зберігаючи тонку електролітну плівку на каталізаторі. Специфікація — [`01_04`](01_04_CODIT_and_Xylemointegration) §4.
+<!-- TOC:AUTO:START -->
+- [1. Біоелектрохімічна Архітектура Gen 2.0](#-1-біоелектрохімічна-архітектура-gen-20)
+- [2. Протокол Іммобілізації (Gen 2.0 Stack)](#-2-протокол-іммобілізації-gen-20-stack)
+- [3. Залишкові R&D Напрямки](#-3-залишкові-rd-напрямки)
+- [5. Unit Economics — Біохімія Gen 2.0](#-5-unit-economics--біохімія-gen-20)
+- [6. Гібридні Енергетичні Стратегії (Future R&D)](#-6-гібридні-енергетичні-стратегії-future-rd)
+<!-- TOC:AUTO:END -->
 
 ---
 
@@ -106,7 +107,7 @@ O₂ + 4H⁺ + 4e⁻ → 2H₂O   (повне 4-електронне відно�
 - Швидкість дифузії O₂ у рідинах у **~10⁴ разів** повільніша, ніж у повітрі — лімітуючий фактор продуктивності EBFC.
 - Винесення катода на бар'єр кори/повітря робить дифузію O₂ практично необмеженою → катод перестає бути bottleneck'ом.
 
-**Теоретична напруга розімкнутого кола (OCV):** **0.6–0.8 В**, стабільно. Підтверджено L3 DFT: E°(Os²⁺/³⁺) ≈ +200 мВ, E°(FAD/FADH₂) ≈ +60 мВ → ΔE° = +140 мВ driving force (script 21b/22, [`L3_quantum_chemistry.md`](protocols/ebfc/in_silico/L3_quantum_chemistry.md)).
+**Теоретична напруга розімкнутого кола (OCV):** **0.6–0.8 В**, стабільно. Підтверджено L3 DFT: E°(Os²⁺/³⁺) ≈ +200 мВ, E°(FAD/FADH₂) ≈ +60 мВ → ΔE° = +140 мВ driving force (script 21b/22, [`L3_quantum_chemistry.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L3_quantum_chemistry.md)).
 **Очікувана робоча напруга під навантаженням:** **> 500 мВ** (cold-start BQ25570 — 330 мВ, запас 50%). L4 kinetics validated: delta_t = 36s (healthy tree, script 30).
 
 > 🎯 **Висновок щодо anchor stacking:** Завдяки оптимізованим потенціалам Os-медіатора та радикальному прискоренню катодної кінетики через ZIF-нанозими, **один EBFC Gen 2.0 анкер самостійно перевершує поріг cold-start BQ25570**. Послідовне з'єднання кількох анкерів в одному дереві (§5.1) тепер є опцією **виключно для арктичних/високогірних розгортань**, а не базовою вимогою.
@@ -160,7 +161,7 @@ O₂ + 4H⁺ + 4e⁻ → 2H₂O   (повне 4-електронне відно�
 
 3. **Шар 3 (Електроактивний, **dgrFAD-GDH + Os, одношаровий**):** Шар осмієвого редокс-полімеру (Os²⁺/Os³⁺ з бідентатним імідазольним лігандом, наприклад poly(vinylimidazole)-Os) на fMWCNTs. Поверх — **деглікозильована FAD-GDH** (`dgrGcGDH` або `AspGDH`), іммобілізована drop-casting у присутності глюкози як substrate-template (зберігає 3D-конформацію FAD-центру).
    - **Товщина шару:** 5–10 µm — оптимум між густиною Os↔FAD couples та diffusion length глюкози.
-   - **Глибина FAD N5 від поверхні білка (in-silico L1):** `d_FAD = 15.998 Å` (AlphaFold 3 + ChimeraX, deglycosylated G8E4B5 → Tyr90 OH; повний протокол — [`protocols/ebfc/in_silico/L1_protein_architecture.md`](protocols/ebfc/in_silico/L1_protein_architecture.md)). Підтверджена константа для дизайну Os-shell.
+   - **Глибина FAD N5 від поверхні білка (in-silico L1):** `d_FAD = 15.998 Å` (AlphaFold 3 + ChimeraX, deglycosylated G8E4B5 → Tyr90 OH; повний протокол — [`protocols/ebfc/in_silico/L1_protein_architecture.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L1_protein_architecture.md)). Підтверджена константа для дизайну Os-shell.
    - **Узгодження потенціалів:** E°(Os²⁺/³⁺) ≈ +200 мВ vs NHE — на ~140 мВ позитивніше за E°(FAD/FADH₂ ≈ +60 мВ) — оптимум за теорією Маркуса.
    - **PVI backbone стеричний тест (in-silico L2, script 15):** RMSD 1.10 ± 0.29 Å з 5×PVI трімером на протеїні → **PVI-щітка НЕ денатурує фермент** (2026-05-27). Безпечно для Gen 2.0 MET-стеку.
    - **Альтернатива:** PPy (поліпірол) як кополімерний підсилювач провідності — додається electrochemically між Os-polymer і ферментом (§2.3).
@@ -259,21 +260,21 @@ O₂ + 4H⁺ + 4e⁻ → 2H₂O   (повне 4-електронне відно�
 | `tools/in_silico/cache/gaff_cache.json` | GAFF-2.11 параметри (AM1-BCC) для 7 лігандів | L2 |
 
 > 🟢 **Скрипти L1–L4 + HW та їх статус — НЕ дублюються тут** (SSOT-політика, щоб не розсинхронізувати). Канонічні джерела:
-> • **опис кожного скрипта** + час виконання → [`tools/in_silico/README.md`](../tools/in_silico/README.md)
-> • **поточний статус виконання** + dependency graph + decision matrix → [`PIPELINE_STATUS.md`](protocols/ebfc/in_silico/PIPELINE_STATUS.md)
-> • **результати (числа)** + executive summary для pitch/publication → [`SUMMARY.md`](protocols/ebfc/in_silico/SUMMARY.md)
+> • **опис кожного скрипта** + час виконання → [`tools/in_silico/README.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/tools/in_silico/README.md)
+> • **поточний статус виконання** + dependency graph + decision matrix → [`PIPELINE_STATUS.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/PIPELINE_STATUS.md)
+> • **результати (числа)** + executive summary для pitch/publication → [`SUMMARY.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/SUMMARY.md)
 
 > **Інженерний нюанс L2 (важливо):** Стандартний бандл `amber14-all.xml` (який ми використовуємо) має шаблони для 20 amino acids (із варіантами протонування HID/HIE/HIP, CYX, GLH/ASH + N-/C-caps), нуклеїнових кислот, ліпідів, цукрів і стандартних monoatomic іонів. Але **small-molecule кофакторів** (FAD, NAD, heme, …) і **custom лігандів** (геніпін, Os-полімер, CNC monomer) у бандлі немає → OpenMM падає з `ValueError: No template found for residue N (FAD)` коли `createSystem()` зустрічає такий residue. Тому L2 розбита на два кроки: спочатку lіганди параметризуються через **GAFF-2.11 + AM1-BCC** (скрипти `02_…`, `03_…` — використовують `antechamber`/`sqm` з AmberTools), результат кешується у `gaff_cache.json`. Лише після цього `10_…` запускає повну MD з білком + лігандами + матрицею. Skip cache → ~5 хв на холодний старт; cache hit → секунди. Той самий патерн пізніше повторюється для Os-полімеру та CNC у наступних L2-етапах.
 
 #### ✅ L1 Validation Status: Passed (2026-05-24)
 
-> Повний протокол та сирі дані → [`docs/protocols/ebfc/in_silico/L1_protein_architecture.md`](protocols/ebfc/in_silico/L1_protein_architecture.md).
+> Повний протокол та сирі дані → [`docs/protocols/ebfc/in_silico/L1_protein_architecture.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L1_protein_architecture.md).
 
 | Метрика L1 | Результат |
 |---|---|
 | Вихідний фермент | FAD-GDH з *Glomerella cingulata*, UniProt [`G8E4B5`](https://www.uniprot.org/uniprotkb/G8E4B5/entry), 600 aa |
 | Деглікозильовано N-X-S/T сайтів (N → Q, point mutation) | **11** (N71, N100, N192, N200, N249, N258, N271, N355, N380, N405, N463) |
-| Інструмент деглікозилювання | [`deglycosylate.rb`](protocols/ebfc/in_silico/deglycosylate.rb) (sliding window, O(n)) |
+| Інструмент деглікозилювання | [`deglycosylate.rb`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/deglycosylate.rb) (sliding window, O(n)) |
 | 3D-фолдинг | AlphaFold 3 Server з нативним кофактором FAD |
 | **Глибина FAD N5 → поверхня (Tyr90 OH)** | **`d_FAD = 15.998 Å`** (UCSF ChimeraX, confirmed constant) |
 
@@ -298,7 +299,7 @@ O₂ + 4H⁺ + 4e⁻ → 2H₂O   (повне 4-електронне відно�
 | **Backbone RMSD vs frame 0** | ~~0.951 Å (wrong genipin isomer)~~ → **1.20 Å (correct C₁₁ genipin, rerun 2026-05-26)** ≪ 3 Å → STABLE |
 | Verdict | dgrGcGDH + genipin = mechanically compatible at pH 4.5 |
 
-Run артефакти — `tools/in_silico/cache/runs/<timestamp>/` (gitignored). Скрипт — [`10_genipin_stability_md.py`](../tools/in_silico/scripts/10_genipin_stability_md.py).
+Run артефакти — `tools/in_silico/cache/runs/<timestamp>/` (gitignored). Скрипт — [`10_genipin_stability_md.py`](https://github.com/Alexey-Lukin/silken_net/blob/main/tools/in_silico/scripts/10_genipin_stability_md.py).
 
 #### ✅ L2-extended Validation Status: Passed (2026-05-25)
 
@@ -316,7 +317,7 @@ Run артефакти — `tools/in_silico/cache/runs/<timestamp>/` (gitignored
 
 > ⚠️ **Чому RMSD 4.02 Å на 10 ns — це НЕ провал (важливо для рецензента):** 100 ps — лише screen; на повному 10 ns ран білок релаксує з ідеалізованої AF3-пози (RMSD росте), але **радіус інерції Rg падає лише на 0.1%** — глобуля не розгортається, FAD-кишеня ціла. Високий RMSD при стабільному Rg = нормальна конформаційна релаксація, не втрата фолду. Повне врівноваження 600-аа ферменту потребує 20–50 ns (deferred до GPU-cloud). Без 10 ns рядка рецензент побачив би 1.1 Å @ 100 ps і звинуватив у "toy simulation".
 
-Скрипти: [`04_parameterize_chitosan.py`](../tools/in_silico/scripts/04_parameterize_chitosan.py), [`05_parameterize_cnc.py`](../tools/in_silico/scripts/05_parameterize_cnc.py), [`11_full_matrix_md.py`](../tools/in_silico/scripts/11_full_matrix_md.py).
+Скрипти: [`04_parameterize_chitosan.py`](https://github.com/Alexey-Lukin/silken_net/blob/main/tools/in_silico/scripts/04_parameterize_chitosan.py), [`05_parameterize_cnc.py`](https://github.com/Alexey-Lukin/silken_net/blob/main/tools/in_silico/scripts/05_parameterize_cnc.py), [`11_full_matrix_md.py`](https://github.com/Alexey-Lukin/silken_net/blob/main/tools/in_silico/scripts/11_full_matrix_md.py).
 
 #### 3.4.1. Decision Log: Os-полімер deferred to L3 (DFT)
 
@@ -353,7 +354,7 @@ Run артефакти — `tools/in_silico/cache/runs/<timestamp>/` (gitignored
    - ✅ L2-extended 10 ns run COMPLETE (2026-05-26): **RMSD 4.02 ± 0.82 Å**, Rg stable (-0.1%). Higher RMSD is normal conformational relaxation from AF3 structure under AMBER ff14SB (not denaturation — Rg proves fold intact). Full equilibration requires 20-50 ns for 600-residue enzyme.
    - ✅ Genipin rerun (correct C₁₁): baseline 1.20 Å, full matrix 1.22 Å. Temp sweep: -10°C to 25°C all stable.
    - ✅ **Cross-species validation (2026-05-27):** 6/6 xylem sap profiles stable (pH 4.2-5.8): Pinus=1.03, Picea=1.09, Quercus=1.05, Fagus=0.98 Å — all ≪ 3 Å.
-4. ✅ L3 pass (B3LYP + ωB97X + ΔSCF + tunneling, 2026-05-27). Best estimate: B3LYP corrected **Δε ≈ -0.07 eV** (0.21 eV from exp.). Adiabatic ΔSCF ωB97X: +0.884 eV. **PCET-валідація (script 32):** thermodynamic proton reference дав E°(FAD/FADH₂) = **-158 mV** vs NHE — в межах **50 mV** від експериментального free-flavin. Це **ізолює** залишковий ~1 eV uphill каскаду суто до обмеження implicit-solvent (диференціальна сольватація PCM), а не до хімії — тобто "PCM solvation limit" є **доведеним фактом**, не відмовкою (cascade PCET reframing, script 33, downhill НЕ дає → теж PCM, не proton coupling). **Tunneling pathway** (script 28, Beratan-Onuchic): FAD→ALA260→THR259→THR287, β·d=2.05 — tunneling feasible. **L3b cathode DET ✅ COMPLETE** (3/3 pairs): Cu-Co k_ET=2.34×10¹⁰, Co-Ce k_ET=1.1×10⁸, Ce-gr k_ET=3.07×10¹¹. Total k_DET=1.09×10⁸ s⁻¹ (10⁵× above turnover). Деталі → [`L3_quantum_chemistry.md`](protocols/ebfc/in_silico/L3_quantum_chemistry.md)
+4. ✅ L3 pass (B3LYP + ωB97X + ΔSCF + tunneling, 2026-05-27). Best estimate: B3LYP corrected **Δε ≈ -0.07 eV** (0.21 eV from exp.). Adiabatic ΔSCF ωB97X: +0.884 eV. **PCET-валідація (script 32):** thermodynamic proton reference дав E°(FAD/FADH₂) = **-158 mV** vs NHE — в межах **50 mV** від експериментального free-flavin. Це **ізолює** залишковий ~1 eV uphill каскаду суто до обмеження implicit-solvent (диференціальна сольватація PCM), а не до хімії — тобто "PCM solvation limit" є **доведеним фактом**, не відмовкою (cascade PCET reframing, script 33, downhill НЕ дає → теж PCM, не proton coupling). **Tunneling pathway** (script 28, Beratan-Onuchic): FAD→ALA260→THR259→THR287, β·d=2.05 — tunneling feasible. **L3b cathode DET ✅ COMPLETE** (3/3 pairs): Cu-Co k_ET=2.34×10¹⁰, Co-Ce k_ET=1.1×10⁸, Ce-gr k_ET=3.07×10¹¹. Total k_DET=1.09×10⁸ s⁻¹ (10⁵× above turnover). Деталі → [`L3_quantum_chemistry.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L3_quantum_chemistry.md)
 5. ✅ L4 (2026-05-25): Michaelis-Menten + Arrhenius + BQ25570 boost → **delta_t validated**. Healthy tree (10 mM, 25°C): 35.7 s < 60s baseline; stressed (5 mM, 5°C): 190 s > 60s. EBFC discriminates health → Lorenz attractor receives meaningful β-perturbation. Скрипт: `30_kinetics_delta_t.py`. Diffusion NOT rate-limiting (j_diff >> j_kinetic).
 
 **Гейт TRL 3 → 4 (Zero-Lab):** ✅ **PASSED** (2026-05-25). Усі 4 рівні дали позитивний результат. Zero-Lab computational proof завершено — EBFC Gen 2.0 доведено in silico на всіх рівнях (структура → стабільність → редокс-потенціал → кінетика). Наступний крок — замовлення Ti-monet у CRO (Stage 2).
