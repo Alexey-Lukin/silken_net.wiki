@@ -93,6 +93,8 @@ if (vib) { /* запустити аудіо-пайплайн */ }
 
 **Фізичний сенс:** П'єзодиск фіксує механічні вібрації деревини. Бензопила → характерна вібрація частотою 50–200 Hz (обертання ланцюга). Кавітаційний колапс у ксилемі → ультразвукові мікроімпульси 10–100 µs.
 
+> **⚠️ Wakeup-чутливість — interrupt-storm ризик (open, потребує bench-рішення).** П'єзо-EXTI спрацьовує на *будь-яку* вібрацію (вітер, дощ, гойдання гілок), не лише chainsaw/кавітацію; hardware-захист GPIO — лише `BAT54S` voltage-clamp ([`02_01`](02_01_Hardware_Architecture_and_BOM)), **без амплітудного порогу**. Часті хибні пробудження загрожують drain'ом 0.47 F supercap (кожне wake → ADC+TinyML цикл). NVIC race-guard (FW.11 вище) захищає від *race*, але **не** від *частоти* пробуджень. Напрямки mitigation: (1) hardware comparator/RC-поріг — будити лише при амплітуді понад chainsaw-рівень; (2) software fast-amplitude gate одразу після wake — слабка вібрація → назад у STOP2 без повного аудіо-циклу.
+
 ### 1.3 Периферія TinyML
 
 | HAL Handle | Периферія | Роль у TinyML пайплайні |
@@ -852,9 +854,9 @@ OtaPackagerService → 512-byte chunks → OtaTransmissionWorker → Queen → S
 > - **Edge Reinforcement Learning:** tabular Q-learning з 12-state × 4-action lookup для прийняття рішень (sleep_extend / normal / sample_extra / emergency_tx); reward = days-to-next-VBAT_OK. State buffer у RTC backup registers DR20-DR31.
 > - **Координація з mruby evolutionary algorithms у `03_04`** — спільна `device-side learning loop` між TinyML (perception) і Lorenz contract (decision).
 >
-> **Безпекова прірва:** self-evolution + Web3-economic rewards = attack surface для adversarial reward poisoning. Mitigation — Apex Predator Defense (`05_06 §5` + `00_03 §7.4`).
+> **Безпекова прірва:** self-evolution + Web3-economic rewards = attack surface для adversarial reward poisoning. Mitigation — Apex Predator Defense (`05_06 §5` + [`00_08 §1.4`](00_08_Beyond_TRL9_Planetary_Roadmap)).
 >
-> **Деталі повної R&D-програми:** [`00_03 §7.2`](00_03_TRL_Matrix_HIL_and_Beyond) — Self-Evolving Behaviour Gap.
+> **Деталі повної R&D-програми:** [`00_08 §1.2`](00_08_Beyond_TRL9_Planetary_Roadmap) — Self-Evolving Behaviour Gap.
 
 ---
 
