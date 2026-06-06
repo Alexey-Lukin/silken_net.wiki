@@ -192,7 +192,7 @@
 - [ ] 👤 **Joint Q1-publication з ЧНУ Мінаєвим:** "In Silico Design of Long-Lived Enzymatic Bio-Fuel Cells for Tree-Integrated Energy Harvesting" — `08_03` Стаття 28
 
 ###### 🧪 Chemistry-improvement notes (CHEM.N) — founder batch 2026-06-05, triaged + verified
-> 31 ideas, all verified 2026-06-06. **Full verdicts documented in the SSOT canon (docs/):** anode candidates → `01_03 §3.1` · matrix candidates → `01_03 §3.3` · cathode levers → `01_03 §3.2` · in-silico method roadmap → `PIPELINE_STATUS` Future · aggregation → `L1 §2` · computed results → `SUMMARY`/`L3`. Thin pointers below. ⚠️ = corrected/weak.
+> 31 triaged + verified 2026-06-06; **5 corrected-out/merged Ruthless-Pruned** (00_06 §4 — refuted/dup/relocated; **git history**: CHEM.28 epitaxial-prestress · CHEM.30 acid-ΔG · CHEM.12 done-by-② · CHEM.17 dup-of-CHEM.23 · CHEM.24 magnetic-CNT→`02_03 §1.5`); 26 active below. **Full verdicts in the SSOT canon (docs/):** anode → `01_03 §3.1` · matrix → `01_03 §3.3` · cathode levers → `01_03 §3.2` · in-silico methods → `PIPELINE_STATUS` Future · aggregation → `L1 §2` · computed → `SUMMARY`/`L3`. Thin pointers below. ⚠️ = weak.
 
 **P0 — in-pipeline (paper computes, ✅ canonized):**
 - [x] CHEM.29 — Ru-λ 0.78 eV (cathode-fix) → [`SUMMARY`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/SUMMARY.md) §Cathode
@@ -201,7 +201,7 @@
 - [x] CHEM.20/26 — bis-Im speciation, cascade Δ −0.609 (aqua>bis-Im>chloro) → `SUMMARY` §Cluster-Continuum
 - [x] CHEM.21 — FADH•-λ rescue → inner-sphere λ_i 0.39 eV → [`L3`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L3_quantum_chemistry.md) Nelsen-λ
 - [x] cathode finalize — k_DET borderline (×1.4 lit-λ) → `SUMMARY` §Cathode
-- [ ] CHEM.16 — dynamic-tunneling ⟨k_ET⟩ ensemble: 🤖 sound · 🔗 BLOCKED (no MD DCD)
+- [x] CHEM.16 — dynamic-tunneling ensemble ✅ (28b): MD-ensemble β·d = 2.02 ± 0.13 (15 frames) ≈ AF3 single-snapshot 2.05; conformational-gating 1.03× (modest) → tunnelling path **thermally robust** (validates the static §3.1). PBC fixed via mdtraj `image_molecules` (co-locates the separate FAD cofactor; `make_molecules_whole` alone insufficient) → `SUMMARY`/`L3`
 
 **P1/P2 — Gen 2.1+ candidates (verified, deferred):**
 - [ ] CHEM.11 — aggregation: 4 SASA hotspots ✅ (`L1` §2); next = polar-mut neighbor-SASA
@@ -221,9 +221,13 @@
 **Separate streams (not chemistry-paper):**
 - [ ] CHEM.18 / CHEM.27 / CHEM.19 — cryoprotectant T-corr (firmware) / Belleville washers (hardware) / biological gasket (bio-seal) — tracked in their own modules
 
-**⚠️ Corrected-out / merged:**
-- CHEM.28 / CHEM.30 — epitaxial pre-stress (mechanism confused) / acid-ΔG (limited lever, misses Marcus-inverted)
-- CHEM.12 / CHEM.17 / CHEM.24 — ② done / dup of CHEM.23 / → `02_03 §1.5` (magnetic-CNT, hardware)
+###### 🔬 In-silico pipeline — open computes (script audit 2026-06-06; detail → `PIPELINE_STATUS`)
+> All ~37 `tools/in_silico/scripts/` audited — almost all ✅ (cached). Open work captured here so we never re-audit; closed/superseded = 21 · 21c · 29 (honest limitations-points, not work).
+- [ ] 🔧 🤖 **Active re-run chain:** 24b FO-DFT coupling (CHEM.14, prepped+validated) → **re-run 25** → ③ k_DET rigor (runs once ωB97X frees the CPU)
+- [ ] ⏳ 🤖 **Running / done:** 34b ωB97X ②-speciation robustness (running) · 28b dynamic-tunnelling ensemble ✅ DONE (CHEM.16, β·d 2.02±0.13 thermally robust; image_molecules PBC fix)
+- [ ] ✨ 🤖 **Refinements (optional, per-script additional analysis):** outer-sphere λ_o (29b → total anode λ) · aqua/bis-Im × substituents + ωB97X for the series (21e) · real ΔG in k_ET (25, currently 0) · Cu/Ce λ refinement (35; B3LYP over-estimates Co spin-crossover) · Os-complex MD ensemble (27, not just FAD) · full hydration shell + COSMO-RS/MACE probe (34) · k_cat sensitivity (30/30b) · ③-borderline R_ct in EIS (31). ⚠️ **λ_o is radius-sensitive · EIS-③ R_ct is Γ(coverage)-sensitive → indicative only, not clean computes** (verified 2026-06-06: borderline k_DET vs turnover is a kinetic competition, NOT a fixed R_ct)
+- [ ] 🏔️ 🔗 **Capstones (Мінаєв):** ④ protein QM-cluster E° (extend 32) · CDFT coupling (> 24b, needs PyCDFT) · QM/MM explicit-water cascade
+- [ ] ⏸️ **Deferred → Стаття 2/3 / on-data:** 11 (20–50 ns MD, reviewer-grade equilibration) · 13 (D_eff model; L4 already uses lit 2e-6) · 16 (PE-drift 1%, bigger box) · 40 re-run vs Ti-coin CV/EIS when in-vitro data lands (40 already has a docstring — the audit's "missing" was a grep-filter artifact)
 
 #### HW.6 — Resin barrier + Flush Mount Installation
 - **P1** · 👤 · → `01_04 §3`
