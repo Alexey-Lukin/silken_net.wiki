@@ -191,43 +191,39 @@
 - [ ] 👤 **Інфраструктура:** workstation NVIDIA RTX 4090 ($5–10K) АБО AWS p5.2xlarge / GCP g2-standard-12 ($2–5/год)
 - [ ] 👤 **Joint Q1-publication з ЧНУ Мінаєвим:** "In Silico Design of Long-Lived Enzymatic Bio-Fuel Cells for Tree-Integrated Energy Harvesting" — `08_03` Стаття 28
 
-###### 🧪 Chemistry-improvement notes — founder batch (2026-06-05), triaged + prioritized
-> 31 ideas verified/researched multi-angle (full per-note verdicts → memory `project_ebfc_q1_paper_program`). Work P0→P2 in order; ⚠️ = corrected/weak (kept as honest record). On action, doc the *why* (lean, no water) at the canon home.
+###### 🧪 Chemistry-improvement notes (CHEM.N) — founder batch 2026-06-05, triaged + verified
+> 31 ideas, all verified 2026-06-06. **Full verdicts documented in the SSOT canon (docs/):** anode candidates → `01_03 §3.1` · matrix candidates → `01_03 §3.3` · cathode levers → `01_03 §3.2` · in-silico method roadmap → `PIPELINE_STATUS` Future · aggregation → `L1 §2` · computed results → `SUMMARY`/`L3`. Thin pointers below. ⚠️ = corrected/weak.
 
-**P0 — in-pipeline (paper chemistry, doing now):**
-- [x] note 29 — Ru-λ ✅ DONE = 0.78 eV (vs Co 3.1–3.4) → cathode-fix quantitatively validated
-- [x] note 23 — CF₃/SO₂CF₃ ✅ DONE+committed `27ac763`: SO₂CF₃ (σ0.96) cascade −0.227 ≈ NO₂ −0.232 but INERT → realistic mediator optimum (① reframed)
-- [x] note 10 — Lys→Arg genipin-shield ✅ validated (LYS109/LYS262 near e-exit → mutate in production gene)
-- [ ] note 20/26 — bis-imidazole Os [Os(bpy)₂(MeIm)₂]²⁺/³⁺ (PVI-realistic speciation; script 34 `stage_bisim` READY, uncommitted) — ⚠️ DEFERRED: cis-MeIm H52-H63 clash 0.911 Å → needs os_geometry ring-rotation de-clash before DFT
-- [ ] note 21 — FADH•-λ: rescue script 29 via neutral semiquinone FADH• (remove one N–H → neutral doublet, avoids FADH₂•⁺ fragmentation) — ⚠️ DEFERRED: non-trivial PCET-λ chemistry; lit λ 0.7–0.8 fine meanwhile (anode not the bottleneck)
-- [ ] note 16 — dynamic-tunneling ensemble: run script 28 over MD snapshots → ⟨k_ET⟩
-- [x] cathode finalize ✅ DONE+committed `8d797ea`: Ce-λ=0.87 + geom-fixed t_ij (24) + script 25 → k_DET **BORDERLINE** (×1.4 lit-λ, not old ×10⁵); honest canon propagated
+**P0 — in-pipeline (paper computes, ✅ canonized):**
+- [x] CHEM.29 — Ru-λ 0.78 eV (cathode-fix) → [`SUMMARY`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/SUMMARY.md) §Cathode
+- [x] CHEM.23 — realistic mediator SO₂CF₃/CF₃ (① reframed) → `SUMMARY` §Mediator
+- [x] CHEM.10 — Lys→Arg genipin-shield (LYS109/262) → [`L1`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L1_protein_architecture.md) §2
+- [x] CHEM.20/26 — bis-Im speciation, cascade Δ −0.609 (aqua>bis-Im>chloro) → `SUMMARY` §Cluster-Continuum
+- [x] CHEM.21 — FADH•-λ rescue → inner-sphere λ_i 0.39 eV → [`L3`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/L3_quantum_chemistry.md) Nelsen-λ
+- [x] cathode finalize — k_DET borderline (×1.4 lit-λ) → `SUMMARY` §Cathode
+- [ ] CHEM.16 — dynamic-tunneling ⟨k_ET⟩ ensemble: 🤖 sound · 🔗 BLOCKED (no MD DCD)
 
-**P1 — strong near-term (Gen 2.1 / check / decide):**
-- [ ] note 11 — aggregation: in-house SASA-proxy ✅ DONE → 4 hotspots (Gln71/200/258/405, L1 §2); remaining = Aggrescan3D + compensating polar muts (Asp/Ser) pre-CRO
-- [ ] note 22 + 5 — COSMO-RS + ML-potentials (MACE): ②-gap closers cheaper than QM/MM (new-dep decision)
-- [ ] note 14 — FO-DFT coupling: in-house t_ij rigor (full CDFT needs PyCDFT = capstone)
-- [ ] note 6 + 31 — enzyme-free cathode / conductive-MOF (Ni₃HITP₂): removes 20yr enzyme-risk (acid-stable variant needed)
-- [ ] note 8 + 2 — V-chelation layer-4 (catechol/dopamine-chitosan OR phytic-acid IP6): cheaper than Ti-6Al-7Nb switch
-- [ ] note 25 — hygroscopic IL in matrix: drought/embolism dry-out protection (proton-conducting, non-leaching)
-- [ ] note 4 — Winter-Lock UCST 5°C→~0°C (acrylamide comonomer): wider harvest window (not below 0 = freeze risk)
+**P1/P2 — Gen 2.1+ candidates (verified, deferred):**
+- [ ] CHEM.11 — aggregation: 4 SASA hotspots ✅ (`L1` §2); next = polar-mut neighbor-SASA
+- [ ] CHEM.14 — FO-DFT t_ij rigor: 🤖 in-house, no dep → next ③-coupling step
+- [ ] CHEM.22 + CHEM.5 — COSMO-RS/MACE: ⚠️ NOT ②-closers (charged-couple / sampling-only) → QM/MM stays
+- [x] CHEM.6 + CHEM.31 — enzyme-free / cMOF cathode levers (acid-pH ranked) → `01_03 §3.2`
+- [ ] CHEM.8 + CHEM.2 — V-chelation: catechol safer than IP6 → Gen 2.1+ (`01_02`)
+- [ ] CHEM.25 — hygroscopic IL [Ch][DHP] candidate (not baseline — drift) → Gen 2.1+
+- [ ] CHEM.4 — Winter-Lock UCST tuning (acrylamide comonomer) → Gen 2.1+ membrane
+- [ ] CHEM.1 — metal-free mediator: phenothiazine > TEMPO (OCV) → Gen 2.1+ pivot
+- [ ] CHEM.3 — FAD-GDH@ZIF-8: ⚠️ glucose > 3.4 Å pore (needs defects) → Gen 2.1+
+- [ ] CHEM.13 — rigid spacer: OPE > oligoproline (β) → Gen 2.1+ anode
+- [ ] CHEM.15 — Ru/Ni-dope → subsumed by CHEM.29
+- [ ] CHEM.9 — aromatic hopping: low (anode not rate-limiting + radical damage)
+- [ ] CHEM.7 — de novo enzyme → Gen 3.0 moonshot (scaffold ≠ catalysis)
 
-**P2 — strategic / longer / architecture:**
-- [ ] note 1 — metal-free organic mediator (TEMPO/phenothiazine): Os ESG/tox de-risk; big pivot (invalidates Os-specific ①②④)
-- [ ] note 3 — FAD-GDH@ZIF-8 anode encapsulation: thermostab (⚠️ glucose>3.4Å pore→needs defects; MET-access tension)
-- [ ] note 13 — rigid spacer (oligoproline/OPE) vs PVI entropy: anode (redox-polymer network partly compensates)
-- [ ] note 15 — Ru/Ni-dope Co-Ce coupling: subsumed by note 29 (full Co→Ru does λ+coupling cleaner)
-- [ ] note 9 — aromatic hopping chain (Trp/Tyr): anode not rate-limiting + aromatic-radical 20yr damage risk; low
-- [ ] note 7 — de novo enzyme (RFdiffusion/ProteinMPNN): Gen 3.0 moonshot (stable scaffold ≠ active enzyme)
+**Separate streams (not chemistry-paper):**
+- [ ] CHEM.18 / CHEM.27 / CHEM.19 — cryoprotectant T-corr (firmware) / Belleville washers (hardware) / biological gasket (bio-seal) — tracked in their own modules
 
-**Separate work-streams (NOT chemistry-paper):**
-- [ ] note 18 — cryoprotectant false-positive → firmware bio_contract.rb T-correction (LOW severity: glucose-specificity already protects vs raffinose spike)
-- [ ] note 27 — Belleville washers vs frost-wedging → hardware retention (seal = O-ring primary; spring keeps preload)
-- [ ] note 19 — biological gasket (callus/auxin) → hardware/bio seal (⚠️ may occlude air-cathode; CODIT wall-off risk)
-
-**⚠️ Corrected-out (honest record, not pursued as written):**
-- note 28 — epitaxial pre-stress: mechanism confused (uniform strain doesn't change Δq→λ); kernel = framework-rigidity/spin-state, soft-ZIF impractical
-- note 30 — acid-ΔG booster: limited lever (59 mV/pH) + misses Marcus inverted-region (more ΔG ≠ always faster)
+**⚠️ Corrected-out / merged:**
+- CHEM.28 / CHEM.30 — epitaxial pre-stress (mechanism confused) / acid-ΔG (limited lever, misses Marcus-inverted)
+- CHEM.12 / CHEM.17 / CHEM.24 — ② done / dup of CHEM.23 / → `02_03 §1.5` (magnetic-CNT, hardware)
 
 #### HW.6 — Resin barrier + Flush Mount Installation
 - **P1** · 👤 · → `01_04 §3`
