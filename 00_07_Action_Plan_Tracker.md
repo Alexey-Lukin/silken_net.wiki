@@ -496,9 +496,9 @@
 - **P0** · 🤖 · → `03_05 §3.2`
 - ✅ дизайн 24B AES-128-CCM + backend парсер + firmware freeze-contract emit/decrypt + host-тести (golden-vector parity з `Cryptography::LoraCcm`/OpenSSL — складання+tamper-семантика, **не** залізна крипта); FC у RTC DR15. **Канонічна FC/nonce/cold-boot політика — `03_05` (📐 КАНОНІЧНЕ ДЖЕРЕЛО), єдине місце.** Cold-boot nonce-унікальність імовірнісна (MEDIUM, ~N/2²⁴); reseed = HRNG retry×3 (кволий tick-fallback прибрано 2026-05-30). Закриває ECB→CCM/MIC/replay (BLOCKER-2/3) + SEC.10 panic + FW.29; узгоджено з ATECC608B Slot 0. · [ ] 🤖 верифікувати `CRYP_AES_CCM` на STM32WLE5JC REVB (RM0461 §27.4, bench) → flip `FW2_CCM_ENABLED`/`TELEMETRY_CCM_ENABLED` — **ЄДИНИЙ HW-залежний пункт** · [ ] 🔗 TRL-7: monotonic FC-counter (Flash high-water / ATECC) для безумовної nonce-унікальності · [x] ✅ DR15 resource-conflict вирішено (2026-05-30): FW.2 тримає DR15, FW.20-S2 bitmap → Flash-KV (`03_01 §2.3`)
 
-#### FW.3 — Queen AT Command Blocking (~25 сек)
-- **P1** · 🟡 · → `03_02`
-- ✅ ring buffer + drain-loop закрив single-packet overwrite/emergency loss (Queen сліпа під час CoAP flush). · [ ] 🟡 переписати `Flush_Cache_To_Rails()` на UART DMA interrupt-driven — deferred (HW bench)
+#### FW.3 — Queen AT Command Blocking
+- **P1** · 🟡 · → `03_02 §4`
+- ✅ ring buffer + drain-loop закрив single-packet overwrite/emergency loss (Queen сліпа під час CoAP flush). ✅ (2026-06-07) **blind-вікно закрито архітектурно**: pure `at_engine.h` (байтовий токенайзер, early-exit на фіналі — обмін коштує реальну відповідь, не повний timeout) + `sim7070_coap.h` розмова + hex чанками замість побайтового TX (старі «~25 с» жили саме там); init теж response-driven (`ATE0`+транзакції). Host-тести на скриптованому модемі — `test_at_engine.c`; старі FW.9-дзеркала прибрано (урок R9). Wire-зміна граматики — FW.56. · [ ] 🟡 UART DMA interrupt-driven RX (зараз байтовий polling) — bench · [ ] 👤 bench: реальні таймінги SIM7070G
 
 #### FW.4 — TinyML `Run_Inference()` — compilation unblocked, inference TBD
 - **P0** · 👤+🔗 · → `03_03`
@@ -510,7 +510,7 @@
 
 #### FW.7 — Float vs BigDecimal divergence (TRL 6 mitigation)
 - **P1** · 👤 · → `03_04 §5`
-- ✅ backend `Attractor` BigDecimal→Float (IEEE 754 — DCI **категорично** однакові Z; raw drift ~1e-14 реальний mruby-VM↔CRuby, FW.46). ⚠️ ARM↔x86 Float drift лишається; категоричний tolerance band компенсує для TRL 6, строгий consensus → `ARCH.18`. · [ ] 👤 bench-verify (flag `MRB_USE_FLOAT32`=double вже пінено `build_config.rb` — FW.19/FW.46)
+- ✅ backend `Attractor` BigDecimal→Float (IEEE 754 — DCI **категорично** однакові Z; raw drift ~1e-14 реальний mruby-VM↔CRuby, FW.46). ✅ (2026-06-07) ARM↔x86 Float drift **знято FW.55**: QEMU-M4 bit-parity lane — реальний M4 soft-double код-шлях ≡ host byte-exact (64 зчеплені кейси, CI-гейт). · [ ] 👤 silicon-confirm: один прогін parity-дампу на платі (FW.55) — flag `MRB_USE_FLOAT32`=double вже пінено `build_config.rb` (FW.19/FW.46)
 
 #### FW.8 — CRITICAL_Z_MIN/MAX hardcoded
 - **P1** · 🟡 · → `03_01 §2`, `04_01`, `04_02`
@@ -522,7 +522,7 @@
 
 #### FW.19 — Float32 vs Float64 mruby compile flags
 - **P2** · 🤖+👤 · → `03_04 §5`
-- ✅ tolerance band «by design» (категорична `check_z_divergence!`). **Флаг — `MRB_USE_FLOAT32`** (перейменовано з `MRB_USE_FLOAT` у mruby ≥3.0; стара назва мертва — verified `doc/mruby4.0.md`). Без нього = double (потрібно), з ним = float32 → ±5-10 units на Z → bio_status зсув. · [x] 🤖 (FW.46) `firmware/mruby/build_config.rb` пінить double (НЕ ставить `MRB_USE_FLOAT32`) + boxing-інваріант (НЕ вмикати WORD/NAN boxing на 32-bit) — `03_01 §12.4` · [ ] 👤 bench-verify на STM32WLE5JC REVB
+- ✅ tolerance band «by design» (категорична `check_z_divergence!`). **Флаг — `MRB_USE_FLOAT32`** (перейменовано з `MRB_USE_FLOAT` у mruby ≥3.0; стара назва мертва — verified `doc/mruby4.0.md`). Без нього = double (потрібно), з ним = float32 → ±5-10 units на Z → bio_status зсув. · [x] 🤖 (FW.46) `firmware/mruby/build_config.rb` пінить double (НЕ ставить `MRB_USE_FLOAT32`) + boxing-інваріант (НЕ вмикати WORD/NAN boxing на 32-bit) — `03_01 §12.4` · [x] 🤖 (FW.55, 2026-06-07) double-шлях доведено на реальному M4-коді: QEMU bit-parity ≡ host byte-exact · [ ] 👤 silicon-confirm на STM32WLE5JC REVB (той самий дамп через SWD)
 
 #### FW.20 + FW.20-S2 — Time Sync (Rails ↔ Queen ↔ Soldier)
 - **P2** · 👤+🟡 · → `03_02 §5а` (канон-хаб)
@@ -550,7 +550,7 @@
 
 #### FW.27 — OTA broadcast: відсутня RX-верифікація Soldier
 - **P2** · 🔗 · → `03_02 §5`
-- ✅ Дизайн B (Magic Re-Request): Soldier bitmap uplink `[0x55]` → Queen targeted re-broadcast (60-90% economy) + 22 host-тести (Soldier у STOP2 пропускає chunk). Дизайн A (ACK-aggregation) — з ARCH.26. · [ ] 🔗 Дизайн A залежить від ARCH.26 (TDMA RX-вікно); B незалежний · ⚠️ re-request «5 хв тиші» (`ota_last_chunk_rx_tick`) на `HAL_GetTick` (мертвий у STOP2 = ~500 wake-циклів) → wall-clock у FW.49
+- ✅ Дизайн B (Magic Re-Request): Soldier bitmap uplink `[0x55]` → Queen targeted re-broadcast (60-90% economy) + 22 host-тести (Soldier у STOP2 пропускає chunk). Дизайн A (ACK-aggregation) — з ARCH.26. · [ ] 🔗 Дизайн A залежить від ARCH.26 (TDMA RX-вікно); B незалежний · ⚠️ re-request «5 хв тиші» (`ota_last_chunk_rx_tick`) на `HAL_GetTick` (мертвий у STOP2 = ~500 wake-циклів) → wall-clock у FW.49 · [x] 🤖 (2026-06-07) anti-storm dedup bitmap має домівку: Flash-KV host-готовий (`03_01 §2.3`) — лишилось wiring bitmap→ключі
 
 #### FW.30 — SEC.11 C-bridge gap: `main.c` mruby виклик не оновлено
 - **P1** · 🔗 · → `03_04`
@@ -595,7 +595,7 @@
   - [ ] 🤖+👤 **S1-wiring:** `Wall_Seconds_Now()` + міграція delta_t/FW.20-S2/FW.27-B/current-UTC tick→wall + **три окремі часові опори** (boot/beacon/request markers — `Silken_Wall_Elapsed_Seconds`, бо `Wall_Seconds_Now` АБСОЛЮТНИЙ, не «від boot») + дзеркала. ⚠️ **bench-gated:** LSE/RTC clock-tree у repo ВІДСУТНІЙ (`SystemClock_Config` без LSE; `MX_RTC_Init` без тіла).
   - [ ] 🔗 **S2:** RTC-WUT-tick + Vcap-енергогейт → delta_t = справжній час перезаряду (чекає на резолюцію шкали ↓).
   - [ ] 🤖 **S3 docs:** One-Home wake-source (03_01 §1.10 = дім; `02_03 §7` / `02_04 §2` → референси) + ADR + фікс 3-стороннього протиріччя + поріг VBAT_OK (3.4 vs 4.5 В; «built-in 3%» vs програмований).
-- **👤 bench bring-up:** (1) LSE (кварц 32.768 кГц + load-caps + drive) у `SystemClock_Config` + `RCC_RTCCLKSOURCE_LSE`; (2) `MX_RTC_Init`: календар (async 127 / sync 255 → 1 Гц) + WUT + WUT-IRQ як STOP2-wake; (3) верифікувати `Wall_Seconds_Now` + реальний інтервал перезаряду EDLC.
+- **👤 bench bring-up:** (1) LSE (кварц 32.768 кГц + load-caps + drive) у `SystemClock_Config` + `RCC_RTCCLKSOURCE_LSE`; (2) `MX_RTC_Init`: календар (async 127 / sync 255 → 1 Гц) + WUT + WUT-IRQ як STOP2-wake; (3) верифікувати `Wall_Seconds_Now` + реальний інтервал перезаряду EDLC. Скриптований день: `firmware/scripts/bench/RUNBOOK.md` (drift-скрипт `04_lse_drift.py`, recharge-крива `03_power_profile.py`).
 - **🔴 Відкрите (фізика — Мінаєв/bench):** шкала delta_t — L4/backend/HIL очікують **36-190 с** (BASELINE 60, β-clamp на 60 с), а [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет дає **1.77 год** (P_gen=15µW). Якщо реальний перезаряд ~1.77 год — β-сигнал мертвий (усе клампиться) навіть після ідеального S1/S2; механізм живий лише при L4-потужності EBFC (сотні µW). **Калібрування β під реальну шкалу — окремий блокер E.63.** Cross-ref: E.63, FW.50 (Vcap), FW.20 (beacon UTC), FW.27-B, FW.30 (cold-start epoch).
 
 #### FW.50 — Vcap ADC: raw counts використовуються як мВ (без конверсії)
@@ -609,7 +609,7 @@
 
 #### FW.52 — OTA throughput by-design: 1 RX-пакет/пробудження + give-up без печатки
 - **P2** · 👤 · → [`03_02 §5`](03_02_Queen_Gateway_Firmware)
-- **Знахідка (design-спостереження):** (а) Soldier RX-вікно обробляє МАКСИМУМ один пакет за wake-цикл (усі сценарії → `break`) — OTA на 1024B = ~98 чанків ≈ 98 пробуджень; (б) Queen гасить `ota_is_active=0`, якщо тіло відлунало до прибуття HMAC-печатки (CoAP-порядок не гарантує) — а re-request обслуговується лише при `ota_is_active==1` → мертвий OTA до повторного Rails-push; (в) Soldier шле re-request лише раз на «5 хв» tick-часу (див. FW.49). Разом: дні-тижні на один OTA. Можливо acceptable (energy-first), але рішення має бути СВІДОМИМ.
+- **Знахідка (design-спостереження):** (а) Soldier RX-вікно обробляє МАКСИМУМ один пакет за wake-цикл (усі сценарії → `break`) — OTA на 1024B = ~98 чанків ≈ 98 пробуджень; (б) Queen гасить `ota_is_active=0`, якщо тіло відлунало до прибуття HMAC-печатки (CoAP-порядок не гарантує) — а re-request обслуговується лише при `ota_is_active==1` → мертвий OTA до повторного Rails-push; (в) Soldier шле re-request лише раз на «5 хв» tick-часу (див. FW.49); (г) **(2026-06-07)** `Write_OTA_Contract_To_Flash` — прототип (`soldier/main.c`) + виклик **без тіла** (лише hal_mock-стаб) → лінк упаде при HAL-фазі; реалізувати на flash-примітивах (еразе 126(-127) + dw-program, `03_01 §2.3` патерн). Разом: дні-тижні на один OTA. Можливо acceptable (energy-first), але рішення має бути СВІДОМИМ.
 - [ ] 👤 рішення: прийняти повільний OTA як design або 🤖 re-arm RX у межах вікна при активній OTA-збірці (енергогейт vcap) + Queen: тримати `ota_is_active` до печатки/таймаута
 
 #### FW.53 — OTA wire-contract integrity (CRC32-trailer + явний CoAP len + CRC16-verify)
@@ -619,7 +619,15 @@
 #### FW.54 — STOP2 RTC-only 300nA: SRAM2-off → RAM-стан мусить піти у Flash-KV
 - **P2** · 🤖+👤 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
 - **Знахідка (FW.49 нора):** цільовий 300nA-режим (`03_01 §1.10`, «наступний firmware-цикл») вимикає SRAM2 retention (`PWR.CR3 RRS=0`, −800nA) → стан переживає STOP2 ТІЛЬКИ в RTC Backup. Але RAM-глобали `soldier_unix_ts` + FW.49 boot/beacon/request wall-маркери (та EMA-runtime, ota_buffer) гинуть щоцикл → drift-watchdog/годинник/EMA ламаються у 300nA-режимі. DR0-DR19 повні (`03_01 §2`) → персист мусить іти у Flash-KV (`03_01 §2.3 ARCH.28` шлях A). Зчеплення: FW.49 ↔ FW.20-S2 ↔ FW.21.
-- [ ] 🤖 інвентар RAM-стану, що мусить пережити SRAM2-off · [ ] 👤 Flash-KV store (§2.3 шлях A) АБО свідомий trade-off SRAM2-retain (−800nA vs Flash-wear) · [ ] 👤 bench: вимір 300nA + persist-roundtrip
+- [x] 🤖 (2026-06-07) **Flash-KV store імплементовано host-first** (`03_01 §2.3` шлях A: `firmware/common/flash_kv.{h,c}` — ECC-атомарний dw-елемент, ping-pong FINI-останнім, power-cut тести `test_flash_kv.c`; сторінки 122-123, wear-бюджет зчеплено з E.63) — софт-половина FW.54 знята · [ ] 🤖 інвентар RAM-стану, що мусить пережити SRAM2-off → мапа key→поле · [ ] 👤 рішення: Flash-KV persist КОЖНОГО циклу vs SRAM2-retain (−800nA vs wear — числа у `03_01 §2.3`) · [ ] 👤 bench: HAL_FLASH glue + ECCD-політика + вимір 300nA + persist-roundtrip
+
+#### FW.55 — QEMU-M4 bit-parity lane: ARM↔x86 mruby double residual → CI
+- **P1** · 🤖 · → `03_01 §12`
+- ✅ (2026-06-07) committed-байткод на реальному Cortex-M4 код-шляху (`qemu-system-arm -M mps2-an386`, minimal-gembox `libmruby.a`, software-double `__aeabi_d*` — як на STM32WLE5JC): 64 **зчеплені** кейси (вихід N → вхід N+1 — хаос ампліфікує ULP-дрейф) + краєві піни; гейт = **byte-exact** diff проти host-голдена. `firmware/sim/*` + `firmware/scripts/qemu_parity.sh` (єдиний вхід local+CI) + крок у `firmware_arm_build`. Закриває FW.7/FW.19 «ARM↔x86 Float drift» до тонкого silicon-confirm. Межі: ISA ≠ кремній (периферія/споживання/таймінги — клас C, bench-runbook). · [ ] 🔗 розширення: stack-paint high-water на тому ж QEMU (FW.4 residual «~7KB стек vs 16KB arena») — після моделі · [ ] 👤 silicon-confirm: той самий дамп один раз на платі (SWD)
+
+#### FW.56 — Queen CoAP AT-граматика ≠ SIMCom: модем = UDP-труба, PDU будує хост
+- **P1** · 🤖+👤 · → `03_02 §4`
+- **Знахідка (sim-first, 2026-06-07):** граматика `CCOAPNEW="coap://…"` / `CCOAPSEND=<cid>,<method>,"<uri>",<len>,"<hex>"` у firmware **не існує** в сімействі SIMCom (офіційна CoAP App Note, звірено посторінково): реально `CCOAPNEW="<ip>",<port>,<cid>` → `+CCOAPNEW: <cid>`; `CCOAPSEND=<cid>,<len>,"<hex>"`, де hex — **сирий CoAP PDU** від хоста; відповідь сервера — URC `+CCOAPNMI: <cid>,<len>,"<hex>"`; доменів немає → потрібен `AT+CDNSGIP`. На bench це означало б «німий» модем невідомої причини. ✅ Закрито: `coap_pdu.h` (RFC 7252 CON-PUT builder + parser відповіді) + `sim7070_coap.h` (повна розмова, DNS-крок, hex чанками) + **FW.51 cache-clear ключується на доставку** (`+CCOAPNMI` клас 2.xx, наш MID), не транспортний OK; golden-вектор відповіді — дослівно з ноти (`60457233…` → ACK 2.05). Канон — `03_02 §4`. · [ ] 👤 bench: verbatim-звірка SIM7070-ноти V1.03 (PDF недоступний, 403) + реальні URC/таймінги · [ ] 🔗 e2e: Queen-PDU ↔ backend CoAP-intake (`coap_smoke.yml`) на staging
 
 ## §03/§05 · Безпека (Edge crypto + Web3)
 
@@ -633,7 +641,7 @@
 
 #### SEC.3 — Factory Flashing pipeline
 - **P0** · 👤 · → `03_05 §3.4` (+ §3.4г threat model)
-- ✅ Гілка A+B Rake-tool: `provisioning_sessions` AASM + 2-Person Rule + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run) + 63 specs. · [ ] 👤 real `STM32_Programmer_CLI` на bench (post-FW.2) · [ ] 👤 Bitwarden Secrets API live (`BitwardenAdapter` зараз `NotImplementedError`) · [ ] 🔗 real `cryptoauthlib` I²C — після SEC.6 ATECC608B PCBA
+- ✅ Гілка A+B Rake-tool: `provisioning_sessions` AASM + 2-Person Rule + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run) + specs. ✅ (2026-06-07) **EXECUTE-шлях інтеграційно доведено шимом**: fake `STM32_Programmer_CLI` на PATH (сценарії ok/verify-fail/rdp-fail) → повна Session через РЕАЛЬНІ subprocess'и — capture stdout/stderr/exit, stop-on-fail порядок, AASM failed+transcript (`spec/services/factory_flashing/session_run_execute_path_spec.rb`); bench-residual звузився до фізичного SWD-флешу. · [ ] 👤 real `STM32_Programmer_CLI` на bench (post-FW.2) — runbook `firmware/scripts/bench/` · [ ] 👤 Bitwarden Secrets API live (`BitwardenAdapter` зараз `NotImplementedError`) · [ ] 🔗 real `cryptoauthlib` I²C — після SEC.6 ATECC608B PCBA
 
 #### SEC.4 — Reed Switch shipping mode (not in BOM)
 - **P2** · 👤 · → `03_05`

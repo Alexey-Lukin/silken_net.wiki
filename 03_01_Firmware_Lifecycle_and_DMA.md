@@ -759,11 +759,19 @@ RTC Backup Domain не скидається при STOP2 та більшості
 
 ### 2.3 Overflow strategy: Flash-based KV store [ARCH.28]
 
-> **DR15 вже зайнято (FW.2 CCM Frame Counter, freeze-contract):** наступна фіча, що потребує RTC-resident state з переживанням VBAT-loss, не отримає регістра. Це не катастрофа — нижче три життєздатні шляхи (deferred TRL-7, реалізація НЕ потрібна зараз, лише фіксуємо дизайн).
+> **DR15 вже зайнято (FW.2 CCM Frame Counter, freeze-contract):** наступна фіча, що потребує RTC-resident state з переживанням VBAT-loss, не отримає регістра. Нижче три шляхи; **шлях A — ✅ host-імплементовано (2026-06-07)**, бо на нього вже маршрутизовано три споживачі (FW.54 wall-маркери/EMA, FW.20-S2 bitmap, FW.49).
+
+> **✅ Шлях A — імплементація (host-first):** `firmware/common/flash_kv.{h,c}` + power-cut тести `firmware/test/test_flash_kv.c` (`make -C firmware/test flash_kv`). Дизайн AN4894-патерну під ECC WLE5: **елемент = один doubleword** `[value:32][key:8][flags:8][crc16:16]` (програмування dw атомарне щодо ECC → «порваного» запису не існує), append-only «останній виграє», дві сторінки ping-pong із заголовками `SKV1|seq` + `FINI|seq` — **FINI програмиться останнім**, тож power-cut посеред compact лишає стару сторінку авторитетною (інваріанти I1-I3 у `flash_kv.c`, кожен доведений fault-injection тестом). Compact пропускає erase уже-чистої цілі (wear ÷2 у steady-state). Залізні примітиви ізольовано у `FlashKvOps` — host підставляє RAM-мок, MCU підставить `HAL_FLASH_Program/Erase` при HAL-фазі.
+>
+> **Розміщення (freeze-contract):** сторінки **122-123** (`0x0803D000`-`0x0803DFFF`) — хвіст зайнятий: 124 = ключі/K_seed/роль (`FLASH_KEY_ADDR`), 126(-127) = OTA contract (`MRUBY_CONTRACT_FLASH_ADDR`), 127 = Queen UID. Сторінка 125 — буфер росту key-блоку, НЕ чіпати.
+>
+> **Wear-бюджет (зчеплений з E.63-шкалою delta_t):** 2 КБ сторінка = 254 елементи; запис «снапшот циклу» = K елементів/пробудження → erase раз на ⌊254/K⌋ циклів; 10k endurance × 2 сторінки. При K=4 і delta_t=36 с (оптимістичний кут L4) → ~2.6 роки; при realistic 1.77 год ([`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power)) → століття. Якщо польова delta_t впаде під ~5 хв стабільно — розширити page-set (4-8 сторінок, адреси вниз від 122) або лишити SRAM2-retain (−800 нА) свідомим trade-off (FW.54).
+>
+> **Bench-residual:** реальні `HAL_FLASH_*` глю + політика ECCD-читання (double-error → NMI: чи читати через перевірку `FLASH_ECCR` — RM0461) + вимір erase-стійкості до LoRa RX-вікна.
 
 | Шлях | Опис | Плюси | Мінуси | Коли вибирати |
 |------|------|-------|--------|--------------|
-| **A. STM32 Flash sector emulated EEPROM** | Один sector (2 KB на STM32WLE5JC) під key-value store. Ключ = 32-bit ID фічі, value = 0..N байт. Wear-leveling через journal-style append + periodic compact. | Безкоштовно (Flash вже є), велика ємність (~512 entries). | Erase ~30 мс блокує LoRa RX → конфлікт з anti-pingpong post-TX RX-вікном. Wear ~10k cycles per sector — обмежує частоту запису. | Поля, що оновлюються рідко (≤1×/добу): species_id, config_version, calibration constants. |
+| **A. STM32 Flash sector emulated EEPROM** ✅ host-impl | Дві 2 КБ-сторінки ping-pong під key-value store (журнальний append + compact) — реалізацію див. блок вище (`flash_kv.c`, key u8 → value u32; багатословний стан = кілька ключів). | Безкоштовно (Flash вже є), ємність сотні елементів/сторінку. | Erase блокує шину → `FlashKv_NeedsCompact()` назовні: викликач ущільнює поза LoRa RX-вікном. Wear ~10k cycles/сторінку — бюджет у блоці вище. | Стан, що мусить пережити VBAT-loss/SRAM2-off: FW.54 wall-маркери, FW.20-S2 bitmap, config/calibration. |
 | **B. ATECC608B EEPROM slots** | Якщо `[SEC.6]` прийняте — secure element має 12 slots × 36 bytes data slots + monotonic counters. | Tamper-protected, не впливає на main Flash. Counters апаратно monotonic — ідеально для anti-replay. | +$0.60/unit BOM. I²C latency ~1.5 мс/блок. | Security-sensitive state: rotation counters, signing certificates, key versions. Synergy з `[FW.17]` Hash Ratchet. |
 | **C. Bit-перепакування** | Перейти на 16-бітні розрядні поля для тих uint32, що використовують реально <2¹⁶ діапазон (наприклад, `last_wakeup_timestamp` секунди від boot, рідко >18 год = 65 К секунд). | Нульова BOM-вартість, нульова latency. | Ризикує overflow'ом при патологічних сценаріях (вузол прокинувся у режимі OTA на >18 год, потрапив у IWDG storm, тощо). Складніше debug'ити. | Останній крок перед Flash-KV: коли packing може дати +1-2 регістри на дешеві поля. |
 
@@ -1456,6 +1464,20 @@ tools/firmware/run_bytecode_vm.sh                 # minimal VM runs the bytecode
 - **Inline** `// cppcheck-suppress` з причиною на місці: radio `OnRxDone` (= Semtech `RadioEvents_t.RxDone`, ABI-фіксована сигнатура) і HAL weak-symbol callback'и (`HAL_ADC_ConvCpltCallback`: `const`/перейменування зламали б перекриття слабкого символа).
 
 **Scope:** production-код (`firmware/test/` поки не лінтиться — host-scaffolding). Статус + залишок — [`00_07` — FW.48](00_07_Action_Plan_Tracker).
+
+### 12.7 QEMU-M4 bit-parity lane — ISA-емуляція замість bench (FW.55)
+
+**Що це:** committed-байткод `lorenz_bytecode.h` виконується реальним **Cortex-M4 код-шляхом** (minimal-gembox `libmruby.a` із `SILKEN_ARM_BUILD`, software-double `__aeabi_d*` — той самий машинний код, що піде на STM32WLE5JC) на `qemu-system-arm -M mps2-an386`, і дамп порівнюється **byte-exact** із host-голденом. Закриває FW.7/FW.19 residual «ARM↔x86 Float drift» до тонкого silicon-confirm (один прогін selftest на платі).
+
+**Чому бітова рівність — правильний гейт:** Lorenz = лише `+−×÷` (correctly-rounded за IEEE 754), VM виконує той самий байткод у тому ж порядку, double на M4F — детермінований software-шлях. Розбіжність = справжня знахідка, не шум. Кейси **зчеплені** (вихід N → вхід N+1, RTC-continuation патерн) — одиничний ULP-дрейф ампліфікується хаосом і не сховається.
+
+**Анатомія (One-Home):**
+- `firmware/sim/parity_core.h` — спільний runner (host і ARM компілюють той самий код); краєві піни (temp/acoustic/delta_t/vcap) + LCG-розгортка.
+- `firmware/sim/host_main.c` — host-голден; `firmware/sim/qemu_m4/{main,startup,syscalls}.c` + `mps2_an386.ld` — bare-metal нога (CMSDK UART0 → stdout, semihosting-вихід; карта пам'яті СИМУЛЯТОРА, не Солдата).
+- `firmware/scripts/qemu_parity.sh` — єдиний вхід (DRY, патерн `cppcheck.sh`): локально без qemu → host+ARM-build і чесний skip; CI з `REQUIRE_QEMU=1` — відсутній qemu = fail.
+- CI: крок `[FW.55]` у job `firmware_arm_build` (`ci.yml`) — реюзає вже зібрані mruby-ліби.
+
+**Межі чесності:** QEMU виконує ISA, а не кремній — він **не** відповідає за периферію (RTC/AES/SUBGHZ), споживання чи таймінги. Це шар B класифікації симуляції ([`00_03 §3`](00_03_TRL_Matrix_HIL_and_Beyond)); кремнієвий клас C живе у bench-runbook. Статус — [`00_07` — FW.55](00_07_Action_Plan_Tracker).
 
 ---
 
