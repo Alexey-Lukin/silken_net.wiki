@@ -509,8 +509,8 @@
 - ✅ saturating counter `tinyml_threshold_invalid_count` (відкидає NaN/out-of-range/інверсію OTA payload) + 7 host-тестів. · [ ] 🔗 wiring до LoRa packet (перерозподіл бітів) · [ ] 🔗 backend Prometheus `tinyml_threshold_invalid_total{soldier_did}` + Grafana
 
 #### FW.7 — Float vs BigDecimal divergence (TRL 6 mitigation)
-- **P1** · 👤 · → `03_04 §5`
-- ✅ backend `Attractor` BigDecimal→Float (IEEE 754 — DCI **категорично** однакові Z; raw drift ~1e-14 реальний mruby-VM↔CRuby, FW.46). ✅ (2026-06-07) ARM↔x86 Float drift **знято FW.55**: QEMU-M4 bit-parity lane — реальний M4 soft-double код-шлях ≡ host byte-exact (64 зчеплені кейси, CI-гейт). · [ ] 👤 silicon-confirm: один прогін parity-дампу на платі (FW.55) — flag `MRB_USE_FLOAT32`=double вже пінено `build_config.rb` (FW.19/FW.46)
+- **P1** · 👤 · → [`03_04 §5`](03_04_mruby_Lorenz_Attractor)
+- **✅ DCI Float-parity канонізовано ([`03_04 §5`](03_04_mruby_Lorenz_Attractor)):** backend `Attractor` BigDecimal→Float (IEEE 754 double — категорично однакові Z з firmware mruby; raw drift ~1e-14 VM↔CRuby). ARM↔x86 drift **знято FW.55** (QEMU-M4 bit-parity, 64 зчеплені кейси, CI-гейт); `MRB_USE_FLOAT32`=double пінено `build_config.rb` (FW.19/FW.46). · [ ] 👤 silicon-confirm: один parity-дамп на платі (FW.55 bench)
 
 #### FW.8 — CRITICAL_Z_MIN/MAX hardcoded
 - **P1** · 🟡 · → `03_01 §2`, `04_01`, `04_02`
@@ -521,24 +521,26 @@
 - Після FW.1. Статичний ключ при Factory Flashing → немає rotation без re-flash (GDPR/ISO 27001/NIST SP 800-57). Рішення: Hash Ratchet KDF (`CMD:ROTATE_KEY` → `K_current`→`K_next` AES-KDF, PFS). · [ ] 🔗 дизайн протоколу + CoAP command + cluster ACK + Flash/RTC storage + ECDH alt
 
 #### FW.19 — Float32 vs Float64 mruby compile flags
-- **P2** · 🤖+👤 · → `03_04 §5`
-- ✅ tolerance band «by design» (категорична `check_z_divergence!`). **Флаг — `MRB_USE_FLOAT32`** (перейменовано з `MRB_USE_FLOAT` у mruby ≥3.0; стара назва мертва — verified `doc/mruby4.0.md`). Без нього = double (потрібно), з ним = float32 → ±5-10 units на Z → bio_status зсув. · [x] 🤖 (FW.46) `firmware/mruby/build_config.rb` пінить double (НЕ ставить `MRB_USE_FLOAT32`) + boxing-інваріант (НЕ вмикати WORD/NAN boxing на 32-bit) — `03_01 §12.4` · [x] 🤖 (FW.55, 2026-06-07) double-шлях доведено на реальному M4-коді: QEMU bit-parity ≡ host byte-exact · [ ] 👤 silicon-confirm на STM32WLE5JC REVB (той самий дамп через SWD)
+- **P2** · 🤖+👤 · → [`03_04 §5`](03_04_mruby_Lorenz_Attractor)
+- **✅ double-pin канонізовано (build [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA) + rationale [`03_04 §5`](03_04_mruby_Lorenz_Attractor)):** `build_config.rb` НЕ ставить `MRB_USE_FLOAT32` (mruby ≥3.0 rename — стара `MRB_USE_FLOAT` мертва) + boxing-інваріант (NO WORD/NAN boxing на 32-bit) → `mrb_float`=double; float32 дав би ±5-10 units на Z → bio_status зсув. ARM↔x86 double-drift знято FW.55 (QEMU bit-parity ≡ host, residual спільний з FW.7). · [ ] 👤 silicon-confirm на STM32WLE5JC REVB (той самий FW.55 дамп через SWD)
 
 #### FW.20 + FW.20-S2 — Time Sync (Rails ↔ Queen ↔ Soldier)
 - **P2** · 👤+🟡 · → `03_02 §5а` (канон-хаб)
 - TRL-6 P2 (`Derive_Cold_Start_State` ±12год толер.); TRL-7 блокер (ARCH.26 TDMA, HMAC nonce, fire ±1с). ✅ FW.20 1-hop Done; FW.20-S2 4/5 Done. · [ ] 👤 lab drift-test ΔT=±60°C (термокамера, TRL-7; скрипт готовий — `04_lse_drift.py`, RUNBOOK §4.3) · [ ] 🟡 (4/5) anti-storm dedup bitmap → Flash-KV store (DR15 зайнято FW.2 CCM FC; `03_01 §2.3 ARCH.28`). ⚠️ drift 12год/cooldown 1год/grace 10хв + beacon drift-comp стоять на `HAL_GetTick` (заморожений у STOP2) → wall-clock міграція у FW.49 (S1-wiring). Cross-ref: ARCH.26, FW.30, FW.49, SEC.10/FW.29
 
 #### FW.21 — Edge data aggregation (RAM-aware Soldier)
-- **P2** · 👤 · → `03_01 §2`, `08_02`
-- ✅ `EmaState` + 4 функції (`EMA_Update`/`Get_DeltaT_Sec`/`Get_Vcap_Mv`/`Is_Warmed_Up`) + RTC DR10+DR12 (звільнено DR11) + 102 host-тести (EMA на MCU зменшує LoRa-трафік). · [ ] 👤 інтегрувати з Kalman filter design (E.10 — Косенук)
+- **P2** · 👤 · → [`03_01 §13`](03_01_Firmware_Lifecycle_and_DMA)
+- **✅ EMA канонізовано ([`03_01 §13`](03_01_Firmware_Lifecycle_and_DMA)):** `EMA_Update`/`Get_DeltaT_Sec`/`Get_Vcap_Mv`/`Is_Warmed_Up` (α=0.2 integer fixed-point) + RTC DR10/DR12-packed (звільнило DR11 → 3-й mesh-слот, §2) + 102 host-тести — згладжує delta_t/vcap (метаболізм [E.63]) і зменшує LoRa-трафік. · [ ] 👤 інтегрувати з Kalman-filter design ([`08_02`](08_02_Academic_Institutions_Registry) E.10 — Косенук)
 
 #### FW.22 — acoustic_events payload overflow (uint16 → uint8 truncation)
 - **P2** · 🔗 · → `03_03 §7.1`
 - ✅ тип `uint8_t` + saturating increment (cap 255) + backend overflow-warning + Prometheus counter + 8 тестів. · [ ] 🔗 АБО 2 байти в payload (перепакування — FW.2 CCM)
 
 #### FW.23 — OTA firmware broadcast: ECB без автентифікації
-- **P1** · 🟡 · → `03_05 §3.4б`
-- ✅ HMAC-SHA256 OTA auth: `OtaHmacKeyService` (HKDF `silken-ota-hmac-v1`) + `OtaPackagerService` (`[0x9B]` trailer) + Queen relay + Soldier dual-gate (magic `RITE` + constant-time HMAC) + 30 RSpec/17 host. · [ ] 🟡 mbedTLS HMAC compute на STM32 HASH (lab, analog FW.30)
+- **P1** · 🤖🟡 · → [`03_05 §3.4б`](03_05_Hardware_Symmetric_Crypto_and_Security)
+- **✅ HMAC-SHA256 OTA auth канонізовано ([`03_05 §3.4б`](03_05_Hardware_Symmetric_Crypto_and_Security)):** per-cluster K_ota (HKDF info `silken-ota-hmac-v1`) → `OtaPackagerService` 3× `[0x9B]` trailer (anti-replay/truncation: version_id+total_chunks у тезі) → Queen stateless relay → Soldier dual-gate (magic `RITE` + constant-time HMAC + fail-safe magic-wipe). Backend+wire+gate-logic ✅ (RSpec+host покрито, byte-accurate до wire). Лишається:
+  - [ ] 🤖 wire pure-C `silken_sha256.h` HMAC compute + `secure_compare` у Soldier dual-gate (**mbedTLS не потрібен** — той самий шлях, яким FW.30 закрив seed-HMAC; зараз stub `hmac_complete = segments-received`, реальний compute відсутній).
+  - [ ] 🟡 bench: K_ota на Soldier Protected Flash (factory SEC.3) + e2e dual-gate на STM32.
 
 #### FW.25 — TinyML DSP-path: Path B (log-mel) SELECTED [DECISION 2026-05-22]
 - **P0** · 👤+🤖 · → `03_03 §3.2/§3.4`
@@ -551,10 +553,6 @@
 #### FW.27 — OTA broadcast: відсутня RX-верифікація Soldier
 - **P2** · 🔗 · → `03_02 §5`
 - ✅ Дизайн B (Magic Re-Request): Soldier bitmap uplink `[0x55]` → Queen targeted re-broadcast (60-90% economy) + 22 host-тести (Soldier у STOP2 пропускає chunk). Дизайн A (ACK-aggregation) — з ARCH.26. · [ ] 🔗 Дизайн A залежить від ARCH.26 (TDMA RX-вікно); B незалежний · ⚠️ re-request «5 хв тиші» (`ota_last_chunk_rx_tick`) на `HAL_GetTick` (мертвий у STOP2 = ~500 wake-циклів) → wall-clock у FW.49 · [x] 🤖 (2026-06-07) anti-storm dedup bitmap має домівку: Flash-KV host-готовий (`03_01 §2.3`) — лишилось wiring bitmap→ключі
-
-#### FW.30 — SEC.11 C-bridge gap: `main.c` mruby виклик не оновлено
-- **P1** · 🔗 · → `03_04`
-- ✅ warm/cold paths → єдиний 7-arg `calculate_state`; `Load_Lorenz_Seed()` (K_seed Flash, magic `LSED`) + `Derive_Cold_Start_State()` (placeholder hash, TODO mbedTLS lab) + 11 host-тестів. (SEC.11 cutover зламав стару C-bridge сигнатуру → `BIO_STATUS_VM_ERROR`; новий bytecode не OTA-деплоївся до фіксу.) · [ ] 🔗 після FW.30 — FW.5 B+ (EMA delta_t/vcap як args[5..6]) незалежний
 
 #### FW.31 — DCI: числовий tolerance band у `check_z_divergence!` (feature-flag flip)
 - **P2** · 👤+🤖 · → `03_04 §7.1`
@@ -578,10 +576,6 @@
 - **P1** · 🤖+👤 · → `03_01 §12.4`
 - ✅ **Owned-code foundation** (2026-06-04, CI-gated `firmware_arm_build` зелений): відтворюваний CMake-крос-компайл того, чим **володіємо** — `cmake/arm-none-eabi.cmake` (Cortex-M4F, pinned Arm GNU + submodules `firmware/extern/`) · `logmel.c` під ARM (real `arm-none-eabi-size` ~6.3KB) · **mrbc** `bio_contract.rb`→`lorenz_bytecode.h` + drift-gate + minimal-VM harness · host↔target RFFT packing-parity · mruby minimal-gembox (double/NO_BOXING, ~117KB Flash / 0 RAM). Канон [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA). 🔴 повний HAL-лінкований `.elf` ще НЕ зібрано (CubeMX поза репо) ↓. · [ ] 👤 STM32 HAL vendoring (CubeMX export) → `-DSILKEN_WITH_HAL=ON` → повний Soldier/Queen `.elf` + bench flash-verify · [ ] 🤖 flip FW.26 на повний `.elf` після HAL · [ ] 🤖 (optional, far-future) toolchain pin via ARM-tarball (`00_08`). Cross-ref: FW.4/FW.26/FW.19/FW.47/SEC.3/FW.55.
 
-#### FW.48 — cppcheck static-analysis gate (enterprise "ruff/rubocop for C")
-- **P2** · 🤖 · → `03_01 §12.6`
-- ✅ (2026-06-06) cppcheck-гейт owned firmware C (`soldier`+`queen`+`common`; **+`sim/` з 2026-06-07** — FW.55 bare-metal нога лінтиться нарівні) — job `firmware_lint` (apt cppcheck, ubuntu-24.04) + єдиний runner `firmware/scripts/cppcheck.sh` (DRY: CI=локаль) + кастомна Cortex-M4 платформа (`char` unsigned). Gating `warning,performance,portability,style` exhaustive. · [x] 🤖 інфра (platform/runner/документовані suppressions) + real-фікси (мертва гілка `(5+uid_len)>2048`, const-correctness, variable-scope) + обґрунтовані inline-suppress (radio RxDone, HAL weak-symbol callback) → gate green + host-тести 0-fail · [x] 🤖 verify `firmware_lint` зелений ✅ (CI run 27070579139 на push cea7e89 — job `firmware_lint` success) · [x] 🤖 `firmware/test/` досліджено → свідомо НЕ гейтимо (знахідки = const-шум на тест-локалах + навмисні boundary/clamp/overflow-патерни, 0 реальних багів) · [ ] 🤖 (optional, deferred) MISRA-as-gate (apt-addon). Cross-ref: FW.46, `03_01 §12.6`.
-
 #### FW.49 — Tick-time ≠ wall-time у STOP2: системна семантика таймерів Soldier
 - **P0** · 👤🤖 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
 - **Контекст + ✅ done (канон [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA) ADR):** `HAL_GetTick` заморожений у STOP2 → `delta_t` міряв лише active-час → **over-mint (фальсифікація Proof-of-Growth)**; усі tick-таймери (FW.27-B/FW.20-S2/beacon) уражені. **Wake-source ВИРІШЕНО** (RTC WUT + Vcap-енергогейт FW.50 + RTC-календар timebase) + **S1-foundation** (`wall_time.h` + `Silken_Unix_From_Calendar`, `ec99b97`) + **S3-docs** ✅ зашиплено. Лишається:
@@ -597,10 +591,10 @@
   - [ ] 👤 bench-калібрування (DMM-точки vs `Adc_Raw_To_Mv` — RUNBOOK §3.4).
 
 #### FW.52 — OTA throughput by-design: 1 RX-пакет/пробудження + give-up без печатки
-- **P2** · 👤 · → [`03_02 §5`](03_02_Queen_Gateway_Firmware)
-- **Знахідка (design-спостереження):** (а) Soldier RX-вікно обробляє МАКСИМУМ один пакет за wake-цикл (усі сценарії → `break`) — OTA на 1024B = ~98 чанків ≈ 98 пробуджень; (б) Queen гасить `ota_is_active=0`, якщо тіло відлунало до прибуття HMAC-печатки (CoAP-порядок не гарантує) — а re-request обслуговується лише при `ota_is_active==1` → мертвий OTA до повторного Rails-push; (в) Soldier шле re-request лише раз на «5 хв» tick-часу (див. FW.49); (г) **(2026-06-07)** `Write_OTA_Contract_To_Flash` — прототип (`soldier/main.c`) + виклик **без тіла** (лише hal_mock-стаб) → лінк упаде при HAL-фазі; реалізувати на flash-примітивах (еразе 126(-127) + dw-program, `03_01 §2.3` патерн). Разом: дні-тижні на один OTA. Можливо acceptable (energy-first), але рішення має бути СВІДОМИМ.
-- [x] ✅ 🤖 **(г) DONE (2026-06-08) — `Write_OTA_Contract_To_Flash` тіло:** `firmware/common/flash_ota.{h,c}` (`Flash_Write_Contract` — erase contract-сторінки 126 + dw-program; **power-cut-safe: RITE-magic dw ОСТАННІМ** → перерваний запис = нема magic = boot-fallback на embedded) + host-тест `test_flash_ota.c` (8/8: round-trip · magic-last · erase-fail · reject) + `main.c` HAL-glue (`g_ota_flash_ops`). Закриває «прототип без тіла → лінк падав при HAL-фазі». Reuse `FlashKvOps` (§2.3 патерн). 👤 residual: HAL_FLASH-фаза на STM32 bench.
-- [ ] 👤 рішення: прийняти повільний OTA як design або 🤖 re-arm RX у межах вікна при активній OTA-збірці (енергогейт vcap) + Queen: тримати `ota_is_active` до печатки/таймаута
+- **P2** · 👤🤖 · → [`03_02 §5.X.6`](03_02_Queen_Gateway_Firmware)
+- **✅ Знахідка канонізована ([`03_02 §5.X.6`](03_02_Queen_Gateway_Firmware)):** повільний OTA (порядок днів-тижнів) by-design — (а) Soldier RX = 1 пакет/wake (1024 B → ~94 пробудження); (б) Queen гасить `ota_is_active` коли тіло відлунало без зібраної печатки → re-request мертвий до повторного Rails-push; (в) re-request на замороженому STOP2-tick → FW.49. **(г) DONE** — `Write_OTA_Contract_To_Flash` тіло (`flash_ota.{h,c}`, power-cut-safe magic-last, 8/8 host-тести, reuse `FlashKvOps`) → канон [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA). Лишається:
+  - [ ] 👤 рішення: прийняти повільний OTA (energy-first) vs 🤖 re-arm RX у вікні при активній OTA-збірці (vcap-енергогейт) + Queen тримає `ota_is_active` до печатки/таймауту.
+  - [ ] 👤 bench: HAL_FLASH erase/program-фаза (`g_ota_flash_ops`, `main.c`) на STM32 + e2e OTA-day.
 
 #### FW.54 — STOP2 RTC-only 300nA: SRAM2-off → RAM-стан (Flash-KV vs RTC-реклемація)
 - **P2** · 🤖+👤 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
@@ -1093,10 +1087,12 @@
 | FW.18 | TinyML confidence threshold (RTC DR13/14 dual-zone) | `03_03`, `03_01 §2`, `04_06` |
 | FW.29 | Panic vs saturated acoustic disambiguation (PANIC_FLAG_BIT) | `03_03 §5.3` |
 | FW.29-PACK | StatusByte layout collision fix (5-bit growth_points) | `03_01 §11.5`, `03_04 §4.3-5.2`, `05_02` |
+| FW.30 | SEC.11 C-bridge: warm/cold → 7-arg `calculate_state` + `Load_Lorenz_Seed` (K_seed Flash `LSED`) + `Derive_Cold_Start_State` (pure-C HMAC-SHA256 `silken_sha256.h`/`lorenz_seed.h`, byte-parity vs OpenSSL — mbedTLS TODO закрито) + args[5..6] EMA→`growth_points` [E.63]; 11 host-тестів | `03_04 §6`, `03_05 §3.4а` |
 | FW.51 | Queen flush: пакування лише рахує (`packed_count`); CIFO-слоти звільняються ЛИШЕ при `send_success` (доставка, не транспорт-OK) → провал retry (LTE-діра) не губить годину телеметрії; dedup оновлює held DID; caller свідомо energy-conservative (без retry-шторму) | `03_02 §3/§4` |
 | FW.53 | OTA wire-contract integrity: backend CRC32-trailer (Soldier integrity-gate) + явний `len` + CRC16-verify (Queen більше не вгадує довжину з CBC-pad → не обрізає 1..16 байт чанка); `OtaPackagerService` wire-потік; campaign-change reset (мертва кампанія не блокує живу) | `03_01 §4.6`, `04_02`, `03_02 §5` |
 | FW.57 | DCI-parity latent surfaces: **F2** — Lorenz/DCI бере RAW wire-temp (не calibrated `temperature_c`; offset 5°C → server_z ~16u drift → false-fraud) для Z + `anomaly_ceiling`/`check_z_divergence!`/`try_time_sync_recovery`; calibrated лишається display/fire (`alert_dispatch` recover = `temp_c − offset`); raw стрипиться перед persist. **F4** — рукописну 3-тю Lorenz-kernel копію усунено, `attractor_spec` co-executes реальний `bio_contract.rb` у subprocess (`contract_runner.rb`, 200-fuzz). GP-parity → FW.2 | `04_02`, `03_04` |
 | FW.47 | Repo-wide vendor/dependency pin-policy: firmware-native → submodule@tag (`extern/<dep>`), contracts npm + committed lock, Python `in_silico` → committed `conda-lock.yml` + CI `lock_sync` drift-gate (`in_silico_smoke.yml`); `ml` deferred (parity-self-guard). Фізичний вендоринг milestone-gated → FW.30/FW.46/FW.4 | `03_01 §12.5` |
+| FW.48 | cppcheck static-analysis gate ("ruff/rubocop for C") — owned firmware C (`soldier`/`queen`/`common`/`sim`); job `firmware_lint` (ci.yml) + єдиний DRY-runner `cppcheck.sh` + Cortex-M4 платформа (`char` unsigned); gating `warning,performance,portability,style` exhaustive; `firmware/test/` свідомо виключено; MISRA advisory (gate-escalation optional far-future) | `03_01 §12.6` |
 | S6.12 | TokenomicsEvaluator oracle-guards audit (KYC all-paths) | `04_02`, `05_02` |
 | BIZ.4 | DAO Governance (SilkenGovernor + Timelock) | `05_06`, `07_01` |
 | BIZ.5 | Патентна заявка → **ВІДХИЛЕНО** (founder 2026-06-07): defensive-publication-first замість патенту-монополії — ядро як prior art (вільне + анти-захоплення), без повіреного/PCT; SilkenNet тримає лише ™ / governance / секрети. Виконання → активні UNI.3 + BIZ.10 | `08_01 §2` |
