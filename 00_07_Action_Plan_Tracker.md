@@ -505,8 +505,8 @@
 - Compilation unblocked (stub fallback); реальна модель + uncomment лишаються. Блокує acoustic detection (chainsaw/cavitation/wind) + Mongabay pivot. · [ ] 👤 тренування Path B log-mel 5-class (Бушин/Любченко) → `silken_net_audio_model.h` (заміна stub через `__has_include`) · [ ] 🔗 verify Tensor Arena (`arm-none-eabi-size`) + uncomment Run_Inference call-site (Phase 1.5) + wire `firmware/common/logmel.c` у ARM-build (`LOGMEL_USE_CMSIS` + CMSIS-DSP link; Flash +~7KB tables; ⚠️ ARM-стек ~7KB/4 буфери → bench stack-high-water vs 16KB arena+mruby, або reuse-buffers) — після моделі (DSP golden-vector тести → FW.25, One-Home) · [ ] 🌿 FW.4-EXT (post-TRL 7): 5-й клас `fauna_activity` dawn/dusk (`03_03 §10`), залежить від UNI.11+UNI.13a; альт. ACI descriptor
 
 #### FW.18b — OTA threshold invalid counter (production-visibility)
-- **P2** · 🔗 · → `03_03 §5`
-- ✅ saturating counter `tinyml_threshold_invalid_count` (відкидає NaN/out-of-range/інверсію OTA payload) + 7 host-тестів. · [ ] 🔗 wiring до LoRa packet (перерозподіл бітів) · [ ] 🔗 backend Prometheus `tinyml_threshold_invalid_total{soldier_did}` + Grafana
+- **P2** · 🔗 · → [`03_03 §5.4`](03_03_TinyML_Acoustic_Inference)
+- **✅ Counter канонізовано ([`03_03 §5.4`](03_03_TinyML_Acoustic_Inference)):** `TinyML_Apply_Thresholds`/`Validate_Threshold` відкидає NaN/out-of-range/інверсію OTA-порогів → default (інваріант `SILENCE<WARNING<CRITICAL` збережено); saturating `tinyml_threshold_invalid_count` (DR1 `WARN_ESC`) + host-тести. · [ ] 🔗 wiring лічильника у LoRa-пакет (bit-redistribution) · [ ] 🔗 backend Prometheus `tinyml_threshold_invalid_total{soldier_did}` + Grafana
 
 #### FW.7 — Float vs BigDecimal divergence (TRL 6 mitigation)
 - **P1** · 👤 · → [`03_04 §5`](03_04_mruby_Lorenz_Attractor)
@@ -543,8 +543,8 @@
 - Choice gate закрито: **Path B (log-mel + 2D-CNN)** baseline (Path A провалює fauna layered soundscape; Path C +5-10KB arena на 64KB SRAM; ESC-консенсус log-mel — Salamon&Bello/BirdNET; CMSIS-DSP вже в стеку; Mongabay → fauna-ready). Контракт §3.4 **self-owned** (ML-партнера нема) + локально верифікований. · [x] 🤖 ✅ §3.4 виправлено (latent DC-removal + periodic-Hann баги) + `silken_ml` оракул (librosa ≡ pure-stdlib, parity 1e-6) — `tools/ml` · [x] 🤖 ✅ `Compute_LogMel` (`firmware/common/logmel.c`; host radix-2 / ARM `arm_rfft_fast_f32`, **НЕ** `arm_mfcc_f32`) + golden-vector host-тести (`test_logmel.c`, tol 1e-3, 6/6) + auto-gen таблиці (`silken_ml.codegen`) · [ ] 👤 ML-партнер тренує на §3.4 (крос-чек, не гейт) · [ ] 🔗 verify TENSOR_ARENA (~15-30KB, FW.26) + inference тести — після моделі · [ ] 🌿 UNI.11+UNI.13a dataset dawn/dusk · [ ] 🤖 fallback Path C (TFLM) — потребує re-verify arena
 
 #### FW.26 — TENSOR_ARENA_SIZE ніколи не верифіковано
-- **P1** · 🤖 · → `03_03 §4.3`, `04_06`
-- ✅ CI gate `make size-check` (host `.bss+.data`<51200B; queen-статики зросли на ~1.9K після FW.56 `coap_pdu_buf` — дзеркало RAM-таблиці: `03_02 §9`). **FW.46:** real `arm-none-eabi-size` активний для owned-коду (logmel ~6.3KB; mruby ~117KB Flash / 0 static RAM — `03_01 §12.4`); повний `.elf` size (з tensor arena) — після HAL-vendoring + моделі. Точний arena невідомий (~16KB оцінка, Path B §3.2 ~15-30KB); >46KB → stack overflow при Lorenz. · [ ] 🤖 повний `.elf` `.bss+.data` після FW.4 модель + `-DSILKEN_WITH_HAL=ON` · [ ] 🤖 якщо >46KB — INT8 quantization/prune
+- **P1** · 🤖 · → [`03_03 §4.3`](03_03_TinyML_Acoustic_Inference)
+- **✅ CI size-gate канонізовано ([`03_03 §4.3`](03_03_TinyML_Acoustic_Inference) + build [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA)):** `make size-check` (host `.bss+.data` < 51200 B; `check_ram_budget.sh` + ci.yml); FW.46 real `arm-none-eabi-size` owned-code (logmel ~6.3KB, mruby ~117KB Flash / 0 static RAM). Tensor arena оцінка ~16KB (Path B §3.2 ~15-30KB); >46KB → stack overflow при Lorenz. · [ ] 🤖 повний `.elf` `.bss+.data` після FW.4 модель + `-DSILKEN_WITH_HAL=ON` · [ ] 🤖 якщо >46KB → INT8 quantization/prune
 
 #### FW.27 — OTA broadcast: відсутня RX-верифікація Soldier
 - **P2** · 🔗 · → [`03_02 §5.X`](03_02_Queen_Gateway_Firmware)
@@ -559,9 +559,8 @@
 - **✅ Guard канонізовано ([`03_03 §10.3`](03_03_TinyML_Acoustic_Inference)):** `Fauna_Should_Sample(vcap_mv)` (≥`FAUNA_VCAP_MIN_MV` інакше skip + counter `fauna_skipped_low_vcap`) + host-тести (freeze-contract); fauna-сесія ~78.3 мДж → при V_cap≈3.5V concurrent TX = brownout. ⚠️ поріг `FAUNA_VCAP_MIN_MV=4500` мВ на сирому ADC не спрацює до конверсії FW.50. · [ ] 🔗 активація fauna-pathway після FW.4 uncomment + 🤖 Prometheus «fauna skip rate»
 
 #### ARCH.40 — Fauna 5-сек вікно: монолітне awake-обчислення (SRAM2 wipe)
-- **P1** · 🔗 · → `03_03 §10.2`
-- ✅ Doc-fix вкочено: fauna-сесія монолітна за 1 awake (SRAM2 wipe не зберігає float[156][N_mel] між STOP2; DR15 не вміщає).
-- [ ] 🔗 при FW.4 fauna-pivot — unit-тест `test_fauna_sampling_no_stop2_in_session()`
+- **P1** · 🔗 · → [`03_03 §10.2`](03_03_TinyML_Acoustic_Inference)
+- **✅ Constraint канонізовано ([`03_03 §10.2`](03_03_TinyML_Acoustic_Inference)):** fauna-сесія монолітна за 1 awake (STOP2 wipe'не SRAM2 → `float[156][N_mel]` не переживе сну; 20 RTC DR зайняті) — Welford-accumulator у RAM, STOP2 лише після згортки в байт. · [ ] 🔗 при FW.4 fauna-pivot — unit-тест `test_fauna_sampling_no_stop2_in_session()`
 
 #### ARCH.41 — Cold-start Time Paradox (DCI)
 - **P2** · 🔗 · → [`03_04 §2.1`](03_04_mruby_Lorenz_Attractor)
