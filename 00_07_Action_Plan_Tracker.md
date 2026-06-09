@@ -49,7 +49,7 @@
 
 **Перед польовим деплоєм (life-safety + security):**
 - `SEC.9` **P0** — замінити master AES key (FIPS-197 vector) на криптостійкий random
-- `FW.1`+`SEC.3` **P0** — provisioning ✅; залишається real `STM32_Programmer_CLI` на STM32WLE5JC bench
+- `SEC.3` **P0** — factory flashing: real `STM32_Programmer_CLI` на STM32WLE5JC bench (per-device HKDF provisioning ✅, FW.1 закрито)
 - `SEC.1` **P0** — Gnosis Safe multisig для `DEFAULT_ADMIN_ROLE` SCC/SFC до mainnet
 
 **Перед Web3 mainnet:**
@@ -488,13 +488,9 @@
 
 ## §03 · Firmware
 
-#### FW.1 — Hardcoded AES-256 Key
-- **P0** · 👤 · → `03_05`, `03_01`
-- ✅ per-device HKDF provisioning + Factory Flashing (раніше: один ключ на всіх → компрометація мережі). · [ ] 👤 RDP Level 2 activation як final step (bench — `firmware/scripts/bench/01_option_bytes.sh --rdp 2`, RUNBOOK §1.4)
-
 #### FW.2 — AES-128-ECB → AES-128-CCM (24B packet) [post-ARCH.42]
 - **P0** · 🤖 · → `03_05 §2.1`
-- ✅ дизайн 24B AES-128-CCM + backend-парсер (`process_ccm_chunk` + `Cryptography::LoraCcm`, OpenSSL) + firmware freeze-contract emit/decrypt + host-тести (golden-vector parity + tamper-семантика, **не залізна крипта**); FC у RTC DR15. **INERT** — флаги `FW2_CCM_ENABLED`/`TELEMETRY_CCM_ENABLED` off → ECB ще живий у проді. FC/nonce/cold-boot політика (📐 ЄДИНЕ ДЖЕРЕЛО; unique імовірнісна, MEDIUM, HRNG-reseed) + CCM-пакет/wire — канон [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security). Закриває ECB→CCM/MIC/replay (BLOCKER-2/3) + SEC.10 panic + FW.29; LoRa-ключ у SE (SE050, SEC.6). 🔴 silicon `CRYP_AES_CCM` ще НЕ перевірено ↓. · [ ] 🤖 верифікувати `CRYP_AES_CCM` на STM32WLE5JC REVB (RM0461 §27.4; bench-атестація скриптована — RUNBOOK §2 + `02_selftest_attest.py`, PASS = дозвіл flip) → flip обидва флаги — **ЄДИНИЙ HW-залежний пункт** · [ ] 🔗 TRL-7: monotonic FC-counter (Flash high-water / SE050 monotonic counter) для безумовної nonce-унікальності · [x] ✅ DR15 resource-conflict вирішено: FW.2 тримає DR15, FW.20-S2 bitmap → Flash-KV (`03_01 §2.3`)
+- ✅ дизайн 24B AES-128-CCM + backend-парсер (`process_ccm_chunk` + `Cryptography::LoraCcm`, OpenSSL) + firmware freeze-contract emit/decrypt + host-тести (golden-vector parity + tamper-семантика, **не залізна крипта**); FC у RTC DR15. **INERT** — флаги `FW2_CCM_ENABLED`/`TELEMETRY_CCM_ENABLED` off → ECB ще живий у проді. FC/nonce/cold-boot політика (📐 ЄДИНЕ ДЖЕРЕЛО; unique імовірнісна, MEDIUM, HRNG-reseed) + CCM-пакет/wire — канон [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security). Закриває ECB→CCM/MIC/replay (BLOCKER-2/3) + SEC.10 panic + FW.29; LoRa-ключ у SE (SE050, SEC.6). 🔴 silicon `CRYP_AES_CCM` ще НЕ перевірено ↓. · [ ] 🤖 верифікувати `CRYP_AES_CCM` на STM32WLE5JC REVB (RM0461 §27.4; bench-атестація скриптована — RUNBOOK §2 + `02_selftest_attest.py`, PASS = дозвіл flip) → flip обидва флаги — **ЄДИНИЙ HW-залежний пункт** · [ ] 🔗 TRL-7: monotonic FC-counter (Flash high-water / SE050 monotonic counter) для безумовної nonce-унікальності
 
 #### FW.3 — Queen AT Command Blocking
 - **P1** · 🟡 · → `03_02 §4`
@@ -508,21 +504,13 @@
 - **P2** · 🔗 · → [`03_03 §5.4`](03_03_TinyML_Acoustic_Inference)
 - **✅ Counter канонізовано ([`03_03 §5.4`](03_03_TinyML_Acoustic_Inference)):** `TinyML_Apply_Thresholds`/`Validate_Threshold` відкидає NaN/out-of-range/інверсію OTA-порогів → default (інваріант `SILENCE<WARNING<CRITICAL` збережено); saturating `tinyml_threshold_invalid_count` (DR1 `WARN_ESC`) + host-тести. · [ ] 🔗 wiring лічильника у LoRa-пакет (bit-redistribution) · [ ] 🔗 backend Prometheus `tinyml_threshold_invalid_total{soldier_did}` + Grafana
 
-#### FW.7 — Float vs BigDecimal divergence (TRL 6 mitigation)
-- **P1** · 👤 · → [`03_04 §5`](03_04_mruby_Lorenz_Attractor)
-- **✅ DCI Float-parity канонізовано ([`03_04 §5`](03_04_mruby_Lorenz_Attractor)):** backend `Attractor` BigDecimal→Float (IEEE 754 double — категорично однакові Z з firmware mruby; raw drift ~1e-14 VM↔CRuby). ARM↔x86 drift **знято FW.55** (QEMU-M4 bit-parity, 64 зчеплені кейси, CI-гейт); `MRB_USE_FLOAT32`=double пінено `build_config.rb` (FW.19/FW.46). · [ ] 👤 silicon-confirm: один parity-дамп на платі (FW.55 bench)
-
 #### FW.8 — CRITICAL_Z_MIN/MAX hardcoded
 - **P1** · 🟡 · → [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA)
 - **✅ per-species Z-пороги канонізовано (OTA-design [`05_02 §4а`](05_02_Proof_of_Growth_Pipeline), service [`04_02`](04_02_Business_Logic_and_Services)):** Rails `build_threshold_config_block` + `effective_lorenz_thresholds` 3-tier (cluster → TreeFamily → global 2.0/45.0/29.0) + firmware parser `Soldier_Handle_CMD_SET_THRESHOLDS` (freeze-contract, `FW8_PARSER_ENABLED 0`) + host-тести; CMD `0x9A` (DOC.4). · [ ] 🟡 deferred TRL-7: `FW8_PARSER_ENABLED 1` → persist у **Flash-KV** ([`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA) ARCH.28 — **НЕ** RTC, DR-фантоми) + boot-restore + HAL_FLASH bench
 
 #### FW.17 — Key rotation mechanism (Hash Ratchet KDF)
 - **P2** · 🔗 · → [`03_05 §3`](03_05_Hardware_Symmetric_Crypto_and_Security)
-- Після FW.1. Статичний ключ при Factory Flashing → немає rotation без re-flash (GDPR/ISO 27001/NIST SP 800-57). Рішення: Hash Ratchet KDF (`CMD:ROTATE_KEY` → `K_current`→`K_next` AES-KDF, PFS). · [ ] 🔗 дизайн протоколу + CoAP command + cluster ACK + Flash/RTC storage + ECDH alt
-
-#### FW.19 — Float32 vs Float64 mruby compile flags
-- **P2** · 🤖+👤 · → [`03_04 §5`](03_04_mruby_Lorenz_Attractor)
-- **✅ double-pin канонізовано (build [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA) + rationale [`03_04 §5`](03_04_mruby_Lorenz_Attractor)):** `build_config.rb` НЕ ставить `MRB_USE_FLOAT32` (mruby ≥3.0 rename — стара `MRB_USE_FLOAT` мертва) + boxing-інваріант (NO WORD/NAN boxing на 32-bit) → `mrb_float`=double; float32 дав би ±5-10 units на Z → bio_status зсув. ARM↔x86 double-drift знято FW.55 (QEMU bit-parity ≡ host, residual спільний з FW.7). · [ ] 👤 silicon-confirm на STM32WLE5JC REVB (той самий FW.55 дамп через SWD)
+- Будує на FW.1 (✅ per-device provisioning, закрито — не блокує). Статичний ключ при Factory Flashing → немає rotation без re-flash (GDPR/ISO 27001/NIST SP 800-57). Рішення: Hash Ratchet KDF (`CMD:ROTATE_KEY` → `K_current`→`K_next` AES-KDF, PFS). · [ ] 🔗 дизайн протоколу + CoAP command + cluster ACK + Flash/RTC storage + ECDH alt
 
 #### FW.20 + FW.20-S2 — Time Sync (Rails ↔ Queen ↔ Soldier)
 - **P2** · 👤+🟡 · → [`03_02 §5а`](03_02_Queen_Gateway_Firmware) (канон-хаб — SSOT)
@@ -530,10 +518,6 @@
   - [ ] 🟡 anti-storm dedup-bitmap (4/5) → Flash-KV ([`03_01 §2.3 ARCH.28`](03_01_Firmware_Lifecycle_and_DMA)) + Queen beacon TTL≥2 (зараз TTL=1) → вмикає повний mesh-relay
   - [ ] 👤 lab LSE drift-test ΔT=±60°C (термокамера; `04_lse_drift.py`, RUNBOOK §4.3)
   - ⚠️ beacon-таймери на `HAL_GetTick` (мертвий STOP2) → wall-clock = FW.49. Cross-ref: ARCH.26, FW.49, FW.30, SEC.10/FW.29
-
-#### FW.21 — Edge data aggregation (RAM-aware Soldier)
-- **P2** · 👤 · → [`03_01 §13`](03_01_Firmware_Lifecycle_and_DMA)
-- **✅ EMA канонізовано ([`03_01 §13`](03_01_Firmware_Lifecycle_and_DMA)):** `EMA_Update`/`Get_DeltaT_Sec`/`Get_Vcap_Mv`/`Is_Warmed_Up` (α=0.2 integer fixed-point) + RTC DR10/DR12-packed (звільнило DR11 → 3-й mesh-слот, §2) + 102 host-тести — згладжує delta_t/vcap (метаболізм [E.63]) і зменшує LoRa-трафік. · [ ] 👤 інтегрувати з Kalman-filter design ([`08_02`](08_02_Academic_Institutions_Registry) E.10 — Косенук)
 
 #### FW.23 — OTA firmware broadcast: ECB без автентифікації
 - **P1** · 🤖🟡 · → [`03_05 §3.4б`](03_05_Hardware_Symmetric_Crypto_and_Security)
@@ -1091,11 +1075,16 @@
 | SEC.7 | OTA image authentication — **дубль FW.23** (HMAC-SHA256 dual-gate: `OtaHmacKeyService` + `OtaPackagerService` 0x9B trailer + Queen relay + Soldier dual-gate). Активні residuals (real `silken_sha256` HMAC compute + bench K_ota; ECDSA P-256 post-TRL7 migration path) тримає FW.23 — One-Home; stale «mbedTLS» framing виправлено | `03_05 §3.4б` (= FW.23) |
 | SEC.8 | ECB Restoration Race (Queen): restore CRYP→ECB+128B+LoRa-key після CoAP-CBC flush/downlink; `HAL_CRYP_Init` fail → RCC force-reset → `NVIC_SystemReset` (`firmware/queen/main.c`). Resolved-фікс, orphan-ID — cited by SEC.12 + RUNBOOK, бракувало archive-рядка (додано 2026-06-09) | `03_05` (розділ «ECB Restoration Race») |
 | SEC.5 | Chainlink oracle-callback HMAC fail-fast: `WEB3_STRICT_MODE=true` + порожній `CHAINLINK_HMAC_SECRET` → `SecurityError` (захищає `/oracle_callbacks` від forge `oracle_status_fulfilled?` → неавторизований mint). Guard `verify_chainlink_signature!` (`oracle_callbacks_controller.rb`) + RSpec. Resolved, orphan-ID — бракувало archive-рядка (ops: provision secret pre-mainnet → S1.1/`06_04`; додано 2026-06-09) | `04_03 §5.9` |
+| FW.1 | Hardcoded identical AES-key → per-device HKDF + `Load_AES_Key()` (Protected Flash `FLASH_KEY_ADDR`, magic `KEYL` + zero-key guard → refuse-boot без provisioning) — firmware CLOSED 2026-05-02 (soldier+queen `main.c` + host-тести `test_load_key_*`). Per-device ізоляція реальна з FW.2 CCM (ECB-транзит = спільний ключ, §3.1). Bench-residuals — власні items: RDP L2 → SEC.2 · factory SWD-flash → SEC.3 · weak-key boot-guard → SEC.9 | `03_05 §3.1`, §3.4а |
 | FW.5 | ~~Lorenz β-пертурбація від delta_t/vcap~~ → **РЕВЕРСОВАНО [E.63]** (delta_t → growth_points напряму) | `03_04 §4.3`, E.63 |
+| FW.7 | Backend Lorenz `Attractor` BigDecimal→**Float** (IEEE 754 double) — bit-identical Z з firmware mruby (BigDecimal `round(18)`/iter давав drift після 250 ітерацій); DCI parity. ✅ Закрито (BLOCKER-02, 2026-05-02; `app/services/silken_net/attractor.rb`; §5 порівняльна таблиця Firmware↔Backend). ARM↔x86 silicon-confirm → FW.55 (QEMU bit-parity CI-gated; той самий дамп закриває FW.7/FW.19 на платі) | `03_04 §5`, `05_02` |
+| FW.9 | Queen CoAP batch-delivery retry-loop (`COAP_MAX_RETRIES`, `COAP_CONV_BUDGET_MS` < IWDG) у flush-sequence; ✅ Реалізовано (`firmware/queen/main.c`; host: conversation-fail `test_at_engine.c` + fail→retry→no-loss `test_fw51_*`). Кеш-on-delivery → FW.51; Flash overflow + exp-backoff → ARCH.35. Orphan-ID (cited 06_08/04_06/03_02 §4, archive-рядка бракувало 2026-06-09) | `03_02 §4`, `06_08` |
 | FW.18 | TinyML confidence threshold (RTC DR13/14 dual-zone) | `03_03`, `03_01 §2`, `04_06` |
+| FW.19 | mruby `build_config.rb` double-pin: НЕ `MRB_USE_FLOAT32` + NO WORD/NAN boxing → `mrb_float`=double inline (float32 → ±5-10 units на Z → bio_status зсув; word-boxing → RFloat heap-thrash на ~KB heap). ✅ Канонізовано + CI-enforced (`firmware/mruby/build_config.rb` + lorenz_bytecode drift-gate у `firmware_arm_build`). ARM↔x86 silicon-confirm → FW.55 (спільний дамп) | `03_01 §12.4`, `03_04 §5` |
 | FW.29 | Panic vs saturated acoustic disambiguation (PANIC_FLAG_BIT) | `03_03 §5.3` |
 | FW.29-PACK | StatusByte layout collision fix (5-bit growth_points) | `03_01 §11.3`, `03_04 §4.3-5.2`, `05_02` |
 | FW.30 | SEC.11 C-bridge: warm/cold → 7-arg `calculate_state` + `Load_Lorenz_Seed` (K_seed Flash `LSED`) + `Derive_Cold_Start_State` (pure-C HMAC-SHA256 `silken_sha256.h`/`lorenz_seed.h`, byte-parity vs OpenSSL — mbedTLS TODO закрито) + args[5..6] EMA→`growth_points` [E.63]; 11 host-тестів | `03_04 §6`, `03_05 §3.4а` |
+| FW.21 | Soldier edge-aggregation EMA (delta_t/vcap, α=0.2 integer fixed-point) — RTC DR10 + DR12-packed (звільнило DR11 → 3-й mesh-слот); згладжує метаболічний сигнал [E.63] + меншає LoRa-трафік. ✅ Реалізовано (`firmware/soldier/main.c` `EMA_*` + host-тести). Kalman-апгрейд (noise ±8%→±1.2%) → E.10 (академічний, Косенук) | `03_01 §13` |
 | FW.22 | acoustic_events overflow: тип `uint8_t` + saturating increment (cap 255 — без uint16→uint8 ambiguity), DR0-packed (SEC.10+FW.22) + backend overflow-warning + Prometheus counter + host-тести (saturating/atomic-snapshot); 2-байт payload — optional far-future (лише якщо FW.2 CCM repack потребує >255/cycle) | `03_03 §7.1`, `03_01 §2` |
 | FW.51 | Queen flush: пакування лише рахує (`packed_count`); CIFO-слоти звільняються ЛИШЕ при `send_success` (доставка, не транспорт-OK) → провал retry (LTE-діра) не губить годину телеметрії; dedup оновлює held DID; caller свідомо energy-conservative (без retry-шторму) | `03_02 §3/§4` |
 | FW.53 | OTA wire-contract integrity: backend CRC32-trailer (Soldier integrity-gate) + явний `len` + CRC16-verify (Queen більше не вгадує довжину з CBC-pad → не обрізає 1..16 байт чанка); `OtaPackagerService` wire-потік; campaign-change reset (мертва кампанія не блокує живу) | `03_01 §4.6`, `04_02`, `03_02 §5` |
