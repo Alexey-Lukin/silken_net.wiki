@@ -101,7 +101,7 @@
 
 #### OPS.6 — Bootstrap scripts для GitHub Projects V2 + IaC initial sync
 - **P2** · 👤 · → `00_05 §1.2/§6`
-- ✅ `lib/github_bootstrap.rb` (`FIELDS` SSOT 11 полів, idempotent GraphQL diff, rake `github:bootstrap`, 16 specs). · [ ] 👤 запустити `bin/bootstrap_github.sh` проти живого Projects V2 при setup/fork
+- ✅ `lib/github_bootstrap.rb` (`FIELDS` SSOT, idempotent GraphQL diff, rake `github:bootstrap`, RSpec-покрито). · [ ] 👤 запустити `bin/bootstrap_github.sh` проти живого Projects V2 при setup/fork
 
 ## §01–§02 · Hardware & Lab
 
@@ -581,11 +581,11 @@
 
 #### FW.49 — Tick-time ≠ wall-time у STOP2: системна семантика таймерів Soldier
 - **P0** · 👤🤖 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
-- **Контекст + ✅ done (канон [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA) ADR):** `HAL_GetTick` заморожений у STOP2 → `delta_t` міряв лише active-час → **over-mint (фальсифікація Proof-of-Growth)**; усі tick-таймери (FW.27-B/FW.20-S2/beacon) уражені. **Wake-source ВИРІШЕНО** (RTC WUT + Vcap-енергогейт FW.50 + RTC-календар timebase) + **S1-foundation** (`wall_time.h` + `Silken_Unix_From_Calendar`, `ec99b97`) + **S3-docs** ✅ зашиплено. Лишається:
+- ✅ **Wake-source ADR вирішено** (канон [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)): `HAL_GetTick` заморожений у STOP2 → tick-`delta_t` міряв лише active-час → over-mint (фальсифікація Proof-of-Growth); лік — RTC WUT + Vcap-енергогейт (FW.50) + RTC-календар timebase. S1-foundation (`wall_time.h`) + S3-docs ✅. Лишається:
   - [ ] 🤖+👤 **S1-wiring:** `Wall_Seconds_Now()` + tick→wall міграція (delta_t/FW.20-S2/FW.27-B/UTC) + 3 часові опори (boot/beacon/request, `Silken_Wall_Elapsed_Seconds`). ⚠️ **bench-gated:** LSE/RTC clock-tree у repo відсутній.
   - [ ] 🔗 **S2:** RTC-WUT-tick + Vcap-енергогейт → delta_t = справжній час перезаряду (чекає шкали ↓).
   - [ ] 👤 **bench bring-up:** LSE 32.768 кГц + `MX_RTC_Init` (календар + WUT-IRQ STOP2-wake) + верифікувати `Wall_Seconds_Now`/recharge-інтервал (RUNBOOK §3-4: `04_lse_drift.py`, `03_power_profile.py`).
-  - **🔴 Відкрите (фізика — Мінаєв/bench):** шкала delta_t — L4 очікує **36-190 с**, а [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет дає **1.77 год** (P_gen=15µW); якщо реально ~1.77 год — β-сигнал мертвий навіть після S1/S2 (живе лише при L4-потужності EBFC). Калібрування — блокер E.63. Cross-ref: E.63, FW.50, FW.20, FW.27-B, FW.30.
+  - **🔴 Відкрите (фізика — Мінаєв/bench):** шкала delta_t — L4 очікує **36-190 с**, а [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет дає **1.77 год** (P_gen=15µW); якщо реально ~1.77 год — метаболічний сигнал плоский (post-E.63: `metabolic_health(delta_t)`→growth_points майже константа; живе лише при L4-потужності EBFC). Калібрування — блокер E.63. Cross-ref: E.63, FW.50, FW.20, FW.27-B, FW.30.
 
 #### FW.50 — Vcap ADC: raw counts використовуються як мВ (без конверсії)
 - **P0** · 👤🤖 · → [`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA)
@@ -611,8 +611,10 @@
 - ✅ (2026-06-07) committed-байткод на реальному Cortex-M4 код-шляху (`qemu-system-arm -M mps2-an386`, minimal-gembox `libmruby.a`, software-double `__aeabi_d*` — як на STM32WLE5JC): 64 **зчеплені** кейси (вихід N → вхід N+1 — хаос ампліфікує ULP-дрейф) + краєві піни; гейт = **byte-exact** diff проти host-голдена. `firmware/sim/*` + `firmware/scripts/qemu_parity.sh` (єдиний вхід local+CI) + крок у `firmware_arm_build`. Закриває FW.7/FW.19 «ARM↔x86 Float drift» до тонкого silicon-confirm. Межі: ISA ≠ кремній (периферія/споживання/таймінги — клас C, bench-runbook). · [ ] 🔗 розширення: stack-paint high-water на тому ж QEMU (FW.4 residual «~7KB стек vs 16KB arena») — після моделі · [ ] 👤 silicon-confirm: той самий дамп один раз на платі (SWD)
 
 #### FW.56 — Queen CoAP AT-граматика ≠ SIMCom: модем = UDP-труба, PDU будує хост
-- **P1** · 🤖+👤 · → `03_02 §4`
-- **Знахідка (sim-first, 2026-06-07):** граматика `CCOAPNEW="coap://…"` / `CCOAPSEND=<cid>,<method>,"<uri>",<len>,"<hex>"` у firmware **не існує** в сімействі SIMCom (офіційна CoAP App Note, звірено посторінково): реально `CCOAPNEW="<ip>",<port>,<cid>` → `+CCOAPNEW: <cid>`; `CCOAPSEND=<cid>,<len>,"<hex>"`, де hex — **сирий CoAP PDU** від хоста; відповідь сервера — URC `+CCOAPNMI: <cid>,<len>,"<hex>"`; доменів немає → потрібен `AT+CDNSGIP`. На bench це означало б «німий» модем невідомої причини. ✅ Закрито: `coap_pdu.h` (RFC 7252 CON-PUT builder + parser відповіді) + `sim7070_coap.h` (повна розмова, DNS-крок, hex чанками) + **FW.51 cache-clear ключується на доставку** (`+CCOAPNMI` клас 2.xx, наш MID), не транспортний OK; golden-вектор відповіді — дослівно з ноти (`60457233…` → ACK 2.05). Канон — `03_02 §4`. · [ ] 👤 bench: verbatim-звірка SIM7070-ноти V1.03 (PDF недоступний, 403) + реальні URC/таймінги · [ ] 🔗 e2e: Queen-PDU ↔ backend CoAP-intake (`coap_smoke.yml`) на staging
+- **P1** · 🤖+👤 · → [`03_02 §4`](03_02_Queen_Gateway_Firmware)
+- ✅ **CoAP-grammar fix (sim-first, канон [`03_02 §4`](03_02_Queen_Gateway_Firmware)):** SIMCom CoAP App Note ≠ firmware-припущена граматика (реально модем = UDP-труба: хост будує сирий RFC 7252 PDU, `CCOAPNEW="<ip>",<port>` + `CCOAPSEND=<cid>,<len>,"<hex>"` + URC `+CCOAPNMI`, домени через `CDNSGIP`) → `coap_pdu.h` (CON-PUT builder/parser + golden-vector з ноти) + `sim7070_coap.h` (повна розмова); FW.51 cache-clear ключується на доставку (`+CCOAPNMI` 2.xx). Лишається:
+  - [ ] 👤 bench: verbatim-звірка SIM7070-ноти V1.03 + реальні URC/таймінги
+  - [ ] 🔗 e2e: Queen-PDU ↔ backend CoAP-intake (`coap_smoke.yml`) на staging
 
 ## §03/§05 · Безпека (Edge crypto + Web3)
 
@@ -643,7 +645,7 @@
 
 #### SEC.12 — HRNG-IV fallback hardening (CoAP CBC IV)
 - **P2** · 🔗 · → [`03_05` — HRNG Fallback](03_05_Hardware_Symmetric_Crypto_and_Security)
-- ✅ (2026-05-29) fallback IV → pure `coap_iv.h#coap_fallback_iv_word` (uid×device + `queen_unix_ts`×reboot + `coap_flush_seq`×flush) + 4 host-тести → **reuse закрито** по всіх осях. 🟡 Residual: IV передбачуваний на fallback — **low-severity** (CoAP-батч без chosen-plaintext вектора). · [ ] 🔗 повна unpredictability = key-derived IV `E_key(counter)` (AES-engine + SEC.8 restore) — bench-gated
+- ✅ (2026-05-29) fallback IV → pure `coap_iv.h#coap_fallback_iv_word` (uid×device + `queen_unix_ts`×reboot + `coap_flush_seq`×flush) + host-тести → **reuse закрито** по всіх осях. 🟡 Residual: IV передбачуваний на fallback — **low-severity** (CoAP-батч без chosen-plaintext вектора). · [ ] 🔗 повна unpredictability = key-derived IV `E_key(counter)` (AES-engine + SEC.8 restore) — bench-gated
 
 #### SEC.14 — ATECC608B role-split re-examination (ARCH.42 honesty)
 - **P2** · 👤 · → [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security)
@@ -718,19 +720,15 @@
 
 #### E.63 — метаболічний сигнал: розв'язано від хаосу (Option A) [2026-06-08]
 - **P1** · 👤+🤖 · → `05_02`
-- **Присуд:** FW.5 β-пертурбація НЕробоча — `delta_t` економічно нульовий + `vcap` інвертований; корінь — β не рухає z-нерухому точку Лоренца (z_eq=ρ−1 від ρ/temp). Повний присуд + paired-ensemble докази + L4-honesty (лаб-стеля ~140µW ↔ польова ~15µW) канонізовані: [`03_04 §4.3`](03_04_mruby_Lorenz_Attractor) (verdict/variance) · [`01_03`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell) (L4 recharge-model) · [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) (енергобюджет).
-- [x] ✅ 🤖 **Option A (founder 2026-06-08) — розв'язати здоров'я від хаосу:** Лоренц = лише status-гейт (β=`BASE_BETA` фікс); `growth_points` у гомеостазі = монотонна `metabolic_health(delta_t)` напряму (дім [`03_04 §4.3`](03_04_mruby_Lorenz_Attractor)). Код `bio_contract.rb`+`attractor.rb` (byte-identical DCI) + тести (firmware 39/39, backend 197/0) + канон (variance/§2.x; mirrors 03_01/05_02/04_02/CLAUDE→ref) + гейт `growth_points_clamp_drift` розширено (ловить стару форму) + honesty (L4/PIPELINE). Wire незмінний (delta_t уже в пакеті).
-- [ ] 👤 **bench:** реальна P_ebfc (V×j×A під навантаженням, `HW.13`) + E_cycle + recharge-крива → `03_power_profile.py --mode cycle|recharge` (RUNBOOK §3.2-3.3).
-- [ ] 🤖 **калібрування** `DELTA_T_FAST_S`/`DELTA_T_SLOW_S` (зараз placeholder 600/7200с) під зміряну recharge-криву — per-deployment/species (DCI: firmware ↔ канон синхронно).
-- [x] ✅ 🤖 **backend GP-conformance C (2026-06-08):** `check_metabolic_divergence!` — структурна звірка wire growth_points зі статусом (homeostasis→GP∈5..31, stress→GP==1; anomaly/tamper вже занулені `emission_eligible_growth_points`) в обох unpack-шляхах + fraud-метрик, observational (як `check_z_divergence!`). `attractor.rb` GP_HOMEO_MIN/MAX/GP_STRESS + 5 тестів. Defense-in-depth у ECB-без-MAC епосі.
-- [ ] 🔗 **B на FW.2 — точна GP↔delta_t звірка:** аудит (2026-06-08) спростував «детерміновано можливо» — wire несе **raw** delta_t (`main.c:1573`), а GP рахується з **EMA-згладженого** (`main.c:1622`, device-only RTC) → stateless-перерахунок неможливий. Закриття: firmware пакує EMA-delta_t у wire (FW.2, пакет і так → 24B CCM) → бекенд робить точний stateless `m(wire_dT)==wire_GP`.
+- ✅ **Option A (founder 2026-06-08) — здоров'я розв'язано від хаосу:** Лоренц = лише status-гейт (β=`BASE_BETA` фікс), `growth_points` у гомеостазі = `metabolic_health(delta_t)` напряму; FW.5 β-перт реверсована (delta_t економічно нульовий / vcap інвертований — β не рухає z-нерухому точку z_eq=ρ−1). Код (`bio_contract.rb`+`attractor.rb`, byte-identical DCI) + тести + канон ([`03_04 §4.3`](03_04_mruby_Lorenz_Attractor) verdict · [`01_03`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell) L4 · [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет) + guard `growth_points_clamp_drift` + backend GP-conformance C (`check_metabolic_divergence!`, observational). Wire незмінний. Лишається:
+  - [ ] 👤 bench: реальна P_ebfc (`HW.13`) + E_cycle + recharge-крива (`03_power_profile.py`, RUNBOOK §3.2-3.3)
+  - [ ] 🤖 калібрування `DELTA_T_FAST_S`/`DELTA_T_SLOW_S` (placeholder 600/7200с) під зміряну recharge-криву — per-deployment/species
+  - [ ] 🔗 B на FW.2 — точна stateless GP↔delta_t (wire несе **raw** delta_t, GP з EMA-згладженого device-RTC → перерахунок лише коли FW.2 пакує EMA-delta_t у 24B CCM)
 
 #### E.64 — bio→economy signal-coupling audit (E.63-лінза) [2026-06-08]
 - **P1** · 👤+🤖 · → [`05_05 §7`](05_05_Slashing_and_Risk_Policy)
-- **Присуд (E.63-лінза):** окрім delta_t (E.63 ✅), решта bio→economy слабка — **#2** Z→bio_status degenerate+temp-confounded (`stress` z<2 недосяжний за ρ-clamp; `anomaly` тригерилась ambient-temp → хибно обнуляла growth_points), **#3** `stress_index` confound-domination (temp-anomaly текла у фінансовий 1.0). **Throughline:** Лоренц як health-оракул **декоративний** — реальна цінність = DCI anti-fraud (device-Z≡server-Z); здоров'я мають вести ПРЯМІ сигнали (metabolism ✅ E.63 · sap · VPD · acoustic). Нічого не задеплоєно → correctness перед деплоєм, не пожежа. Повний присуд + фікси канонізовані: [`03_04 §4`](03_04_mruby_Lorenz_Attractor) (anomaly ρ-relative) · [`05_05 §7`](05_05_Slashing_and_Risk_Policy) (Z-alone-never-slash) · [`05_05 §8`](05_05_Slashing_and_Risk_Policy) (de-risk/ground-truth).
-- [x] ✅ 🤖 **status-fix DONE (offset-обвідна, 2026-06-08):** anomaly = `z > ρ + (CRITICAL_Z_MAX−BASE_RHO)` (offset 17 → 45 при ρ=28). firmware `bio_contract.rb` + backend `Attractor.anomaly_ceiling`/`homeostatic?(…,temp)` + `check_z_divergence!`/`try_time_sync_recovery` + alert_dispatch + тести (firmware 39/39, backend 189/0). Warm-day false-anomaly 22%→3% (probe). stress (z<2 absolute) лишено — справжній колапс.
-- [x] ✅ 🤖 **stress_index conformance DONE (2026-06-08):** ([`05_05 §7`](05_05_Slashing_and_Risk_Policy)) `max_status≥2→1.0` звужено до `≥3` (лише tamper/VM-error=1.0; Z-anomaly(2)→0.6 base, **<0.83 → сама не слешить**, потребує sap/acoustic corroboration); прибрано degenerate `avg_z>2→+0.2` (завжди-on) + погодний `temp→+0.1`; sap/acoustic max()-corroboration лишено (inert). `InsightGeneratorService` + specs; повна сюїта **6872/0**.
-- [ ] 🔗 **real-signal activation** (sap/VPD/acoustic stress_index + per-species/season пороги) — ground-truth calibration (bench, [`08_02`](08_02_Academic_Institutions_Registry)). Це і є справжній health-сигнал. Cross-ref: E.63, FW.8, FW.50.
+- ✅ **E.63-лінза fixes (2026-06-08):** окрім delta_t (E.63), решта bio→economy слабка — фікси: **#2** anomaly ρ-relative (`z > ρ + (CRITICAL_Z_MAX−BASE_RHO)` = 45 при ρ=28; ambient-temp більше не тригерить хибну, warm-day 22%→3%; firmware+backend `anomaly_ceiling`/`homeostatic?`); **#3** stress_index conformance ([`05_05 §7`](05_05_Slashing_and_Risk_Policy)): Z-anomaly bounded 0.6≪0.83 «Z alone never slashes», degenerate `avg_z`/weather-`temp` прибрано, `max_status≥3` лише tamper. **Throughline:** Лоренц health-оракул **декоративний** → реальна цінність DCI anti-fraud (device-Z≡server-Z); здоров'я ведуть ПРЯМІ сигнали (metabolism ✅ E.63 · sap · VPD · acoustic). Канон [`03_04 §4`](03_04_mruby_Lorenz_Attractor) · [`05_05 §7`](05_05_Slashing_and_Risk_Policy) · [`05_05 §8`](05_05_Slashing_and_Risk_Policy). Нічого не задеплоєно → correctness перед деплоєм. Лишається:
+  - [ ] 🔗 real-signal activation (sap/VPD/acoustic stress_index + per-species/season пороги) — ground-truth calibration (bench, [`08_02`](08_02_Academic_Institutions_Registry)). Cross-ref: E.63, FW.8, FW.50.
 
 ## §06 · Deploy / Observability / Secrets / Ops
 
