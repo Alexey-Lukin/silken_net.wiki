@@ -501,7 +501,7 @@
 - ✅ ring buffer + drain-loop (single-packet overwrite / emergency loss під CoAP-flush) + ✅ (FW.56) blind-вікно закрито **архітектурно** (host-рівень): pure `at_engine.h` early-exit токенайзер + `sim7070_coap.h` розмова + hex-чанки + response-driven init, host-тести `test_at_engine.c` — канон [`03_02 §4`](03_02_Queen_Gateway_Firmware). 🔴 фізичне закриття = bench-residual ↓. · [ ] 🟡 UART DMA interrupt-driven RX (зараз byte-polling) — bench · [ ] 👤 bench: реальні SIM7070G таймінги
 
 #### FW.4 — TinyML `Run_Inference()` — compilation unblocked, inference TBD
-- **P0** · 👤+🔗 · → `03_03`
+- **P0** · 👤+🔗 · → [`03_03 §4`](03_03_TinyML_Acoustic_Inference)
 - Compilation unblocked (stub fallback); реальна модель + uncomment лишаються. Блокує acoustic detection (chainsaw/cavitation/wind) + Mongabay pivot. · [ ] 👤 тренування Path B log-mel 5-class (Бушин/Любченко) → `silken_net_audio_model.h` (заміна stub через `__has_include`) · [ ] 🔗 verify Tensor Arena (`arm-none-eabi-size`) + uncomment Run_Inference call-site (Phase 1.5) + wire `firmware/common/logmel.c` у ARM-build (`LOGMEL_USE_CMSIS` + CMSIS-DSP link; Flash +~7KB tables; ⚠️ ARM-стек ~7KB/4 буфери → bench stack-high-water vs 16KB arena+mruby, або reuse-buffers) — після моделі (DSP golden-vector тести → FW.25, One-Home) · [ ] 🌿 FW.4-EXT (post-TRL 7): 5-й клас `fauna_activity` dawn/dusk (`03_03 §10`), залежить від UNI.11+UNI.13a; альт. ACI descriptor
 
 #### FW.18b — OTA threshold invalid counter (production-visibility)
@@ -621,12 +621,17 @@
 - ✅ `Deploy.s.sol` admin=Safe на genesis + `REQUIRE_SAFE_ADMIN` guard + runbook (нічого не задеплоєно → reassign не треба). · [ ] 👤 створити Gnosis Safe (3/5|2/3) на Polygon + деплой з `ADMIN_ADDRESS=<Safe>` `REQUIRE_SAFE_ADMIN=true`
 
 #### SEC.2 — RDP Level 2 activation timeline
-- **P1** · 🤖+👤 · → `03_05 §3.6`
-- ✅ процедура активації RDP L2 (pre-flight + CubeProgrammer CLI + rollout R&D→Pilot→Mass). · [ ] 🤖 верифікувати OTA flow end-to-end · [ ] 👤 перейти на RDP L1 для field batch
+- **P1** · 👤 · → [`03_05 §3.6`](03_05_Hardware_Symmetric_Crypto_and_Security)
+- **✅ Процедура RDP L2 канонізована ([`03_05 §3.6`](03_05_Hardware_Symmetric_Crypto_and_Security)):** pre-flight + CubeProgrammer CLI + rollout R&D→Pilot→Mass; скриптовано `firmware/scripts/bench/01_option_bytes.sh --rdp 2` (bench RUNBOOK). RDP L2 = **необоротний** SWD-lock → OTA мусить бути верифікований ДО активації (§3.6 ⚠️). Лишається:
+  - [ ] 🔗 верифікувати OTA flow end-to-end на bench ДО L2-lock
+  - [ ] 👤 field batch → RDP **L1** (зворотний); L2 — лише фінальний mass-deploy
 
 #### SEC.3 — Factory Flashing pipeline
-- **P0** · 👤 · → `03_05 §3.4` (+ §3.4г threat model)
-- ✅ Гілка A+B Rake-tool: `provisioning_sessions` AASM + 2-Person Rule + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run) + specs. ✅ (2026-06-07) **EXECUTE-шлях інтеграційно доведено шимом**: fake `STM32_Programmer_CLI` на PATH (сценарії ok/verify-fail/rdp-fail) → повна Session через РЕАЛЬНІ subprocess'и — capture stdout/stderr/exit, stop-on-fail порядок, AASM failed+transcript (`spec/services/factory_flashing/session_run_execute_path_spec.rb`); bench-residual звузився до фізичного SWD-флешу. · [ ] 👤 real `STM32_Programmer_CLI` на bench (post-FW.2) — runbook `firmware/scripts/bench/` · [ ] 👤 Bitwarden Secrets API live (`BitwardenAdapter` зараз `NotImplementedError`) · [ ] 🔗 real `cryptoauthlib` I²C — після SEC.6 ATECC608B PCBA
+- **P0** · 👤 · → [`03_05 §3.4`](03_05_Hardware_Symmetric_Crypto_and_Security) (+ §3.4г threat model)
+- **✅ Гілка A+B Rake-tool канонізовано ([`03_05 §3.4г`](03_05_Hardware_Symmetric_Crypto_and_Security)):** `provisioning_sessions` AASM + 2-Person Rule + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run); execute-шлях інтеграційно доведено шимом (fake `STM32_Programmer_CLI` → реальні subprocess'и: capture stdout/stderr/exit, stop-on-fail, AASM failed+transcript; RSpec). Bench-residual = фізичний SWD-флеш. Лишається:
+  - [ ] 👤 real `STM32_Programmer_CLI` на STM32WLE5JC bench (post-FW.2) — runbook `firmware/scripts/bench/`
+  - [ ] 👤 Bitwarden Secrets API live (`BitwardenAdapter` зараз `NotImplementedError`)
+  - [ ] 🔗 real SE I²C (Гілка B) — SE050 eval-kit; `cryptoauthlib`→SE05x код-міграція → SE050-MIGRATION (legacy ATECC-патерн reusable, [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security))
 
 #### SEC.4 — Reed Switch shipping mode (not in BOM)
 - **P2** · 👤 · → `03_05`
@@ -645,8 +650,10 @@
 - ✅ (2026-05-29) fallback IV → pure `coap_iv.h#coap_fallback_iv_word` (uid×device + `queen_unix_ts`×reboot + `coap_flush_seq`×flush) + 4 host-тести → **reuse закрито** по всіх осях. 🟡 Residual: IV передбачуваний на fallback — **low-severity** (CoAP-батч без chosen-plaintext вектора). · [ ] 🔗 повна unpredictability = key-derived IV `E_key(counter)` (AES-engine + SEC.8 restore) — bench-gated
 
 #### SEC.14 — ATECC608B role-split re-examination (ARCH.42 honesty)
-- **P2** · 🤖+👤 · → `03_05 §3.7`
-- ✅ (2026-06-02) Чесний trade-off поданий у `03_05 §3.7` (новий підрозділ «Роль SE: per-packet AES vs provisioning-only») + §3.4 Гілка B вказівник. Перефреймовано «0.1% acceptable» → справжня вісь: tamper-resistance LoRa session-ключа (Варіант B: ключ не лишає ASIC → forces per-packet) ⟷ latency/ідіом (built-in radio-AES STM32 ~10µs + session-key у RDP-Flash, ATECC provisioning-only). Energy-аргумент перевірено = малий (≈70µJ/пакет ≈ 0.2% LoRa-TX ~39мДж per `02_03` / десяті % wake-budget vs 0.47F EDLC ≈7Дж), тому **НЕ вирішальний**. Уточнення всередині Варіанту B, **не** перегляд ARCH.42; ATECC-agnostic щодо FW.2 nonce-fix. · [x] 🤖 re-examine + чесно подати trade-off у `03_05 §3.7` ✅ · [ ] 👤/🤖 обрати роль SE (per-packet vs provisioning-only) при bench eval + BOM freeze — рішення про threat model, не технічна необхідність · [ ] 🤖 (optional) cross-check `02_01 §2` power-budget + `03_01` wake-energy для точної % величини
+- **P2** · 👤 · → [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security)
+- **✅ Re-examine done — чесний trade-off канонізовано ([`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security) «Роль SE: per-packet AES vs provisioning-only» + §1889 SEC.14-table):** перефреймовано «0.1% acceptable» → справжня вісь = tamper-resistance LoRa session-ключа (per-packet SE AES) ⟷ latency/ідіом (built-in radio-AES STM32 ~10µs + session-key у RDP-Flash, SE provisioning-only); energy перевірено = малий (~0.1% TX, **НЕ вирішальний**); ATECC-agnostic щодо FW.2 nonce. Лишається:
+  - [ ] 👤 обрати роль SE (per-packet vs provisioning-only) — bench eval + BOM freeze; threat-model-рішення, не тех-необхідність. Тепер **SE050**-контекст (вісь та сама) → рішення тримається у SE050-MIGRATION (One-Home)
+  - [ ] 🤖 (optional) cross-check `02_01 §2` power-budget + `03_01` wake-energy для точної %
 
 #### SEC.15 — IWDG у STOP2: option byte `IWDG_STOP` обов'язковий при factory flashing
 - **P1** · 👤 · → [`03_05 §3.4г`](03_05_Hardware_Symmetric_Crypto_and_Security)
@@ -746,8 +753,9 @@
 - `/metrics` (реєстр — `06_03 §2.8`) + Alloy sidecar → Grafana Cloud налаштовано. · [ ] 👤 верифікувати збір метрик після першого Akash deploy
 
 #### S2.4 — Observability industrial-grade hardening
-- **P1** · 🤖+👤 · → `06_03 §2.9`
-- ✅ `external_labels` (env/service/source/release) у `config.alloy` — атрибуція prod/canopy + Akash multi-provider. · [x] 🤖 CI-валідація `config.alloy` ✅ (`grafana/alloy fmt`, CI job `alloy_config_validate`) · [x] 🤖 process/runtime метрики ✅ (9 gauges: RSS/GC/threads/Puma; `sample_process_runtime!` + sample_connection_pool! wired; 13 specs) · [x] 🤖 `queue_config`/WAL tune + cardinality budget ✅ (2026-06-04, `config.alloy` — relabel `labeldrop` per-identity + queue_config + explicit WAL; → `06_03 §2.9` #2/#4) · [ ] 👤 `up`-scrape alert + SLO/error-budget
+- **P1** · 👤 · → [`06_03 §2.9`](06_03_Prometheus_Observability)
+- **✅ Industrial-grade hardening канонізовано ([`06_03 §2.9`](06_03_Prometheus_Observability)):** `external_labels` (env/service/source/release attribution) + `queue_config`+explicit WAL (backpressure) + cardinality-budget relabel + process/runtime gauges (`sample_process_runtime!`/`sample_connection_pool!`, RSpec-covered) + CI-валідація (`alloy_config_validate` / `grafana/alloy fmt`) — конкретні значення у `config.alloy` SSOT (не дублюються). Лишається:
+  - [ ] 👤 `up`-scrape alert + SLO/error-budget (§2.9 #6 — ingest availability, mint/slash success) — Grafana Cloud
 
 #### S2.2 — Grafana Cloud dashboards
 - **P0** · 👤 · → `06_03`
@@ -979,6 +987,7 @@
 | DOC-T.1 | Документація AES master key суперечлива: `03_05` лінія 531-537 каже «навмисно не публікується», а лінія 538 натякає що перші 4 слова збігаються з FIPS-197 Appendix B test vector. Скоординувати після SEC.9 (заміна seed key) | `03_05`, `firmware/soldier/main.c:66-67` | Після SEC.9 видалити test-vector згадку, оновити обидва параграфи | ⏸️ Заблоковано SEC.9 |
 | DOC-T.9 | Documentation `02_03` §9.3 raніше використовувала 15 mA/50 ms для LoRa TX. Виправлено на 120 mA/100 ms (~39 мДж) per SX1262 datasheet. Firmware energy accounting **не верифіковано незалежно** | `02_03`, `firmware/soldier/main.c` | Лабораторне вимірювання поточного TX (HW.x) + cross-ref у `02_03` після верифікації | ⏸️ Заблоковано лаб-стендом |
 | DOC-T.10 | Реструктуризація 05/07 (Фаза 3) — відкладені misplacement-рішення: `07_01 §11` Investor Q&A (pitch/diligence — дім 00_01 vs новий pitch-doc неоднозначний); `07_03 §5` Anchor Assembly + `§6` Virtual Prototyping (operational/field-ops дім, наразі grant-bootstrap контекст — не чистий misplacement) | `07_01`, `07_03` | Призначити operational/pitch-дім + перенести (рішення founder) | 🟡 Deferred |
+| DOC-T.15 | **Volatile `main.c:NNN` line-refs** (~50) — той volatile-line-ref drift, який кампанія уникає: `main.c` виріс до 2522 рядків → кілька вказують на ХИБНИЙ зміст (FW.4-трійка цілила в `DEFAULT_TTL`/CoAP-коментар/`CMD_THRESHOLDS` замість Run_Inference → виправлено 2026-06-09 на symbol/Phase-рефи). Mixed: `03_02` const-table «defined-at» колонка (#define-блок ~зверху, ~ок), historical-labeled (легіт), частина current | `docs/**` (03_02/02_05/03_05/05_02/03_03) + `.github/copilot-instructions.md` | de-line-ref пас: per-ref stale→`#define`/symbol-name (стабільно), historical лишити; опційно guard `main.c:\d+` у docs/.github | 🟡 Deferred (founder-flagged 2026-06-09) |
 
 #### DOC-T.2 — Canon↔canon de-dup (SSOT single-home) [#4, 2026-05-29]
 - **P2** · 🤖 · → `00_00`
