@@ -387,7 +387,7 @@ Offset | Size | Field            | Значення
 7      | 1    | Acoustic         | TinyML acoustic events (uint8, насичення: >255→255)
 8-9    | 2    | Metabolism       | delta_t_seconds (BE uint16)
 10     | 1    | BioContract      | [PanicFlag:1 bit | Status:2 bits | GrowthPoints:5 bits]
-11     | 1    | TTL              | Mesh Time-To-Live (initial = 3)
+11     | 1    | TTL byte         | [FW.18b] Бітфілд [thr_invalid:5 | TTL:3] (ttl_byte.h). TTL initial=3 (panic 5); верхні 5 біт — saturating лічильник відкинутих OTA-порогів (wire-кап 31; 03_03 §5.4)
 12-13  | 2    | FirmwareVersionID| FIRMWARE_VERSION_ID (BE uint16)
 14     | 1    | VPD index        | [HW.32] BME280 VPD (non-panic): 0–255 ≈ 0–5.1 kPa @ 0.02 kPa/LSB. Panic-пакет: байт належить SEC.10 frame counter
 15     | 1    | Reserved         | Зарезервовано (0). Panic-пакет: SEC.10 frame counter (14-15 BE)
@@ -799,8 +799,9 @@ RTC Backup Domain не скидається при STOP2 та більшості
 | `0x01` WARN_ESC | `warning_counter` · `tinyml_threshold_invalid_count` · `fauna_skipped_low_vcap` | `[warn:8 \| inval:8 \| fauna:8 \| rsv:8]` | TinyML escalation (3× WARNING поспіль — [`03_03 §5`](03_03_TinyML_Acoustic_Inference)) + діагностика | **live** |
 | `0x02` SYNC_WALL | `last_sync_request` (wall-сек) | u32 | FW.20-S2 sync-cooldown | live (degradable) |
 | `0x03` OTA_SILENCE_WALL | `ota_last_chunk_rx` (wall-сек) | u32 | FW.27-B OTA re-request silence | live (лише під OTA) |
-| `0x10`–`0x11` FW8_ZCFG | `lorenz_z_{min,max,opt}_x100` · `species_id` · `config_version` | 2 dw | FW.8 per-tree Z-пороги | gated (`FW8_PARSER_ENABLED=0`) |
+| `0x10`–`0x11` FW8_ZCFG | `lorenz_z_{min,max,opt}_x100` · `species_id` · `config_version` | 2 dw: `0x10`=[z_max:16\|z_min:16], `0x11`=[ver:8\|species:8\|z_opt:16] | FW.8 per-tree Z-пороги | gated (`FW8_PARSER_ENABLED=0`); persist-логіка ✅ host (`common/lorenz_thresholds.h` + power-cut тести) |
 | `0x12` FW8_AUDIO | audio config + version | u32 | FW.8 audio-пороги | gated |
+| `0x13` FW17_KEYVER | ratchet `key_version` (САМ ключ у Flash-KV НЕ їде — append-журнал не стирає; boot re-derive з K0) | `[version:16 \| rsv:16]` | FW.17 ротація ключа ([`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)) | gated (активація після FW.2 CCM) |
 | `0x20…` S2_BITMAP | anti-storm dedup bitmap | multi-dw | FW.20-S2 mesh-relay | gated (повний mesh-relay) |
 
 > **Головний wall-маркер delta_t — НЕ Flash-KV ключ.** «Wall-секунди останнього energy-sufficient циклу» (база `Silken_Wall_Delta_Seconds`, `firmware/common/wall_time.h`) переселяє **семантику** `last_wakeup_timestamp` (DR1: tick-сек → wall-сек) — реюз наявного RTC-регістру, а не нова Flash-фіча. Тож FW.49 timebase **не** додає Flash-write/цикл; у Flash-KV їдуть лише вторинні маркери (`0x02`/`0x03`), що деградують м'яко (втрата → м'який re-ask після grace).
@@ -981,7 +982,7 @@ Chunk-розмір для LoRa OTA: **11 байт** корисного коду 
 | `0x9B` | CMD_HMAC_TRAILER (OTA HMAC-SHA256 печатка) | Rails→Queen→Soldier | CoAP/LoRa | [`03_05 §3.4б`](03_05_Hardware_Symmetric_Crypto_and_Security) | ✅ FW.23 (2026-05-02) |
 | `0x9C` | CMD_TIME_SYNC (envelope) | Rails→Queen | CoAP | §11 (FW.20) | ✅ FW.20 |
 | `0x9D` | CMD_SET_AUDIO_THRESHOLDS (TinyML per-Soldier) | Rails→Queen→Soldier | CoAP/LoRa | [`03_03` — BLOCKER-6](03_03_TinyML_Acoustic_Inference) | ✅ FW.18 (2026-05-02) |
-| `0x9E` | _reserved_ | — | — | — | вільний |
+| `0x9E` | CMD_ROTATE_KEY (hash-ratchet advance-to-version) | Rails→Queen→Soldier | CoAP/LoRa | [`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security) | 🟡 FW.17 (freeze-contract host-готово; активація CCM-gated) |
 | `0x9F` | _reserved_ | — | — | — | вільний |
 
 > **Політика розширення:** перед додаванням нового опкоду — (1) перевірити цю таблицю, (2) обрати наступний вільний з `0x9E..0x9F`, (3) задокументувати тут І у відповідному функціональному документі (03_02/03_05/05_02). Якщо `0x9E..0x9F` вичерпано — обговорити перепакування або новий безпечний діапазон.
@@ -1077,7 +1078,7 @@ if (panic_frame_counter < 0xFFFF) panic_frame_counter++;
 
 panic_payload[7]  = 0xFF;          // Acoustic = 0xFF = насичений лічильник паніки
 panic_payload[10] = PANIC_FLAG_BIT; // [FW.29] bit 7 = 1 → однозначний маркер panic
-panic_payload[11] = 5;             // TTL = 5 (стандарт 3, паніка 5 — більше стрибків)
+panic_payload[11] = Ttl_Byte_Pack(5, tinyml_threshold_invalid_count); // [FW.18b] TTL=5 у нижніх 3 бітах
 // [SEC.10] Counter BE у байтах 14..15 (вільні PAD bytes після firmware_id у 12..13)
 panic_payload[14] = (uint8_t)(panic_frame_counter >> 8);
 panic_payload[15] = (uint8_t)(panic_frame_counter & 0xFF);
