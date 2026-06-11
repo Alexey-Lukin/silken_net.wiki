@@ -4,7 +4,7 @@
 
 Ласкаво просимо до Головного Архітектурного Реєстру проєкту **Silken Net**. Ця Wiki є Єдиним Джерелом Істини (SSOT) для розробки кіберфізичної D-MRV системи планетарного масштабу.
 
-Система побудована за принципами **Zero-Trust** та **«нульового лагу»** — де «нульовий лаг» означає **event-driven реакцію без polling-затримки на рівні заліза** (`VBAT_OK`/DMA wakeup, [`02_03 §7`](02_03_BQ25570_MPPT_Nano_Power)), а **не** миттєвість end-to-end: сама система **свідомо асинхронна** (STOP2-сон ~99 % часу, батчинг на Королеві, governance-timelock 48 год). Будь-який код, згенерований ШІ, або фізичний прототип, створений підрядником, повинен суворо відповідати документації на цих сторінках.
+Система побудована за принципами **Zero-Trust** та **«нульового лагу»** — де «нульовий лаг» означає **event-driven реакцію без polling-затримки на рівні заліза** (DMA/EXTI async-wakeup + RTC-WUT розклад — канон wake-source [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA); `VBAT_OK` — апаратний живлення-гейт, [`02_03 §7`](02_03_BQ25570_MPPT_Nano_Power)), а **не** миттєвість end-to-end: сама система **свідомо асинхронна** (STOP2-сон ~99 % часу, батчинг на Королеві, governance-timelock 48 год). Будь-який код, згенерований ШІ, або фізичний прототип, створений підрядником, повинен суворо відповідати документації на цих сторінках.
 
 > **Структура SSOT — тришарова.** **Модуль 00 — Фундамент** (read-first мета-лінза): *НАВІЩО* (візія/місія/дорожня карта) та *ЯК* (методологія, TRL, governance процесу) ми будуємо — плюс конституція всієї системи (карта нижче). **Tier I (Система, 01–06)** — інженерний канон того, *ЩО* ми будуємо: вертикальний стек шарів (01 анкер у дереві → 06 інфраструктура). **Tier II (Програма, 07–08)** — економіка/фінансування та академічні партнерства довкола системи. Стандарт самих доків — [`00_06`](00_06_SSOT_Documentation_Standard).
 
@@ -114,7 +114,7 @@ _Логіка STM32WLE5JC: STOP2 / DMA / TinyML / mruby Lorenz / апаратн�
 - [`03_02` — Queen Gateway Firmware](03_02_Queen_Gateway_Firmware) (Queen LoRa RX → CIFO → CoAP flush)
 - [`03_03` — TinyML Acoustic Inference](03_03_TinyML_Acoustic_Inference) (CMSIS-NN: класифікація пилки/кавітації/тиші)
 - [`03_04` — mruby Lorenz Attractor](03_04_mruby_Lorenz_Attractor) (mruby VM атрактор хаосу — гомеостаз дерева; канон Lorenz-констант)
-- [`03_05` — Hardware Symmetric Crypto and Security](03_05_Hardware_Symmetric_Crypto_and_Security) (LoRa AES-128-CCM + CoAP AES-256-CBC + ATECC608B + Flash Key + RDP + PQC roadmap)
+- [`03_05` — Hardware Symmetric Crypto and Security](03_05_Hardware_Symmetric_Crypto_and_Security) (LoRa AES-128-CCM + CoAP AES-256-CBC + SE050 Secure Element + Flash Key + RDP + PQC roadmap)
 
 ## 🗄️ Модуль 04: Серверне Ядро (Web2 Backend)
 
@@ -167,6 +167,6 @@ _NaaS-контракти, юніт-економіка та гранти. Зов�
 
 _Партнерства ВНЗ (ЧНУ+ФОТІУС, ЧДТУ, ЧІПБ, ЧМА, СЄУ) під рамкою MOIC: MoU, спільні публікації, IP-стратегія. Інженерна R&D-субстанція реферить канон Tier I (01–06), не дублює._
 
-- [`08_01` — Joint Publications and IP Strategy](08_01_Joint_Publications_and_IP_Strategy) (MOIC-рамка + спільні публікації (Статті 1–35) + патентна стратегія/IP)
+- [`08_01` — Joint Publications and IP Strategy](08_01_Joint_Publications_and_IP_Strategy) (MOIC-рамка + спільні публікації (Статті 1–35) + IP-постава: defensive publication + open-license)
 - [`08_02` — Academic Institutions Registry](08_02_Academic_Institutions_Registry) (Реєстр 5 ВНЗ: хто/кафедра → що валідує [канон-дім] → публікація)
 - [`08_03` — External Stakeholders Registry](08_03_External_Stakeholders_Registry) (Social API Registry: B2G/B2B + культурний шар — лісники, ДСНС, митці; non-hot-path)
