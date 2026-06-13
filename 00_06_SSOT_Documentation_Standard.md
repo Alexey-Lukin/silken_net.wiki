@@ -2,13 +2,13 @@
 
 ## 🎯 Мета
 
-Канонічний дім **стандарту самих SSOT-документів**: як писати й супроводжувати `docs/NN_MM_*.md`, щоб не накопичувався SSOT-drift. Фіксує doc-skeleton, реєстр канонічних домів (*одна річ — один дім*), CI-enforced drift-tooling та метод реструктуризації/виносу теми в нову сторінку. Це той стандарт, на який спирається скіл `ssot-maintenance` (він — операційний HOW, цей документ — самі правила). Зафіксовано під час §06/§07 deep-review (2026-05-29); поширюється на всі модулі.
+Канонічний дім **стандарту самих SSOT-документів**: як писати й супроводжувати `docs/NN_MM_*.md`, щоб не накопичувався SSOT-drift. Фіксує doc-skeleton, реєстр канонічних домів (*одна річ — один дім*), CI-enforced drift-tooling та метод реструктуризації/виносу теми в нову сторінку. Це той стандарт, на який спирається скіл `ssot-maintenance` (він — операційний HOW, цей документ — самі правила). Поширюється на всі модулі.
 
 ---
 
 ## ✅ Статус
 
-- **Поточний TRL:** TRL 8 — стандарт впроваджено та **CI-enforced** (`docs:check_refs` + `tracker:check` як HARD-гейти у `docs.yml` — єдиний дім, §3). Усі roadmap-гейти §3 реалізовані (останній — TRL range-consistency, 2026-06-03); magic-marker/ref-graph лишаються advisory/on-demand **за дизайном**, не як борг.
+- **Поточний TRL:** TRL 8 — стандарт впроваджено та **CI-enforced** (`docs:check_refs` + `tracker:check` як HARD-гейти у `docs.yml` — єдиний дім, §3). Усі roadmap-гейти §3 реалізовані (останній — TRL range-consistency); magic-marker/ref-graph лишаються advisory/on-demand **за дизайном**, не як борг.
 
 ---
 
@@ -16,11 +16,11 @@
 
 | Ресурс | Опис |
 |--------|------|
-| [`00_05` — GitHub Projects and IaC Automation](00_05_GitHub_Projects_and_IaC_Automation) | Workflows, що ганяють ці гейти (`docs.yml`, `ssot_guard.yml`); Projects/Labels SSOT |
+| [`00_00` — SSOT Index](00_00_SSOT_Index) | Reading-order + повний реєстр сторінок |
 | [`00_02` — AI Native Engineering and TRL](00_02_AI_Native_Engineering_and_TRL) | AI-Native філософія + Wiki-First (no code until spec approved) |
 | [`00_03` — TRL Matrix HIL and Beyond](00_03_TRL_Matrix_HIL_and_Beyond) | Per-module TRL matrix — канон-дім (§2 registry посилається сюди) |
+| [`00_05` — GitHub Projects and IaC Automation](00_05_GitHub_Projects_and_IaC_Automation) | Workflows, що ганяють ці гейти (`docs.yml`, `ssot_guard.yml`); Projects/Labels SSOT |
 | `lib/docs_linter.rb` · `lib/docs_toc.rb` · `lib/tasks/docs.rake` · `lib/wiki_link_normalizer.rb` | Engine'и drift-tooling (§3) — pure-функції, unit-tested |
-| [`00_00` — SSOT Index](00_00_SSOT_Index) | Reading-order + повний реєстр сторінок |
 | [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | Канонічний дім блокерів (§1) + open backlog |
 
 ## 📑 Зміст
@@ -45,12 +45,12 @@
 ## <Content>           — інженерна суть; поточні обмеження документуються прозою тут
 ```
 
-- **Блокери — НЕ в каноні (рішення 2026-05-29).** Канон-док **не тримає** секцій `🛑 Блокери` чи `✅ Архів вирішених блокерів`. **Усі** блокери — і відкриті, і закриті — живуть **тільки в `00_07`** (відкриті → §модуль-реєстр як тонкі вказівники → канон; закриті → `00_07 §🗄️ Архів`). Канон описує дизайн і **відоме обмеження прозою в body** («як воно є»); чому member-TRL не вищий — 1 рядок у Статус із рефом `→ 00_07 §NN`. `docs:check_refs` ловить будь-яку лишкову блокер-секцію (§3).
+- **Блокери — НЕ в каноні.** Канон-док **не тримає** секцій `🛑 Блокери` чи `✅ Архів вирішених блокерів`. **Усі** блокери — і відкриті, і закриті — живуть **тільки в `00_07`** (відкриті → §модуль-реєстр як тонкі вказівники → канон; закриті → `00_07 §🗄️ Архів`). Канон описує дизайн і **відоме обмеження прозою в body** («як воно є»); чому member-TRL не вищий — 1 рядок у Статус із рефом `→ 00_07 §NN`. `docs:check_refs` ловить будь-яку лишкову блокер-секцію (§3).
 - **Cross-references — угорі, DRY.** ОДНА секція зразу під Статус: sibling-доки + ключові файли + `00_07`-link (канонічний дім блокерів). Прибрано дубль: окремий список «Пов'язані модулі» в Статус та окрема References-секція внизу більше НЕ використовуються — це й була основна дуплікація.
-- **Крос-рефи — один стандартний формат (рішення 2026-05-30).** Інлайн-посилання на канон: видима мітка веде з тим самим `NN_NN`, що й ціль href, а `§X` — **реальний номер секції** (`§4.1`, `§1A`, `§6.3`), НЕ описове слово. **Мітка ЗАВЖДИ веде з code-span `` `NN_NN` ``** — це ЄДИНИЙ дозволений діалект (HARD-enforced 2026-06-01), у трьох формах: `` [`05_05`](05_05_Slashing_and_Risk_Policy) `` (на весь док) · `` [`05_05 §3`](05_05_Slashing_and_Risk_Policy) `` (секція, `§X` = реальний номер) · `` [`05_05` — Slashing and Risk Policy](05_05_Slashing_and_Risk_Policy) `` (directory-рядок: title ПОЗА code-span). Заборонено plain `[05_05 …](Doc)`, escaped `[05\_05\_…](Doc)`, full-name-in-codespan `` [`05_05_Full_Name`](Doc) `` — це той самий реф у другому написанні. Описовий контекст (назва концепту, напр. «Web3CircuitBreaker») — у прозі/після em-dash ПОРУЧ, не в `§`-слоті й не всередині code-span. Prose-фразовий лінк (мітка без doc-id, напр. «`[живе тут](Doc)`») — легітимний. `docs:check_refs` (§3) флагає §-мітку без заголовка, label↔href-розбіжність і не-code-span мітку: **стандартизуй реф, а не послаблюй гейт** (один формат < багато форматів). Bulk-нормалізація — `scripts/normalize_crossrefs.rb`; таксономія/аудит — `scripts/crossref_audit.rb`.
-- **Статус — lean (рішення 2026-05-29).** Лише member-TRL + rationale (+ «відкриті → `00_07 §NN`»). БЕЗ build-state таблиць «Компонент | Стан» — стан компонентів живе в body + code-рефах Cross-references (інакше дубль body/00_07 → drift).
-- **Без волатильних лічильників (рішення 2026-05-29).** Не хардкодити в прозі к-сть тестів / рядків коду — дрейфують на кожен коміт (у 03_01 знайдено `264` vs `511` vs `83/105` в одному доку). Рефати на джерело (`make -C firmware/test`, suite) або генерувати (як метрики `06_03 §2.8`). Spec/wire-константи (21-байт фрейм, DR0..DR19, 0.47F) — design-факти, лишаються.
-- **Зміст — авто (рішення 2026-05-29).** `## 📑 Зміст` зразу під Cross-references; тіло між `<!-- TOC:AUTO:START/END -->` ГЕНЕРУЄТЬСЯ з h2-заголовків (`bin/rails docs:toc`), `docs:check_refs` падає при дрейфі. Потрібен бо Wiki не має авто-outline; ручний список заборонено (дрейф). Анкори = GitHub-слаги (`lib/docs_toc.rb`).
+- **Крос-рефи — один стандартний формат.** Інлайн-посилання на канон: видима мітка веде з тим самим `NN_NN`, що й ціль href, а `§X` — **реальний номер секції** (`§4.1`, `§1A`, `§6.3`), НЕ описове слово. **Мітка ЗАВЖДИ веде з code-span `` `NN_NN` ``** — це ЄДИНИЙ дозволений діалект (HARD-enforced 2026-06-01), у трьох формах: `` [`05_05`](05_05_Slashing_and_Risk_Policy) `` (на весь док) · `` [`05_05 §3`](05_05_Slashing_and_Risk_Policy) `` (секція, `§X` = реальний номер) · `` [`05_05` — Slashing and Risk Policy](05_05_Slashing_and_Risk_Policy) `` (directory-рядок: title ПОЗА code-span). Заборонено plain `[05_05 …](Doc)`, escaped `[05\_05\_…](Doc)`, full-name-in-codespan `` [`05_05_Full_Name`](Doc) `` — це той самий реф у другому написанні. Описовий контекст (назва концепту, напр. «Web3CircuitBreaker») — у прозі/після em-dash ПОРУЧ, не в `§`-слоті й не всередині code-span. Prose-фразовий лінк (мітка без doc-id, напр. «`[живе тут](Doc)`») — легітимний. `docs:check_refs` (§3) флагає §-мітку без заголовка, label↔href-розбіжність і не-code-span мітку: **стандартизуй реф, а не послаблюй гейт** (один формат < багато форматів). Bulk-нормалізація — `scripts/normalize_crossrefs.rb`; таксономія/аудит — `scripts/crossref_audit.rb`.
+- **Статус — lean.** Лише member-TRL + rationale (+ «відкриті → `00_07 §NN`»). БЕЗ build-state таблиць «Компонент | Стан» — стан компонентів живе в body + code-рефах Cross-references (інакше дубль body/00_07 → drift).
+- **Без волатильних лічильників.** Не хардкодити в прозі к-сть тестів / рядків коду — дрейфують на кожен коміт (у 03_01 знайдено `264` vs `511` vs `83/105` в одному доку). Рефати на джерело (`make -C firmware/test`, suite) або генерувати (як метрики `06_03 §2.8`). Spec/wire-константи (21-байт фрейм, DR0..DR19, 0.47F) — design-факти, лишаються.
+- **Зміст — авто.** `## 📑 Зміст` зразу під Cross-references; тіло між `<!-- TOC:AUTO:START/END -->` ГЕНЕРУЄТЬСЯ з h2-заголовків (`bin/rails docs:toc`), `docs:check_refs` падає при дрейфі. Потрібен бо Wiki не має авто-outline; ручний список заборонено (дрейф). Анкори = GitHub-слаги (`lib/docs_toc.rb`).
 - **File Map** — опційно; згортається у Cross-references.
 
 ---
@@ -63,6 +63,7 @@
 |---|---|
 | Per-module TRL матриця | `00_03 §1` (агрегат-дім). Модульний док = власний member-TRL у Статус (це джерело, не дубль); заборонено відтворювати всю матрицю поза §1 |
 | Beyond-TRL-9 / SRL-MRL R&D-агенда (Planetary Intelligence gaps + фрактальне масштабування) | `00_08` |
+| AI-Native метод (AI Pipeline + 🚦 Validation Gate, Intent-First, Triple Stream, Agent Handoff) + AI-ростер (інстанси) | `00_02` (§2 ростер-знімок ролей frontier-LLM/coding-agent + §3–§4 метод; операційний потік→кластер mapping → `00_04`). Інші доки реферять **роль**, не вендора (guard §3) |
 | AES per-channel modes | `03_05 §6` (зведена channel-таблиця) + `§3.7` (ключі/ARCH.42). Firmware-доки `03_01 §9` / `03_02 §8` реферять цю таблицю, не дублюють (DOC-T.14) |
 | DePIN trust-origin ladder (L0→L1→L2) | `05_02` (Trust-origin ladder — рунги/гейти/статус; L2-механізм §E.60). SE/крипто-частина → `03_05 §3.7`. Інші доки реферять, не дублюють ladder |
 | Secure Element part (SE050) + slot-map | `03_05 §3.7` (SE = **SE050**; AES-128 = вибір, не SE-constraint; slot-map; ladder → `05_02`). Міграція — `00_07` SE050-MIGRATION |
@@ -133,6 +134,7 @@
 | **log-mel contract** (FW.25) | §3.4 значення == C-дзеркало `logmel_contract.h` == python `contract.py` через stamped `contract_hash`; committed `firmware/common/logmel_*.h` == canonical regen — ловить тиху правку будь-якої сторони (значення-as-bytes, не проза) | `check_firmware_tables.py` (ci.yml, stdlib) + `emit_c --check` (ml_smoke.yml) |
 | **mruby bytecode drift** (FW.46) | committed `firmware/common/lorenz_bytecode.h` мусить відповідати `bio_contract.rb`: light — sha256-stamp джерела в заголовку (stdlib, без mrbc); deep — mrbc-regen + diff (pinned mruby submodule) | `tools/firmware/check_bytecode.py` (ci.yml `firmware_test`) + `gen_bytecode.sh --check` (ci.yml `firmware_arm_build`) |
 | **solc/pragma version One-Home** | locked compiler-версія (`pragma solidity 0.8.X` / foundry `solc_version` / myth `--solv`) живе лише в owner `05_03` (Pragma-таблиця; код-SSOT = `contracts/foundry.toml` + `*.sol`); re-statement деінде дрейфує миттю при бампі solc — зловив 9 stale `0.8.28`-копій across 00_05/05_04, що пережили 0.8.35-бамп до sweep'у. **НЕ** table-skip (05_04-drift жив у table-cell). Exempt: 05_03 owner + 00_06 (цитує приклад) + 00_07 (tracker). Owner-only vocabulary, як `tokenomics_rate_drift` | `bin/rails docs:check_refs` (HARD 2026-06-13; `lib/docs_linter.rb`) |
+| **AI-vendor name One-Home** | AI-ростер волатильний → канон описує **ролі** (`frontier-LLM`/`coding-agent`), конкретні інстанси — лише у `00_02 §2` ростер-знімку; вендор-токен деінде дрейфує при зміні ростера. Токени: Gemini/Cursor/Copilot/Windsurf/ChatGPT/Grok/DeepSeek/«Claude Code». Case-sensitive (lowercase `cursor`/`grok` = UI/verb, не вендор). **Виключено** overloaded/generic: `Codex` (04_05 Lore / «The Codex» SSOT-guard / ADR-CDX), bare `Claude`/`Opus`/`Sonnet`/`Fable`. Skip-fence. Exempt: 00_02 owner + 00_06 + 00_07 + 02_06. Owner-only vocabulary, як `solc_pragma_version_drift` | `bin/rails docs:check_refs` (HARD 2026-06-13; `lib/docs_linter.rb`) |
 
 **Правило при зміні факту:** правити лише у home (§2) → рефи лишаються чинними; будь-який новий NN_NN-док/реф — `docs:check_refs` має лишатись зеленим перед merge.
 

@@ -23,8 +23,8 @@
 | Ресурс | Опис |
 |--------|------|
 | [`00_02` — AI Native Engineering and TRL](00_02_AI_Native_Engineering_and_TRL) | AI-Native методологія (philosophy) |
-| [`00_04` — Shape Up Operations and RnD Clusters](00_04_Shape_Up_Operations_and_RnD_Clusters) | Shape Up operations; §5.2 Betting Table, §6 Academic Semester |
 | [`00_03` — TRL Matrix HIL and Beyond](00_03_TRL_Matrix_HIL_and_Beyond) | Стратегічна дорожня карта + TRL-матриця |
+| [`00_04` — Shape Up Operations and RnD Clusters](00_04_Shape_Up_Operations_and_RnD_Clusters) | Shape Up operations; §5.2 Betting Table, §6 Academic Semester |
 | [`04_02` — Business Logic and Services](04_02_Business_Logic_and_Services) | §13b Drift Register (живиться результатами SSOT Integrity Guard) |
 | [`06_01` — Deployment Kamal Terraform](06_01_Deployment_Kamal_Terraform) | Kamal / Terraform CI integration |
 | [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | Open backlog (OPS.3 / OPS.4 + trl_sync/labeler) |
@@ -34,7 +34,7 @@
 <!-- TOC:AUTO:START -->
 - [1. Налаштування GitHub Projects V2](#-1-налаштування-github-projects-v2)
 - [2. Автоматизація через GitHub Actions](#-2-автоматизація-через-github-actions)
-- [3. Репозиторії Екосистеми](#-3-репозиторії-екосистеми)
+- [3. Репозиторій (Monorepo)](#-3-репозиторій-monorepo)
 - [4. Label Conventions (SSOT)](#-4-label-conventions-ssot)
 - [5. Верифікація та Критерії Виходу](#-5-верифікація-та-критерії-виходу)
 - [6. Первинне налаштування репозиторію (Bootstrap)](#-6-первинне-налаштування-репозиторію-bootstrap)
@@ -87,6 +87,8 @@ done
 
 ### 2.1 Workflow Inventory
 
+> **Повний CI/CD-індекс усіх workflows** (deploy/deploy-production/mirror-ghcr/ml_smoke/ci тощо) — канон [`06_07`](06_07_CICD_and_Runbook_Index). Нижче — лише **Projects/IaC-automation + governance**-релевантні (дім цього доку); інші реферять 06_07, не дублюють.
+
 | Workflow | Файл | Тригер | Статус |
 |----------|------|--------|--------|
 | TRL Auto-Advancement | `.github/workflows/trl_sync.yml` | `issues: [closed]` | ✅ Workflow + TRL≥5 architect-approval gate реалізовані (OPS.1/OPS.9); чекає `PROJECT_PAT` provision (OPS.1, 00_07) |
@@ -107,7 +109,7 @@ done
 - **Дія (TRL-stratified gate):** скрипт зчитує `Target TRL` закритого Issue. **`Target TRL ≤ 4`** → авто-перезапис `Current TRL` (картка «перелітає» у нову колонку), бо рев'ю TRL 1-4 делеговане лідам + CI ([`00_04 §3`](00_04_Shape_Up_Operations_and_RnD_Clusters)). **`Target TRL ≥ 5`** → скрипт **НЕ** рухає `Current TRL`, а ставить статус **`Pending Architect Approval`** + коментує issue; реальне просування відбувається лише за наявності лейбла `architect-approved` (його ставить виключно Архітектор). Це поважає обов'язкові TRL-гейти 4→5 / 6→7 / 8→9 (Architect/DAO approval, [`00_04 §3`](00_04_Shape_Up_Operations_and_RnD_Clusters), [`00_02 §5`](00_02_AI_Native_Engineering_and_TRL)). Додатково: рахує `completion_semester` з `closed_at` (UTC) → поле `Academic Semester`.
 - **Авторизація:** наразі `secrets.PROJECT_PAT` (PAT Архітектора). ⚠️ **Рекомендація безпеки:** мігрувати на **GitHub App installation token** (fine-grained, авто-ротація, short-lived) — PAT прив'язаний до акаунта, надто широкий, протермінується й тихо ламає пайплайн. **Важливо:** дефолтний `secrets.GITHUB_TOKEN` тут НЕ підходить — він **не має доступу до Projects V2** (а permission `repository-projects` покриває лише *classic* projects, не V2). Тож єдина безпечна заміна PAT для Projects V2 — **GitHub App token**. Tracked → [`00_07`](00_07_Action_Plan_Tracker).
 
-> **Чому gate, а не безумовний авто-рух (корекція 2026-05-28):** інакше будь-який «Close Issue» (розробник або AI-агент) підняв би технологію до TRL 9, обійшовши обов'язкові Architect/DAO-гейти — і TRL-метрика з інструмента оцінки зрілості виродилась би у звичайний task-tracker. Авто-рух лишається лише для TRL 1-4 (рев'ю там і так делеговане); TRL ≥5 завжди проходить людський gate. **`trl_sync.yml` реалізує цей gate (OPS.9): для Target TRL ≥5 без лейбла `architect-approved` `Current TRL` НЕ рухається. Workflow активується по provision `PROJECT_PAT` (OPS.1 → [`00_07`](00_07_Action_Plan_Tracker)).**
+> **Чому gate, а не безумовний авто-рух:** інакше будь-який «Close Issue» (розробник або AI-агент) підняв би технологію до TRL 9, обійшовши обов'язкові Architect/DAO-гейти — і TRL-метрика з інструмента оцінки зрілості виродилась би у звичайний task-tracker. Авто-рух лишається лише для TRL 1-4 (рев'ю там і так делеговане); TRL ≥5 завжди проходить людський gate. **`trl_sync.yml` реалізує цей gate (OPS.9): для Target TRL ≥5 без лейбла `architect-approved` `Current TRL` НЕ рухається. Workflow активується по provision `PROJECT_PAT` (OPS.1 → [`00_07`](00_07_Action_Plan_Tracker)).**
 
 ```yaml
 # .github/workflows/trl_sync.yml — skeleton (повна логіка inline у файлі)
@@ -134,7 +136,7 @@ jobs:
 
 - **Умова:** Pull Request вносить зміни в `app/models/`, `app/services/`, `firmware/` або `contracts/`.
 - **Дія:** Action перевіряє наявність відповідних змін у папці `docs/` (або заповненого поля `SSOT Link` у linked issue). Мердж блокується, якщо документація не оновлена.
-- **Bypass:** PR із semantic-label з whitelist (`type:chore`, `type:deps`, `type:perf`, `type:test`) автоматично пропускається — ці типи **за визначенням** не змінюють архітектуру/контракти. **`type:refactor` та `type:bugfix` навмисно ВИКЛЮЧЕНО з auto-bypass** (корекція 2026-05-28): рефакторинг змінює імена класів / шляхи (напр. `app/services/blockchain_minting_service.rb`), а багфікс — логіку (класичний приклад: FW.7 Lorenz BigDecimal→Float) → обидва спричиняють Context Drift у Wiki. Для них guard вимагає **або** оновлення відповідного `docs/`-файла, **або** запис у Drift Register ([`04_02 §13b`](04_02_Business_Logic_and_Services)) — а він сам є зміною у [`04_02`](04_02_Business_Logic_and_Services), тож автоматично задовольняє перевірку. Явний вибір label лишається форс-функцією: автор класифікує зміну, а не додає порожній коміт у `docs/`.
+- **Bypass:** PR із semantic-label з whitelist (`type:chore`, `type:deps`, `type:perf`, `type:test`) автоматично пропускається — ці типи **за визначенням** не змінюють архітектуру/контракти. **`type:refactor` та `type:bugfix` навмисно ВИКЛЮЧЕНО з auto-bypass**: рефакторинг змінює імена класів / шляхи (напр. `app/services/blockchain_minting_service.rb`), а багфікс — логіку (класичний приклад: FW.7 Lorenz BigDecimal→Float) → обидва спричиняють Context Drift у Wiki. Для них guard вимагає **або** оновлення відповідного `docs/`-файла, **або** запис у Drift Register ([`04_02 §13b`](04_02_Business_Logic_and_Services)) — а він сам є зміною у [`04_02`](04_02_Business_Logic_and_Services), тож автоматично задовольняє перевірку. Явний вибір label лишається форс-функцією: автор класифікує зміну, а не додає порожній коміт у `docs/`.
 
 > **Чому семантичні label замість `skip-ssot-guard`:** Generic skip-label буде зловживатись (натиснув-обійшов). Семантичні `type:*` змушують автора публічно класифікувати зміну. Якщо PR має `type:bugfix`, але насправді міняє схему — code reviewer одразу побачить mismatch у заголовку та назві label.
 
@@ -221,7 +223,7 @@ jobs:
 
 ### 2.5 Labels Sync (IaC) — `.github/labels.yml` + `labels_sync.yml`
 
-> **Чому Labels-as-Code:** ручні інструкції типу "створи 12 лейблів через UI" — це не автоматизація. Файл `.github/labels.yml` — SSOT; workflow `labels_sync.yml` синхронізує лейбли при кожному push, що змінює цей файл. **`delete-other-labels: false` (корекція 2026-05-28):** sync **створює/оновлює** лейбли з YAML, але **не видаляє** ті, яких у файлі немає — інакше label-sync затирав би ефемерні лейбли зовнішніх ботів (Dependabot `dependencies`, Snyk, Renovate) і дефолтні GitHub-лейбли (`good first issue`, `help wanted`), ламаючи їхні інтеграції. Прибирання застарілого project-label — **свідома** окрема дія (видалити з YAML + цілеспрямований cleanup), а не агресивний `delete` на кожен push.
+> **Чому Labels-as-Code:** ручні інструкції типу "створи 12 лейблів через UI" — це не автоматизація. Файл `.github/labels.yml` — SSOT; workflow `labels_sync.yml` синхронізує лейбли при кожному push, що змінює цей файл. **`delete-other-labels: false`:** sync **створює/оновлює** лейбли з YAML, але **не видаляє** ті, яких у файлі немає — інакше label-sync затирав би ефемерні лейбли зовнішніх ботів (Dependabot `dependencies`, Snyk, Renovate) і дефолтні GitHub-лейбли (`good first issue`, `help wanted`), ламаючи їхні інтеграції. Прибирання застарілого project-label — **свідома** окрема дія (видалити з YAML + цілеспрямований cleanup), а не агресивний `delete` на кожен push.
 
 ```yaml
 # .github/workflows/labels_sync.yml — skeleton
@@ -247,7 +249,7 @@ jobs:
 
 Routes PRs автоматично у відповідні кластери на основі шляхів файлів.
 
-> **⚠️ Конфіг — `actions/labeler@v6` синтаксис, overlap усунено (корекція 2026-05-28):** (1) попередній `- any: [...]` формат був v4 і не парситься на v6; (2) широкий `app/**` кластера C **поглинав** спеціалізовані піддерева B (`iotex`, `attractor*`, `seed_derivation*`) і D (`hadron_*`) → PR отримував ДВА primary-cluster labels, ламаючи взаємовиключність (§4.1). Тепер C явно виключає їх (`!`-глоби) → специфічний кластер виграє над загальним. (3) `chainlink_router_version*` прибрано з primary-B (це Router-ABI **failover**, інфраструктура — [`06_08`](06_08_Resilience_and_Failover_Policy), а не математика/ZK) → лишається primary-C через `app/**` + secondary `cluster-ref:B`, як інші web3-сервіси. PR, що чіпає одночасно різні top-level дерева (напр. `app/` + `contracts/`) — справді cross-cluster, резолвиться вручну (`cluster:cross-cluster`, §4.1). Застосування цих правок у реальному `.github/labeler.yml` — tracked у [`00_07`](00_07_Action_Plan_Tracker).
+> **⚠️ Конфіг — `actions/labeler@v6` синтаксис, overlap усунено:** (1) попередній `- any: [...]` формат був v4 і не парситься на v6; (2) широкий `app/**` кластера C **поглинав** спеціалізовані піддерева B (`iotex`, `attractor*`, `seed_derivation*`) і D (`hadron_*`) → PR отримував ДВА primary-cluster labels, ламаючи взаємовиключність (§4.1). Тепер C явно виключає їх (`!`-глоби) → специфічний кластер виграє над загальним. (3) `chainlink_router_version*` прибрано з primary-B (це Router-ABI **failover**, інфраструктура — [`06_08`](06_08_Resilience_and_Failover_Policy), а не математика/ZK) → лишається primary-C через `app/**` + secondary `cluster-ref:B`, як інші web3-сервіси. PR, що чіпає одночасно різні top-level дерева (напр. `app/` + `contracts/`) — справді cross-cluster, резолвиться вручну (`cluster:cross-cluster`, §4.1). Застосування цих правок у реальному `.github/labeler.yml` — tracked у [`00_07`](00_07_Action_Plan_Tracker).
 
 ```yaml
 # .github/labeler.yml — config (actions/labeler@v6 syntax: changed-files / *-glob-to-*-file)
@@ -309,13 +311,17 @@ jobs:
 
 ---
 
-## 🗂️ 3. Репозиторії Екосистеми
+## 🗂️ 3. Репозиторій (Monorepo)
 
-Кожен репозиторій керується єдиними правилами контекстного управління:
+Уся система живе в **одному репозиторії `silken_net`** (monorepo) — єдині правила контекстного управління та один CI на всі шари:
 
-- **silken_net:** Ядро системи (Rails 8.1, PostgreSQL, Sidekiq). Включає смарт-контракти у `contracts/` (Solidity, Foundry toolchain).
-- **silken-soldier-fw:** Низькорівнева прошивка (C, mruby) для STM32 та LoRa.
-- **silken-contracts:** ⚠️ Архівний. Активні контракти тепер у `silken_net/contracts/` з повним Foundry CI.
+- **`app/` · `lib/` · `config/` · `db/`** — Rails 8.1 ядро (PostgreSQL, Sidekiq, Solid Queue/Cable).
+- **`contracts/`** — смарт-контракти (Solidity, Foundry toolchain + Slither CI).
+- **`firmware/`** — прошивка Soldier/Queen (C, mruby) для STM32WLE5JC + LoRa (host-тести `make -C firmware/test`).
+- **`tools/`** — in-silico (EBFC: PySCF/OpenMM) + ML (TinyML/log-mel) пайплайни.
+- **`docs/`** — SSOT-канон (дзеркалиться у GitHub Wiki — [`00_06`](00_06_SSOT_Documentation_Standard)).
+
+> **Історія:** колишні окремі репо `silken-soldier-fw` (прошивка) та `silken-contracts` (контракти) **консолідовані в monorepo** — активні джерела тепер тут, під спільним CI; старі репо архівні.
 
 ---
 
@@ -358,7 +364,7 @@ jobs:
 
 - `priority:P0` / `P1` / `P2` / `P3` ([`00_07`](00_07_Action_Plan_Tracker))
 - `complexity:XS/S/M/L/XL`
-- `agent:ai` / `agent:human` / `agent:ops` / `agent:hybrid` _(назви labels без emoji у [`.github/labels.yml`](https://github.com/Alexey-Lukin/silken_net/blob/main/.github/labels.yml); emoji `🤖 / 👤 / 🔧 / 🔗` використовуються лише як **візуальні маркери у [`00_07`](00_07_Action_Plan_Tracker)** для swimlane-навігації)_
+- `agent:ai` / `agent:human` / `agent:ops` / `agent:hybrid` _(назви labels без emoji у [`.github/labels.yml`](https://github.com/Alexey-Lukin/silken_net/blob/main/.github/labels.yml); emoji `🤖 / 👤 / 🔧 / 🔗` — **візуальні маркери виконавця**: передусім swimlane-навігація у [`00_07`](00_07_Action_Plan_Tracker), а в каноні Tier I/II трапляються точково (👤 bench-residual / 🤖 AI-doable))_
 - `module:00-codex` / `module:01-anchor` / `module:02-capsule` / `module:03-firmware` / `module:04-server-core` / `module:05-ledger` / `module:06-matrix` / `module:07-naas` / `module:08-academic`
 - `type:chore` / `type:deps` / `type:perf` / `type:test` — **SSOT Guard auto-bypass**; `type:refactor` / `type:bugfix` — класифікація **без** bypass (вимагають docs-update або Drift Register, див. §2.3)
 
@@ -397,4 +403,3 @@ gh api repos/Alexey-Lukin/silken_net/milestones \
 mkdir -p docs/shaping
 echo "Stub shape for cluster C: First Akash production deploy" > docs/shaping/akash-prod-deploy.md
 ```
-

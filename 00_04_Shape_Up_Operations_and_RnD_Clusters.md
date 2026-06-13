@@ -67,11 +67,13 @@ Week 7-8 (Cool-down, 2 тижні) — рефакторинг, SSOT-аудит, 
 
 Розподіл 25+ паралельних задач між 8+ науковцями реалізовано через **чотири кластери**. Кожна Big Bet прив'язується до одного кластера у момент betting table.
 
+> Ростер ВНЗ (хто / кафедра → що валідує) — канон [`08_02`](08_02_Academic_Institutions_Registry); таблиця нижче — **композиційний зріз** (кластер ↔ база-команда), а не другий ростер. Спеціальності — дзеркало 08_02, правити там.
+
 | Кластер | Сфера відповідальності | Типові epic-домени | Базова команда |
 |---------|-------------------------|---------------------|-----------------|
 | **A — Hardware / EBFC** | Атоми, фізика, матеріали, біопаливний елемент, гідрогелі | EBFC catalyst R&D, Ti-6Al-4V DMLS, EDLC supercap MPPT, friction-fit pull-out, біосумісність, BIO.* sterilization, **RF/antenna фізика** (impedance, VNA S11, link budget, проникнення крізь PEEK/Ti) | **ЧНУ** (Мінаєв — квант. хімія [`08_01`](08_01_Joint_Publications_and_IP_Strategy), Гусак — металургія/FEA, Біо-Хаб Спрягайло), **ЧМА** (біохімія EBFC, токсикологія [`08_02 §4`](08_02_Academic_Institutions_Registry)), **ЧДТУ ПМКТ** (Базіло/Бондаренко — акустика [`08_02 §2`](08_02_Academic_Institutions_Registry)), **ЧДТУ ФЕТР** (Гончаров — RF-лабораторія: VNA/EMC/натурний Link Budget [`02_01 §5`](02_01_Hardware_Architecture_and_BOM)), **ЧНУ ФОТІУС** (Косенюк — RF impedance/ground-plane [`02_01 §5`](02_01_Hardware_Architecture_and_BOM)), **СЄУ** (Денисенко — промдизайн радому [`08_02 §5`](08_02_Academic_Institutions_Registry)) |
 | **B — Verification / Math** | Докази, математика, верифікація, ZK | Lorenz attractor params, IoTeX W3bstream, peaq DID schemes, Chainlink Functions, dual-computation integrity, Solidity governance | **ЧНУ ФОТІУС** (Порубльов — дискр. математика, Онищенко — стох. оптимізація, Любченко — Master of Logic/GA [`08_02`](08_02_Academic_Institutions_Registry)), **ЧДТУ** (Карапетян — Data Science/статистика [`08_02 §2`](08_02_Academic_Institutions_Registry)), AI agents (theorem proving) |
-| **C — Scaling / Cloud** | Software stack, infrastructure, performance | Rails core ([`04_02`](04_02_Business_Logic_and_Services)), multi-chain web3 (12 chains), Akash deploy ([`06_02`](06_02_Akash_Network_Integration)), Prometheus/Grafana, Sidekiq queues, Solid Cable, Phlex UI | Architect + AI agents (Copilot, Cursor), **ЧНУ ФОТІУС** (Супруненко — Rails PN-верифікація, Ярмілко — firmware/crypto, Косенюк — **FEC + hash-захист потоків** [`03_05`](03_05_Hardware_Symmetric_Crypto_and_Security) [алгоритмічна частина; RF-залізо → кластер A], Бушин — CNN/Web-DB [`08_02`](08_02_Academic_Institutions_Registry)) |
+| **C — Scaling / Cloud** | Software stack, infrastructure, performance | Rails core ([`04_02`](04_02_Business_Logic_and_Services)), multi-chain web3 (12 chains), Akash deploy ([`06_02`](06_02_Akash_Network_Integration)), Prometheus/Grafana, Sidekiq queues, Solid Cable, Phlex UI | Architect + AI coding-agents, **ЧНУ ФОТІУС** (Супруненко — Rails PN-верифікація, Ярмілко — firmware, Косенюк — **FEC + hash-захист потоків** [`03_05`](03_05_Hardware_Symmetric_Crypto_and_Security) [алгоритмічна частина; RF-залізо → кластер A], Бушин — CNN/Web-DB [`08_02`](08_02_Academic_Institutions_Registry)) |
 | **D — Compliance / Legal** | Юриспруденція, регуляторика, IP, B2B, операційні SOP | Polygon Hadron (ERC-3643), MSA з СЄУ, Verra / Gold Standard методологія, GDPR / ESG звітність, IP-постава (defensive publication + open-license), аварійні SOP | **СЄУ** (Аблязов — право, Чудаєва/Ус — економіка, Гедз — D-MRV аудит [`08_02 §5`](08_02_Academic_Institutions_Registry)), **ЧІПБ** (пожежна безпека, SOP, параметричне страхування [`08_02 §3`](08_02_Academic_Institutions_Registry)), **ЧНУ ФОТІУС** (Осауленко — R&D-портфель [`08_02`](08_02_Academic_Institutions_Registry)) |
 
 > **Принцип взаємовиключності:** кожна задача має **рівно один primary cluster label** (`cluster:A-hardware` / `cluster:B-verification` / `cluster:C-scaling` / `cluster:D-compliance`). Cross-cluster задачі мають **secondary label** (`cluster-ref:X`). Primary cluster визначає, хто веде задачу на betting table; secondary — кого консультують у RACI-режимі. Повна label-таксономія + YAML SSOT — у [`00_05 §Labels`](00_05_GitHub_Projects_and_IaC_Automation).
@@ -82,7 +84,7 @@ Week 7-8 (Cool-down, 2 тижні) — рефакторинг, SSOT-аудит, 
 
 > **Проблема:** Архітектор не може фізично рев'ювити кожен PR / схему / звіт з 4 паралельних кластерів — це створює bottleneck, який нівелює сенс Concurrent Engineering. Раніше документ казав "Архітектор перевіряє результат і піднімає рівень TRL", без розрізнення між low-TRL прототипом і production-критичним merge.
 
-> **⚠️ Хто такий «Лід кластера» (корекція 2026-05-28):** Це **внутрішній R&D-інженер Silken Net** (представник ActiveBridge або Архітектор), який оперує GitHub (PR, approve, CI). Це **НЕ** професор ЧНУ/ЧМА/ЧІПБ — науковці не мають GitHub-акаунтів і не роблять Git-approve. Академічний «апрув» — це **підписаний офіційний лабораторний звіт / протокол (PDF/Markdown)**. Лід кластера агрегує ці звіти від університетів і конвертує їх у затверджений PR з посиланням на звіт. Тобто Git-процес — для інженерів Silken Net; підпис на лабораторному звіті — для науковців.
+> **⚠️ Хто такий «Лід кластера»:** Це **внутрішній R&D-інженер Silken Net** (представник ActiveBridge або Архітектор), який оперує GitHub (PR, approve, CI). Це **НЕ** професор ЧНУ/ЧМА/ЧІПБ — науковці не мають GitHub-акаунтів і не роблять Git-approve. Академічний «апрув» — це **підписаний офіційний лабораторний звіт / протокол (PDF/Markdown)**. Лід кластера агрегує ці звіти від університетів і конвертує їх у затверджений PR з посиланням на звіт. Тобто Git-процес — для інженерів Silken Net; підпис на лабораторному звіті — для науковців.
 
 **Async-review правила (TRL-stratified):**
 
@@ -99,19 +101,21 @@ Week 7-8 (Cool-down, 2 тижні) — рефакторинг, SSOT-аудит, 
 - 6 → 7: перехід до canopy environment (real LoRa mesh, real CoAP intake).
 - 8 → 9: **зняття «тренувальних коліс»** — передача повного управління контрактами від Multi-sig (`Gnosis Safe`) до децентралізованого DAO (`SilkenGovernor` + Timelock) + зняття штучних лімітів емісії, при **доведеній стабільній безперебійній роботі повноцінного комерційного кластера (Operational Canopy, 1000+ дерев) без втручання**. *(Масштаб до мільйонів вузлів = SRL/виробнича зрілість поза TRL — [`00_08`](00_08_Beyond_TRL9_Planetary_Roadmap).)*
 
-  > **⚠️ Корекція (2026-05-28):** мінтинг SCC — **НЕ перемикач**, який Архітектор вмикає на TRL 9. Він керується децентралізованим оракулом (Chainlink) + Guard Clauses (`verified_by_iotex` + `oracle_status_fulfilled` + `hadron_kyc`, [`05_02`](05_02_Proof_of_Growth_Pipeline)/[`00_01 §5`](00_01_Vision_Mission_and_Roadmap)). На TRL 7-8 система **вже** в mainnet — з малим лімітом емісії та multi-sig на DAO-скарбниці. TRL 9 = **доведена стабільна комерційна робота (Operational Canopy) + децентралізація**, а не «deploy» і не «мільйони вузлів» (масштаб = SRL, [`00_08`](00_08_Beyond_TRL9_Planetary_Roadmap)).
+  > **⚠️ Корекція:** мінтинг SCC — **НЕ перемикач**, який Архітектор вмикає на TRL 9. Він керується децентралізованим оракулом (Chainlink) + Guard Clauses (`verified_by_iotex` + `oracle_status_fulfilled` + `hadron_kyc`, [`05_02`](05_02_Proof_of_Growth_Pipeline)/[`00_01 §5`](00_01_Vision_Mission_and_Roadmap)). На TRL 7-8 система **вже** в mainnet — з малим лімітом емісії та multi-sig на DAO-скарбниці. TRL 9 = **доведена стабільна комерційна робота (Operational Canopy) + децентралізація**, а не «deploy» і не «мільйони вузлів» (масштаб = SRL, [`00_08`](00_08_Beyond_TRL9_Planetary_Roadmap)).
 
 ---
 
 ## 🤝 4. Triple Stream & AI Handoff
 
-Розробка відбувається синхронно у трьох вимірах (детально — у [`00_02 §Triple Stream`](00_02_AI_Native_Engineering_and_TRL)):
+Triple Stream (Hardware / Logic / Verification) та Agent Handoff Protocol — **канон** у [`00_02 §4`](00_02_AI_Native_Engineering_and_TRL) (потоки) + [`00_02 §3`](00_02_AI_Native_Engineering_and_TRL) (ланцюг передачі з 🚦 Validation Gate). Тут — лише **операційний mapping потоків на кластери рев'ю** (хто веде / кого консультують):
 
-1. **Hardware Stream (Atoms)** — рев'ю кластера A.
-2. **Logic Stream (Bytes)** — рев'ю кластера C + cross-ref B для Solidity / ZK.
-3. **Verification Stream (Proofs)** — рев'ю кластера B + cross-ref C для Rails-інтеграції.
+| Stream | Primary рев'ю | Cross-ref (RACI) |
+|--------|---------------|------------------|
+| **Hardware (Atoms)** | кластер A | — |
+| **Logic (Bytes)** | кластер C | B (Solidity / ZK) |
+| **Verification (Proofs)** | кластер B | C (Rails-інтеграція) |
 
-**Agent Handoff Protocol:** Architect (Vision) ➔ Gemini (Shaping) ➔ Wiki (SSOT) ➔ Cursor (Implementation) ➔ ChNU Lab (Validation) — все автоматизовано через `MCP` (Model Context Protocol) індексацію відповідних `docs/*.md`.
+Handoff автоматизовано через **MCP** (Model Context Protocol) індексацію відповідних `docs/*.md`: coding-agent зобов'язаний проіндексувати канон-сторінки перед сесією ([`00_02 §3`](00_02_AI_Native_Engineering_and_TRL) Context Anchoring).
 
 ---
 
@@ -152,7 +156,7 @@ Week 7-8 (Cool-down, 2 тижні) — рефакторинг, SSOT-аудит, 
 
 Betting Table — у Week 0 кожного 8-тижневого циклу. **Асинхронний за замовчуванням** (поважає час розподіленої академічної команди): огляд попереднього циклу + shaping documents викладаються у Wiki **за ≥3 дні** до зустрічі для async-читання. Синхронний колл — **≤1.5 години**, лише для відкритих конфліктів (rabbit holes) та фінальних рішень. Учасники: Архітектор, представник кожного активного кластера (A/B/C/D), AI-agent з access до `docs/` SSOT.
 
-> **⚠️ Корекція (2026-05-28):** 4-годинний синхронний колл (4 кластери × 15 хв презентації + 10 хв питань + огляди) для 6 ВНЗ і розподіленої команди = некерований хаос і марнування часу професури. Тому фази «Огляд» та «Презентація shape-документів» — **асинхронні** (Wiki за 3 дні); синхронно обговорюємо лише `Rabbit holes` і рішення `Drop/Park/Bet`.
+> **⚠️ Корекція:** 4-годинний синхронний колл (4 кластери × 15 хв презентації + 10 хв питань + огляди) для 6 ВНЗ і розподіленої команди = некерований хаос і марнування часу професури. Тому фази «Огляд» та «Презентація shape-документів» — **асинхронні** (Wiki за 3 дні); синхронно обговорюємо лише `Rabbit holes` і рішення `Drop/Park/Bet`.
 
 **Pre-bet checklist (👤 Architect, за тиждень до Betting Table):**
 
@@ -200,7 +204,7 @@ Cool-down — це **дихальний простір** (Shape Up: unstructured
 - [ ] Bug-bash дрібних некритичних багів — скільки команда захоче, без квоти днів.
 - [ ] Легка підготовка shaping-чернеток до наступного Betting Table (повний shaping — асинхронно, див. §5.2).
 
-> **⚠️ Не в cool-down (2026-05-28):** Великий **refactor** та значущий **bug-bash** планувати як окремі **Small Bets** у наступному 6-тижневому циклі (з власним appetite/shape), а не вганяти у 2-тижневий cool-down. Інакше cool-down перетворюється на прихований спринт → вигорання.
+> **⚠️ Не в cool-down:** Великий **refactor** та значущий **bug-bash** планувати як окремі **Small Bets** у наступному 6-тижневому циклі (з власним appetite/shape), а не вганяти у 2-тижневий cool-down. Інакше cool-down перетворюється на прихований спринт → вигорання.
 
 ---
 
@@ -232,6 +236,3 @@ TRL-матриця крокує "квартально-функціональни
 | TRL 7-8 (operational) | Spring | Peer-reviewed публікація | UNI.* IP strategy ([`08_03`](08_03_External_Stakeholders_Registry)) |
 
 > Фінальні захисти у червні — **hard deadline** для TRL freeze поточного циклу. Будь-яка картка з `Target TRL ≥ 6` повинна бути закрита **до 15 червня**, інакше прив'язка зсувається у `Fall {Y}-{Y+1}`.
-
----
-

@@ -16,12 +16,12 @@
 
 | Ресурс | Опис |
 |--------|------|
-| [`00_03` — TRL Matrix HIL and Beyond](00_03_TRL_Matrix_HIL_and_Beyond) | Жива TRL-матриця (§1) + TRL-Layered-Independence (§2) + HIL (§3) — поточний стан/метод |
 | [`00_01` — Vision Mission and Roadmap](00_01_Vision_Mission_and_Roadmap) | Near-term roadmap (§4, фази 2025–2030); ця сторінка — far-horizon продовження |
 | [`00_02` — AI Native Engineering and TRL](00_02_AI_Native_Engineering_and_TRL) | SRL/MRL шкали зрілості за межами TRL-9 |
-| [`03_04` — mruby Lorenz Attractor](03_04_mruby_Lorenz_Attractor) | §6.3 Forest-Level Lorenz Coupling (Gap #1 firmware-бік) |
-| [`03_03` — TinyML Acoustic Inference](03_03_TinyML_Acoustic_Inference) | On-Device Learning / Edge RL (Gap #2 firmware-бік) |
+| [`00_03` — TRL Matrix HIL and Beyond](00_03_TRL_Matrix_HIL_and_Beyond) | Жива TRL-матриця (§1) + TRL-Layered-Independence (§2) + HIL (§3) — поточний стан/метод |
 | [`01_01` — Coaxial Gyroid Topology and PEEK](01_01_Coaxial_Gyroid_Topology_and_PEEK) | Cross-biome 5 SKU (Gap #3 hardware-бік) |
+| [`03_03` — TinyML Acoustic Inference](03_03_TinyML_Acoustic_Inference) | On-Device Learning / Edge RL (Gap #2 firmware-бік) |
+| [`03_04` — mruby Lorenz Attractor](03_04_mruby_Lorenz_Attractor) | §6.3 Forest-Level Lorenz Coupling (Gap #1 firmware-бік) |
 | [`05_06` — Governance and DAO](05_06_Governance_and_DAO) | Auto-Immune Sentinel §5 (Gap #4 governance-бік) |
 | [`06_08` — Resilience and Failover Policy](06_08_Resilience_and_Failover_Policy) | Queen failover / Q2Q backhaul — мережева реалізація §2 |
 | [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | ARCH.1/6/7/10/22 — інженерні backlog-вектори цієї агенди |
@@ -41,9 +41,9 @@
 >
 > Цей розділ фіксує **4 архітектурні прогалини**, які стоять між поточною архітектурою та справжнім "planetary intelligence". Це **не блокери** для TRL 9 (комерційний продукт можливий і без них), але це **дослідницький горизонт за межами TRL 9** — наукова програма на 5–15 років, яка перетворить Silken Net з IoT-системи в самоорганізовану кібер-екосистему.
 >
-> **⚠️ Метрика (2026-05-28): «TRL 10-12» — НЕ використовується.** TRL стандартизовано на 1-9 (NASA / ISO 16290) і вимірює лише технологічну готовність. Зрілість за межами TRL 9 трекається окремими шкалами ([`00_02 §1`](00_02_AI_Native_Engineering_and_TRL)): **SRL (System Readiness Level)** — системна/інтеграційна зрілість, стадії `Concept → Pilot → Deployed`; **MRL (Manufacturing Readiness Level, 8-10)** — серійне виробництво (5 SKU). Нижче «TRL шлях» кожної прогалини переформульовано як **SRL-шлях**.
+> **⚠️ Метрика: «TRL 10-12» — НЕ використовується.** TRL стандартизовано на 1-9 (NASA / ISO 16290) і вимірює лише технологічну готовність. Зрілість за межами TRL 9 трекається окремими шкалами ([`00_02 §1`](00_02_AI_Native_Engineering_and_TRL)): **SRL (System Readiness Level)** — системна/інтеграційна зрілість, стадії `Concept → Pilot → Deployed`; **MRL (Manufacturing Readiness Level, 8-10)** — серійне виробництво (5 SKU). Нижче «TRL шлях» кожної прогалини переформульовано як **SRL-шлях**.
 >
-> **Не плутати з блокерами в [`00_07`](00_07_Action_Plan_Tracker):** там — конкретні інженерні задачі з measurable outcomes. Тут — стратегічні R&D-вектори, які потребують академічної колаборації (Q1 публікації) та можуть стати темою PhD-дисертацій під школами Кирилюка (синергетика) + Мінаєва (квантова хімія) + Порубльова (FOTIUS кібернетика).
+> **Не плутати з блокерами в [`00_07`](00_07_Action_Plan_Tracker):** там — конкретні інженерні задачі з measurable outcomes. Тут — стратегічні R&D-вектори, які потребують академічної колаборації (Q1 публікації) та можуть стати темою PhD-дисертацій під школами Кирилюка (синергетика) + Мінаєва (квантова хімія) + FOTIUS кібернетика.
 
 ### 1.1. Gap #1 — Forest-Level Emergence (Колективний Гомеостаз)
 
@@ -63,7 +63,7 @@
 | **Chimera States у network of attractors** | Математична теорія Куромото (Kuramoto-Battogtokh 2002): network coupled Lorenz oscillators утворює **частково синхронізовані, частково хаотичні patterns** — це саме структура здорового лісу (homeostasis-coupled domains across disturbance gradients) | Кирилюк синергетика економічних систем ([`08_02 §1A`](08_02_Academic_Institutions_Registry)); Гусак нелінійна динаміка ([`08_02 §1A`](08_02_Academic_Institutions_Registry)) |
 | **Forest-Wide Lorenz Coupling** | Розширення `bio_contract.rb`: вхідні параметри атрактора містять не лише власні `delta_t/temp/acoustic`, а й aggregated neighbor signals (median Z у кластері за останню годину) | Розширення `03_04 §X.Y` (новий розділ після TRL 9) |
 
-> **⚠️ Stigmergy маршрутизується через L2/L3, не P2P (корекція 2026-05-28):** рядок «Stigmergic Communication» вище описує лише *емісію* 1-bit сигналу (дешево: ~110 ms LoRa TX @ +14 dBm). **Зворотний шлях** («сусіди підвищують sampling rate») НЕ може бути peer-to-peer broadcast: Soldier перебуває у STOP2 ~99.9% часу ([`03_01`](03_01_Firmware_Lifecycle_and_DMA) / [`08_02`](08_02_Academic_Institutions_Registry)), радіо SX1262 вимкнене — він фізично не «чує» сусіда, а continuous-RX вичерпав би 0.47F supercap за хвилини. Тому: Soldier-емітент → сигнал ловить **always-on L2 Conductor / L3 Queen** і акумулює як «феромонний слід» → команда «підняти sampling rate» доставляється сусідам лише у їхнє наступне заплановане RX-вікно (CAD-пінг / TDMA-слот / OTA-downlink, [`03_02`](03_02_Queen_Gateway_Firmware)). Це не послаблення ідеї, а **точніша** stigmergy: мурахи теж не передають сигнал напряму, а лишають слід у середовищі — роль персистентного середовища тут грає Queen.
+> **⚠️ Stigmergy маршрутизується через L2/L3, не P2P:** рядок «Stigmergic Communication» вище описує лише *емісію* 1-bit сигналу (дешево: ~110 ms LoRa TX @ +14 dBm). **Зворотний шлях** («сусіди підвищують sampling rate») НЕ може бути peer-to-peer broadcast: Soldier перебуває у STOP2 ~99.9% часу ([`03_01`](03_01_Firmware_Lifecycle_and_DMA) / [`08_02`](08_02_Academic_Institutions_Registry)), радіо SX1262 вимкнене — він фізично не «чує» сусіда, а continuous-RX вичерпав би 0.47F supercap за хвилини. Тому: Soldier-емітент → сигнал ловить **always-on L2 Conductor / L3 Queen** і акумулює як «феромонний слід» → команда «підняти sampling rate» доставляється сусідам лише у їхнє наступне заплановане RX-вікно (CAD-пінг / TDMA-слот / OTA-downlink, [`03_02`](03_02_Queen_Gateway_Firmware)). Це не послаблення ідеї, а **точніша** stigmergy: мурахи теж не передають сигнал напряму, а лишають слід у середовищі — роль персистентного середовища тут грає Queen.
 >
 > **⚠️ Швидко vs повільно (інакше лісоруб випередить сигнал):** next-RX-window-латентність (≈15 хв) прийнятна лише для **повільних** процесів (посуха, хвороба, кліматичний тренд) — там «феромонний слід» Queen встигає. Для **швидких** загроз (бензопила, пожежа) 15 хв = вже спиляне сусіднє дерево. Тут зворотний шлях НЕ через розклад, а через **emergency extended-preamble wake-up**: вузол-детектор (або Queen) подовжує LoRa-преамбулу довше за період сну приймачів, і low-duty-cycle CAD-приймачі гарантовано ловлять її під час свого мс-«нюху» ефіру → асинхронне масове пробудження кластера (справжній «нервовий імпульс»). Механізм — канон у [`03_01 §1.9`](03_01_Firmware_Lifecycle_and_DMA) (Emergency TX / preamble sampling) + [`03_02 §5`](03_02_Queen_Gateway_Firmware). Тобто stigmergy (повільний слід) і preamble-wake (швидкий імпульс) — **дві окремі доставки**, не одна.
 
@@ -192,7 +192,7 @@ SRL:Deployed ━━━ Verified, formal, planetary-scale autopoiesis ← Silken 
              (+ MRL:8-10 — серійне виробництво 5 SKU per biome)
 ```
 
-Це **15-річний горизонт** (2026–2040+) — за ним вже сяє візія Гедз+Чудаєвої ([`08_02 §5`](08_02_Academic_Institutions_Registry)): D-MRV як база для **global climate governance protocol**, на рівні WTO або ISO.
+Це **15-річний горизонт** (2026–2040+) — за ним вже сяє візія ([`08_02 §5`](08_02_Academic_Institutions_Registry)): D-MRV як база для **global climate governance protocol**, на рівні WTO або ISO.
 
 ### 1.7. Cross-references та де ще згадано
 
@@ -245,7 +245,7 @@ L1: Soldier Nodes (Regular Tree — Листя) — поточна архіте�
 
 **Геохешинг:** Кожен супер-кластер отримує ID на основі координат. Пакет не шукає маршрут — він тече в бік зменшення градієнта до найближчої Королеви. Усуває broadcast storm.
 
-> **⚠️ Розмежування рівнів (2026-05-28): геохешинг — це здатність L2 Conductor, НЕ L1 Soldier.** Поточна прошивка ([`03_01`](03_01_Firmware_Lifecycle_and_DMA), [`08_02`](08_02_Academic_Institutions_Registry)) — наївний **TTL-flood relay** (PANIC_TTL=5, DEFAULT_TTL=3) без маршрутизації. Градієнтний геохешинг вимагає, щоб вузол оперував координатами та сусідським градієнтом — це покладається на **L2 Conductor** (має RTC, більший енергобюджет, відомі координати). **L1 Soldiers залишаються TTL-flood вузлами**, які просто «кричать» у радіусі свого найближчого L2 Conductor (відповідно до фрактальної ієрархії вище). H-LDSE — це цільова еволюція рівня L2, а не зміна поведінки L1.
+> **⚠️ Розмежування рівнів: геохешинг — це здатність L2 Conductor, НЕ L1 Soldier.** Поточна прошивка ([`03_01`](03_01_Firmware_Lifecycle_and_DMA), [`08_02`](08_02_Academic_Institutions_Registry)) — наївний **TTL-flood relay** (PANIC_TTL=5, DEFAULT_TTL=3) без маршрутизації. Градієнтний геохешинг вимагає, щоб вузол оперував координатами та сусідським градієнтом — це покладається на **L2 Conductor** (має RTC, більший енергобюджет, відомі координати). **L1 Soldiers залишаються TTL-flood вузлами**, які просто «кричать» у радіусі свого найближчого L2 Conductor (відповідно до фрактальної ієрархії вище). H-LDSE — це цільова еволюція рівня L2, а не зміна поведінки L1.
 
 **Spatial Multiplexing:** L1 та L2 працюють на різних частотних підканалах 868 MHz ISM — усуває міжрівневі колізії (inter-tier interference).
 
