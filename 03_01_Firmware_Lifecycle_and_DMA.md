@@ -324,7 +324,7 @@ if (climate_due) {
 
 > **[HW.32] Реалізовано як pure-модуль `firmware/common/bme280.h`** (компенсація datasheet Bosch §8.2 + VPD FAO-56, host-golden `firmware/test/test_bme280.c` — int-шлях звірено проти незалежної float-копії §8.1). `bme280_forced_read` (I²C bring-up) лишається **bench**-залежним стабом; SENSE call-site вшивається разом із **CCM-флипом** (`FW2_CCM_ENABLED`), бо `vpd_index` живе тільки у CCM wire-rev2 (байт 19) — у транзитному 16B-кадрі місця нема. Канон формули — [`02_01 §3.4`](02_01_Hardware_Architecture_and_BOM).
 
-> **VPD (Vapor Pressure Deficit)** обчислюється на вузлі з t°+RH і пакується **1 байтом** (канонічний дім — **CCM wire-rev2 byte 19 `vpd_index`**, [`03_05 §3.2`](03_05_Hardware_Symmetric_Crypto_and_Security) wire-budget ledger; у транзитному 21B-кадрі VPD НЕ передається — байт 14 там належить gossip-freeze) як **прямий confounder сокоруху** — backend використовує його, щоб не штрафувати за погоду (False-Slashing guard, [`05_05`](05_05_Slashing_and_Risk_Policy) §6/§7). Сирі RH/тиск (для NaaS клімат-оракула, [`07_01`](07_01_Nature_as_a_Service_Contracts)) — у періодичному **climate frame** (FW.2 24B CCM extended payload; транзитний 16B-кадр місця не має). Тригер climate frame: кожні N uplink'ів або значна Δтиску (раннє попередження про шторм). Енергія: за TPS22860-гейтом ≈8нА avg ([`02_01 §3.4`](02_01_Hardware_Architecture_and_BOM), [`02_03 §9.6`](02_03_BQ25570_MPPT_Nano_Power)). 🚨 **DCI-guard:** BME280-дані (VPD/RH/тиск) **НЕ** входять у входи Атрактора Лоренца (ті — temp/acoustic/delta_t/vcap, FW.5) → firmware↔backend bit-identity не зачіпається.
+> **VPD (Vapor Pressure Deficit)** обчислюється на вузлі з t°+RH і пакується **1 байтом** (канонічний дім — **CCM wire-rev2 byte 19 `vpd_index`**, [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security) wire-budget ledger; у транзитному 21B-кадрі VPD НЕ передається — байт 14 там належить gossip-freeze) як **прямий confounder сокоруху** — backend використовує його, щоб не штрафувати за погоду (False-Slashing guard, [`05_05`](05_05_Slashing_and_Risk_Policy) §6/§7). Сирі RH/тиск (для NaaS клімат-оракула, [`07_01`](07_01_Nature_as_a_Service_Contracts)) — у періодичному **climate frame** (FW.2 24B CCM extended payload; транзитний 16B-кадр місця не має). Тригер climate frame: кожні N uplink'ів або значна Δтиску (раннє попередження про шторм). Енергія: за TPS22860-гейтом ≈8нА avg ([`02_01 §3.4`](02_01_Hardware_Architecture_and_BOM), [`02_03 §9.6`](02_03_BQ25570_MPPT_Nano_Power)). 🚨 **DCI-guard:** BME280-дані (VPD/RH/тиск) **НЕ** входять у входи Атрактора Лоренца (ті — temp/acoustic/delta_t/vcap, FW.5) → firmware↔backend bit-identity не зачіпається.
 
 **RSSI (Канал 5 — Zero-Energy Фенологія):**
 
@@ -408,7 +408,7 @@ Offset | Size | Field            | Значення
 
 > **[FW.29] Disambiguація panic vs насичений acoustic_events:** до FW.29 `acoustic_events == 0xFF` вказував і на реальне насичення кавітаційних подій, і на panic. Тепер `PANIC_FLAG_BIT` (bit 7 байта 10) однозначно маркує паніку: `panic_payload[10] = 0x80`, а `panic_payload[7] = 0xFF` (acoustic). Нормальні пакети завжди виконують `lora_payload[10] &= ~PANIC_FLAG_BIT`.
 
-> **[HW.32] Дім VPD-байта — ✅ ПЕРЕВИРІШЕНО (wire-rev2, 2026-06-12):** стара претензія «non-panic байт 14 = VPD» мовчки колідувала з FW.20-S2 #5 gossip-freeze (обидва канони бронювали байт 14 non-panic кадрів — double-booking зловив wire-budget ledger). Вердикт: VPD-індекс живе у **CCM wire-rev2 byte 19 `vpd_index`** ([`03_05 §3.2`](03_05_Hardware_Symmetric_Crypto_and_Security)), транзитний 21B байт 14 лишається gossip'у; у CCM gossip переїхав у AAD byte 4. SEC.10-співіснування зняте самим CCM (panic-counter замінено FC+MIC). Сирі RH/тиск чекають окремого climate frame (ledger, «відкриті спостереження»).
+> **[HW.32] Дім VPD-байта — ✅ ПЕРЕВИРІШЕНО (wire-rev2, 2026-06-12):** стара претензія «non-panic байт 14 = VPD» мовчки колідувала з FW.20-S2 #5 gossip-freeze (обидва канони бронювали байт 14 non-panic кадрів — double-booking зловив wire-budget ledger). Вердикт: VPD-індекс живе у **CCM wire-rev2 byte 19 `vpd_index`** ([`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)), транзитний 21B байт 14 лишається gossip'у; у CCM gossip переїхав у AAD byte 4. SEC.10-співіснування зняте самим CCM (panic-counter замінено FC+MIC). Сирі RH/тиск чекають окремого climate frame (ledger, «відкриті спостереження»).
 
 Після пакування:
 
@@ -457,6 +457,9 @@ if (!mrb->exc) {
     mrb->exc = NULL;
 }
 mrb_gc_arena_restore(mrb, arena_idx);     // Відновлюємо GC arena
+mrb_full_gc(mrb);                         // [FW.55] VM вічна → повний GC щопробудження:
+                                          // купа до живого мінімуму ДО сну (не reactive
+                                          // OOM→GC→retry). Деталь WHY — коментар main.c + §12.7
 ```
 
 **Вибір байт-коду при старті:**
@@ -986,7 +989,7 @@ Chunk-розмір для LoRa OTA: **11 байт** корисного коду 
 
 | Опкод | Назва | Напрямок | Лінк | Документ | Статус |
 |-------|-------|----------|------|----------|--------|
-| `0x55` | OTA_REQ_MARKER (Magic Re-Request) | Soldier→Queen | LoRa **uplink** | [`03_02 §5.X.3`](03_02_Queen_Gateway_Firmware) | ✅ FW.27-B (2026-05-02) |
+| `0x55` | OTA_REQ_MARKER (Magic Re-Request) | Soldier→Queen | LoRa **uplink** | [`03_02 §5.1.3`](03_02_Queen_Gateway_Firmware) | ✅ FW.27-B (2026-05-02) |
 | `0x56` | SYNC_REQ_MARKER («Королево, час!» / cold-boot hello: DID + secs_since_sync + 'S' + vcap_mv у байтах 11..12) | Soldier→Queen | LoRa **uplink** | [`03_04 §2.1`](03_04_mruby_Lorenz_Attractor) (ARCH.41-C) | ✅ hello + Queen-перемотка маяка (2026-06-11); drift-watchdog re-request — FW.20-S2 freeze-contract |
 | `0x99` | OTA_MARKER (bytecode chunks) | Rails→Queen→Soldier | CoAP/LoRa | §4.4 + 03_02 §5 | ✅ |
 | `0x9A` | CMD_SET_THRESHOLDS (Lorenz Z per-tree) | Rails→Queen→Soldier | CoAP/LoRa | [`05_02 §4а.1`](05_02_Proof_of_Growth_Pipeline) | 🟡 FW.8 (Queen-side; Soldier dispatcher TBD) |
@@ -1107,7 +1110,7 @@ HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR0,
 |----------|--------|-----|
 | `OnRxDone(payload, size, rssi, snr)` | LoRa RX (рівно 16 байт) | RSSI clamp → `LoRa_Rx_Ring_Push` (FIFO 15-slot, FW.3) → лічильник `lora_rx_drops` при переповненні |
 
-Queen не має PVD, EXTI, DMA або IWDG ISR. Мінімальний ISR-footprint + **single-producer ring buffer** дозволяють Queen залишатися "завжди активною" без race conditions і без втрати голосів рою під час 25-секундного CoAP-flush'у (FW.3 — part-1 закрито; повна async UART DMA flush відкрита → [`00_07 §03`](00_07_Action_Plan_Tracker)).
+Queen не має PVD, EXTI, DMA або IWDG ISR. Мінімальний ISR-footprint + **single-producer ring buffer** дозволяють Queen залишатися "завжди активною" без race conditions і без втрати голосів рою під час 25-секундного CoAP-flush'у (FW.3 — закрито архітектурно host-рівнем: ring buffer + circular-DMA RX; silicon-bench residual → [`00_07 §03`](00_07_Action_Plan_Tracker)).
 
 ---
 
@@ -1666,7 +1669,7 @@ EMA_Update(delta_t_seconds, vcap_voltage);
 - Бачити реальний raw `delta_t` для діагностики
 - Самостійно рахувати EMA server-side якщо потрібно (через TimescaleDB continuous aggregates, E.37)
 
-**Dual Computation Integrity (метаболічний канал):** [E.63] FW.5 B+ β-пертурбацію **реверсовано** — raw `delta_t` більше не входить у Z. Wire несе **raw** `delta_t`, а `growth_points` пакуються з **EMA-згладженого** (firmware-internal) → backend **не може** точно перерахувати GP з одного пакета. Тому метаболічний DCI зараз — **структурний** `check_metabolic_divergence!` (wire-GP↔статус conformance, observational; [`04_02`](04_02_Business_Logic_and_Services) / [`03_04 §4.3`](03_04_mruby_Lorenz_Attractor)). Точний stateless `m(wire_dT)==GP` відкладено: wire мусить понести EMA `delta_t` — **wire-rev2 (28B CCM) цього свідомо не додав**, кандидат rev3 у wire-budget ledger ([`03_05 §3.2`](03_05_Hardware_Symmetric_Crypto_and_Security)). Трекер — [`00_07` — E.63](00_07_Action_Plan_Tracker).
+**Dual Computation Integrity (метаболічний канал):** [E.63] FW.5 B+ β-пертурбацію **реверсовано** — raw `delta_t` більше не входить у Z. Wire несе **raw** `delta_t`, а `growth_points` пакуються з **EMA-згладженого** (firmware-internal) → backend **не може** точно перерахувати GP з одного пакета. Тому метаболічний DCI зараз — **структурний** `check_metabolic_divergence!` (wire-GP↔статус conformance, observational; [`04_02`](04_02_Business_Logic_and_Services) / [`03_04 §4.3`](03_04_mruby_Lorenz_Attractor)). Точний stateless `m(wire_dT)==GP` відкладено: wire мусить понести EMA `delta_t` — **wire-rev2 (28B CCM) цього свідомо не додав**, кандидат rev3 у wire-budget ledger ([`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)). Трекер — [`00_07` — E.63](00_07_Action_Plan_Tracker).
 
 ### 13.7 Тести (`firmware/test/test_soldier_logic.c` — секція FW.21)
 
