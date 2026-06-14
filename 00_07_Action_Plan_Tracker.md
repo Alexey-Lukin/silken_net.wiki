@@ -17,7 +17,7 @@
 > **Форма пункту (стандарт — щоб трекер був однорідний):**
 > - Заголовок: `#### ID — короткий заголовок`.
 > - **Meta-line** (рівно один, перший рядок): `**PN** · WHO · STAGE · → канон-реф`. `PN` ∈ `P0`–`P3`; `WHO` = `🤖`/`👤` (комбо `🤖+👤`, провідний перший); `STAGE` = `⚪`/`🟡`/`🟢`/`🔗`/`🌿` (рівно ОДИН, окремо від WHO); реф = канон код-спан або лінк із реальним `§X`. (Module = §-секція, вже enforced.)
-> - **Тіло — тонкий вказівник, не копія канону.** Перший рядок тіла — **ЗАВЖДИ** `- **Стан:**` <суть/присуд + канон-pointer> (повний опис у каноні; для ⚪-пунктів — короткий опис стану «не почато»). Universal-форма (founder 2026-06-14): **НЕ** «✅ X»-лід / prose-лід / bare-checkbox-лід — однорідність трекера (enforced `verdict_lead_violations`, [`00_06 §3`](00_06_SSOT_Documentation_Standard) — ADVISORY під час §03/§05/§06-sweep'у, HARD по досягненні 0). Відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається.
+> - **Тіло — тонкий вказівник, не копія канону.** Перший рядок тіла — **ЗАВЖДИ** `- **Стан:**` <суть/присуд + канон-pointer> (повний опис у каноні; для ⚪-пунктів — короткий опис стану «не почато»). Universal-форма (founder 2026-06-14): **НЕ** «✅ X»-лід / prose-лід / bare-checkbox-лід — однорідність трекера (enforced `verdict_lead_violations`, [`00_06 §3`](00_06_SSOT_Documentation_Standard) — **HARD** з 2026-06-14, усі 138 items на `**Стан:**`-ліді). Відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається.
 > - **Чекбокси — вертикальним списком.** Кожен residual окремим рядком `- [ ] WHO — …` (читабельність + чисті diff'и, без glue-ризику). **≥2 інлайн `· [ ]` в одному рядку — ЗАБОРОНЕНО** (HARD guard `inline_residual_runon`, [`00_06 §3`](00_06_SSOT_Documentation_Standard)); одиничний residual теж краще вертикально.
 > - **Без change-history та volatile-лічильників у тілі** — «коли» тримає git (не `✅ (дата) …`-стіни), к-сть тестів/рядків дрейфує. Повністю закритий пункт → **§🗄️ Архів** (рядок `ID → канон`), не «товстий ✅».
 
@@ -132,7 +132,7 @@
 
 #### HW.1 — nTop model → SLM+HIP factory (Anode Zone 1)
 - **P0** · 👤 · ⚪ · → `01_01`, `01_02 §1.7` · ✅ ліцензія отримана
-- **Контекст:** Тризонний анкер (`01_01` §1) — Zone 1 (анод, гіроїд) виготовляється SLM+HIP; Zone 3 (катодний фланець) — SLM або EBM (`01_02` §1.7); Zone 2 (PEEK-втулка) — CNC з annealing 200–250°C
+- **Стан:** Не розпочато — фабрична генерація тризонного анкера: Zone 1 (анод-гіроїд) SLM+HIP, Zone 3 (катод-фланець) SLM/EBM, Zone 2 (PEEK) CNC + annealing 200–250°C. Канон `01_01 §1/§5.5`, `01_02 §1.6/§1.7/§3.6`.
 - [ ] 👤 Генерація TPMS gyroid geometry (65% porosity, **тільки для Zone 1**)
 - [ ] 👤 **Вертикальна орієнтація пор** (`01_01` §5.5): головна вісь TPMS-комірки паралельна осі анкера (паралельно потоку соку)
 - [ ] 👤 **Градієнт розміру пор** (`01_01` §5.5): центр 300–500 µm → периферія 100–150 µm при сталій пористості 65% — параметризація nTop cell size як функція радіуса
@@ -155,16 +155,14 @@
 
 #### HW.2 — Dual-scale roughness spec
 - **P1** · 👤 · ⚪ · → `01_02`
-- **Опис:** Sa 0.5-5 µm, Sv 50-500 nm НЕ передана на завод
-- **Блокує:** Максимальний струм EBFC, TRL 5
+- **Стан:** Не розпочато — dual-scale roughness spec (Sa 0.5–5 µm, Sv 50–500 nm) ще не передана на завод; блокує максимальний струм EBFC (TRL 5). Канон `01_02 §1.2/§1.5`.
 - [ ] 👤 Підготувати factory spec з метриками
 - [ ] 👤 Передати на завод
 - [ ] 👤 Отримати SEM images ×500/×5,000/×50,000
 
 #### HW.3 — Accelerated aging test (Arrhenius)
 - **P1** · 👤 · ⚪ · → `01_02`
-- **Опис:** 12-тижневий тест у synthetic xylem sap
-- **Блокує:** Seed раунд, whitepaper, TRL 5→6
+- **Стан:** Не розпочато — 12-тиж. Arrhenius-старіння у синтетичному ксилемі (ICP-MS Ti<0.1/Al<0.05/V<0.02 µg/cm², EIS<50%); відкритий конфлікт V-release Zone 1 (1.12 µg/cm²/yr, 56× over) — мітигація a/b/c. Блокує seed-раунд, whitepaper (TRL 5→6). Канон `01_02 §2/§2.5`.
 - [ ] 👤 Синтез штучного ксилемного соку (потрібен ботанік)
 - [ ] 👤 Запуск 12-тижневого тесту
 - [ ] 👤 ICP-MS аналіз: Ti < 0.1 µg/cm², V < 0.02 µg/cm²
@@ -178,9 +176,7 @@
 
 #### HW.4 — Self-healing coating (NEW: zone-restricted)
 - **P1** · 👤 · ⚪ · → `01_02 §3/§3.6`
-- **Опис:** 8-HQ мікрокапсули не синтезовані
-- **⚠️ Zone restriction:** Self-healing наноситься **тільки на неактивні поверхні** (зовнішня сорочка катодного фланця Zone 3, торці PEEK-втулки). НЕ наноситься на гіроїдні стінки Zone 1 (блокує DET) і не на катодну каталітичну поверхню (блокує DET до Cu T1 лаккази). Деталі — `01_02` §3.6.
-- **Блокує:** 20+ років longevity claims, TRL 6
+- **Стан:** Не розпочато — 8-HQ self-healing мікрокапсули не синтезовані; наносяться **лише на неактивні поверхні** (Zone 3 сорочка, торці PEEK) — НЕ на Zone 1 гіроїд / катодну каталітичну грань (блокує DET). Блокує 20+ річні longevity-claims (TRL 6). Канон `01_02 §3/§3.6`.
 - [ ] 👤 Синтез 8-HQ мікрокапсул (in-situ polymerization)
 - [ ] 👤 Інтеграція в PEO electrolyte або layer-by-layer — ТІЛЬКИ на дозволених зонах
 - [ ] 👤 Тест: 10× вищий Rct
@@ -260,8 +256,7 @@
 
 #### HW.6 — Resin barrier + Flush Mount Installation
 - **P1** · 👤 · ⚪ · → `01_04 §3`
-- **Опис:** Сосни заливають рану смолою → блокує доступ до ферментів. **Корінь проблеми = інструмент свердління**, а не лише матеріал анкера.
-- **Стратегія:** (a) Flush Mount step drilling — анкер врівень з корою, камбій не пошкоджено; (b) Microfrezing замість стандартного свердла — хірургічно чистий розріз не тригерить resinosis
+- **Стан:** Не розпочато — резиноза блокує доступ до ферментів; корінь = інструмент свердління, не матеріал. Стратегія: (a) Flush Mount step drilling (анкер врівень, камбій цілий), (b) Microfrezing замість шнека (чистий розріз, без resinosis). Канон `01_04 §3` (+ біоміметичні покриття §4, anti-resin Nafion-g-PSBMA §3.4).
 - [ ] 👤 **Flush Mount step drilling** (`01_04` §3.1): тестування багатоступеневого свердла на калібрувальних колодах сосни (товщина перидерми → ширина широкої ступені)
 - [ ] 👤 **Microfrezing** (`01_04` §3.3): закупити прецизійні кінцеві фрези типу MicroX (карбід вольфраму + TiN-покриття), стендовий тест на колодах vs стандартні шнекові свердла — порівняння resinosis intensity
 - [ ] 👤 30° installation angle verification (узгоджено з Flush Mount)
@@ -277,8 +272,7 @@
 
 #### HW.7 — BQ25570 resistors verification
 - **P1** · 👤 · ⚪ · → `02_03`
-- **Опис:** CJMCU-25570 може мати Li-Po дефолт (VBAT_OV = 4.2V замість 5.5V для supercap)
-- **Блокує:** Фіналізацію схеми, PCBA production
+- **Стан:** Не розпочато — CJMCU-25570 може мати Li-Po дефолт (VBAT_OV 4.2V замість 5.5V для supercap) → перевірити/замінити 8 SMD-резисторів. Блокує фіналізацію схеми + PCBA. Канон `02_03 §4/§5` (calc + табл.) / §11 (checklist).
 - [ ] 👤 Виміряти 8 резисторів мультиметром
 - [ ] 👤 Порівняти з розрахунковою таблицею (Section 4 в `02_03`)
 - [ ] 👤 Замінити SMD резистори якщо мисматч
@@ -286,6 +280,7 @@
 
 #### HW.8 — Pogo pin specification (7 блокерів)
 - **P1** · 👤 · ⚪ · → `02_02`
+- **Стан:** Не розпочато — фіналізація сліпого pogo-інтерфейсу, 7 суб-блокерів: напилення пінів Au + Hard-Gold ENIG на центральній площадці анкера (проти Ti↔Au гальванопари), spring force ~100г, байонет, O-ring/IP-клас, соосність, Z-stack tolerance (Pogo 50–70% страйк ∧ O-ring 15–25%). Канон `02_02` (§Підсумок audit + §1.2 CRITICAL центральна площадка / §3.5 Z-stack).
 - [ ] 👤 HW.8.1: Матеріал напилення piн → Gold (Hard Gold, Au 0.76 µm)
 - [ ] 👤 **HW.8.2 (NEW 2026-05-16): Hard Gold ENIG на центральній площадці анкера** (торець виводу шини Zone 1, ø 4–5 мм) — **обов'язково**, інакше золотий pogo притискається до голого Ti → гальванічна пара Ti↔Au → Rc drift > 500 мОм за 18–36 міс → cold-start fail. Передати specмапу селективного gold-plating заводу (~$0.05/анкер). Деталі — `02_02 §1.2` ⚠️ блок.
 - [ ] 👤 HW.8.3: Сила пружини → ~100 г/пін, Travel ≥ 1.5 мм
@@ -296,16 +291,14 @@
 
 #### HW.9 — PCB KiCad layouts
 - **P1** · 👤 · ⚪ · → `02_01`
-- **Опис:** Soldier PCB та Queen PCB: "Не розпочато"
+- **Стан:** Не розпочато — Soldier + Queen PCB KiCad layouts (блокується фіналізацією BOM + RF Keep-Out спекою); від HW.9 залежать HW.17/HW.20/HW.29 (B2B) + SE050 DNP-footprint. Канон `02_01 §8` (status) / §5.2–§5.3 (RF Keep-Out).
 - [ ] 👤 Soldier PCB layout (KiCad)
 - [ ] 👤 Queen PCB layout (KiCad)
 - [ ] 👤 RF Keep-Out Zone verification
 
-#### HW.11 — Conformal Coating (REVISED 2026-05-16: Sylgard відхилено через TinyML)
+#### HW.11 — Conformal Coating (Parylene C; Sylgard rejected — TinyML acoustic)
 - **P1** · 👤 · 🟡 · → `02_01`, `02_02 §3.4`
-- **Опис:** Раніше планувався full-potting Sylgard 184 (Shore A < 50 проти crack кварцу при -20°C). Архітектурна рецензія виявила **критичний конфлікт**: Sylgard 184 — відомий **акустичний демпфер** (3-bands attenuation 15–25 dB @ 16 kHz), який глушить п'єзодиск Soldier для TinyML-детекції бензопили та кавітації ксилеми (`03_03`).
-- **Нове рішення (v3):** **Parylene C 10 µm (CVD)** для серійного виробництва — конформне покриття всіх SMD-компонентів та припою через CVD-деposition; selective masking п'єзодиска (відкрита поверхня або тонка PDMS ≤ 10 µm); внутрішній об'єм капсули — повітря (опційно desiccant). Для прототипів TRL 4–5 — acrylic conformal (Humiseal 1A33) easily reworkable. ✅ Acoustically transparent, ✅ IP67 з O-ring.
-- **Блокує:** Hardware freeze, IP67 certification, TinyML функціональність
+- **Стан:** Рішення зафіксовано — **Parylene C 10 µm (CVD)** для серії + acrylic Humiseal 1A33 для прототипів; повний Sylgard-184 potting відхилено (акустичний демпфер 15–25 dB @ 16 kHz глушить TinyML-п'єзо). Acoustically transparent + IP67 з O-ring. Лишається вибір coating + verify. Канон `02_02 §3.4` (+ BOM `02_01 §3`).
 - [ ] 👤 Обрати coating: Parylene C (production) + Humiseal 1A33 (prototypes)
 - [ ] 👤 Контакт з CVD-сервісом Parylene-deposition (Київ / Львів — пошукати спеціалізовані PCB-house)
 - [ ] 👤 Верифікувати п'єзо-attenuation: тест 16 kHz tone з/без coating на калібрувальному стенді
@@ -313,16 +306,13 @@
 
 #### HW.12 — EBFC upper voltage limit >5.5V protection
 - **P1** · 👤 · ⚪ · → `02_03 §4`
-- **Опис:** При тривалій інсоляції EBFC може генерувати напругу >5.5V → overcharge supercap → деградація/вибух
-- **Блокує:** Hardware safety, TRL 5
+- **Стан:** Не розпочато — захист від EBFC >5.5V (тривала інсоляція → overcharge supercap → деградація): верифікувати BQ25570 OV (VBAT_OV=5.5V) + TVS/zener backup. Блокує hardware safety (TRL 5). Канон `02_03 §4` (§Б Overvoltage).
 - [ ] 👤 Верифікувати BQ25570 OV protection threshold (VBAT_OV = 5.5V, див. HW.7)
 - [ ] 👤 Додати TVS-діод або зенерівський обмежувач як backup
 
 #### HW.13 — MPPT coefficient verification for EBFC
 - **P1** · 👤 · ⚪ · → `02_03 §4`
-- **Опис:** Поточний MPPT = 50% VOC (R_OC1=R_OC2=10MΩ) — **занадто низько для EBFC**. EBFC (GOx/Laccase) має специфічну поляризаційну криву (Міхаеліс-Ментен + Тафель), MPP лежить у діапазоні 60-70% VOC. При 50% — зона масо-транспортних обмежень ферменту
-- **Рекомендація (REVISED 2026-05-16 — TI convention):** Почати з 65%, з іменуванням за TI BQ25570 datasheet SLUSBH2G §8.2.3.2: **R_OC1 = 10.0 MΩ** (нижнє плече, VOC_SAMP → GND), **R_OC2 = 5.36 MΩ** (верхнє плече, VSTOR → VOC_SAMP). Формула: V_MPP / V_OC = R_OC1 / (R_OC1 + R_OC2). ⚠️ Не плутати позначення — якщо запаяти за зворотньою конвенцією, фракція стане 35% замість 65% → знекровлення ферменту.
-- **Блокує:** Max EBFC power, optimal charge speed
+- **Стан:** Не розпочато — MPPT 50% VOC занадто низько для EBFC (dgrFAD-GDH/Laccase, MPP 60–70% VOC; при 50% — масо-транспортні обмеження). Ціль 65%: R_OC1=10.0MΩ (VOC_SAMP→GND), R_OC2=5.36MΩ (VSTOR→VOC_SAMP) за TI SLUSBH2G §8.2.3.2 (⚠️ зворотна конвенція → 35%). Блокує max EBFC power. Канон `02_03 §4` (§А MPPT + anti-footgun).
 - [ ] 👤 Зняти повну P-V криву (потужність-напруга) EBFC
 - [ ] 👤 Виміряти VOC та VMP при різному освітленні (ранок/день/вечір, сезонно)
 - [ ] 👤 Визначити оптимальну фракцію (починати з 65%)
@@ -331,16 +321,14 @@
 
 #### HW.14 — Winter energy deficit for Queen Phase 3 (Starlink Mini)
 - **P1** · 👤 · ⚪ · → `02_05 §Зимовий енергодефіцит`
-- **Опис:** Phase 3 (Starlink Mini): 44 Wh/day consumption vs 18.75 Wh/day winter generation = -25 Wh/day deficit. 12V/20Ah LiFePO4 → 7.7 днів автономності
-- **Пріоритет:** Phase 3 only (Phase 2.5 unaffected)
+- **Стан:** Не розпочато — Phase 3 (Starlink Mini) зимовий дефіцит: 44 Wh/добу спожив. vs 18.75 Wh генерації = −25 Wh/добу (LiFePO4 12V/20Ah → 7.7 днів автономності); Phase 2.5 (DTC) не зачеплено. Мітигації: 40Ah / 1-хв duty / 100W панель. Канон `02_05 §4` (§Зимовий енергодефіцит).
 - [ ] 👤 Збільшити батарею до 40Ah (15 днів автономності), АБО
 - [ ] 👤 Зменшити Starlink duty cycle до 1 хв/год (~9 Wh/day), АБО
 - [ ] 👤 Встановити 100W solar panel
 
 #### HW.15 — BMS + VBAT decoupling для SIM7070G
 - **P1** · 👤 · 🟡 · → `02_05 §Пікові струми SIM7070G`, `§2.2.1`
-- **Опис:** SIM7070G TX peak current до 2A. Дві окремі проблеми: (1) BMS model не вказано в BOM (system-level); (2) транзієнтна просадка VBAT модему при 2A burst → brownout reboot (module-level). Тепер з обома вирішеннями.
-- **Module-level fix (✅ specification зафіксовано 2026-05-16):** 5-cap tank bank біля VBAT pin SIM7070G — 470 µF aluminum polymer SP-Cap (Panasonic EEFCX0J471R) + 100 µF MLCC X7R 25V 1210 + 10 µF X7R 0805 + 100 nF X7R 0402 + 33 pF NP0 0402. Розрахункова просадка: 8 mV (margin > 35× проти 700 mV brownout). Деталі — `02_05 §2.2.1`.
+- **Стан:** Module-level fix зафіксовано — 5-cap VBAT tank bank проти 2A-burst brownout (просадка <20mV, margin >35×; BOM поз.17–20). Лишається system-level: BMS/MPPT моделі в BOM + bench-звірка маркування SIM7070G + firmware PSM/eDRX. Канон `02_05 §2.2.1` (+ §Пікові струми).
 - [ ] 👤 Обрати BMS: мінімум 12V / 20A continuous / 50A peak
 - [ ] 👤 Обрати MPPT: мінімум Victron SmartSolar MPPT 75/15
 - [ ] 👤 PCB layout: розмістити C_BULK ≤ 10 мм від VBAT pin, HF caps впритул
@@ -350,15 +338,13 @@
 
 #### HW.16 — Thermal management в IP67 enclosure
 - **P1** · 👤 · 🟡 · → `02_05 §Теплове управління IP67`
-- **Опис:** SIM7070G + MCU при TX: ~500 mW × 5 sec. Літній interior temp до 60-70°C. LiFePO4 charging при T < 0°C пошкоджує батарею; розряд нижче −20°C → graphite plating damage
-- ✅ Зроблено: тепловий бюджет IP67 (Phase 1/2.5 ~130мВт→ΔT<1K; Phase 3 3Вт→ΔT~4.5K; sun load +15K; sun-shade рекоменд.) + backend critical-temp гілка. Канон: `02_05 §4а`.
+- **Стан:** Тепловий бюджет IP67 зроблено (Phase 1/2.5 ~130мВт→ΔT<1K; Phase 3 3Вт→ΔT~4.5K; sun load +15K домінує → sun-shade) + backend critical-temp гілка (`GatewayTelemetryLog#critical_fault?`, T<−20°C → ❄️ EwsAlert) ✅. Лишається hardware зимовий charge-protect (NTC/DS18B20 + MOSFET). Канон `02_05 §4а`.
 - [ ] 👤 Додати temperature sensor (NTC або DS18B20)
 - [ ] 👤 Реалізувати hardware charge protection при T < 0°C
 
-#### HW.17 — PEEK radome prototype (Деталь 4) — REVISED 2026-05-16
+#### HW.17 — PEEK radome prototype (Деталь 4)
 - **P1** · 👤 · ⚪ · → `02_01 §5.2`, `01_04 §5.5`
-- **Опис:** Деталь 4 (PEEK Crown / Капсула-Радом) — радіопрозорий купол ∅20–30 мм, який «насаджується» на зовнішню різьбу **Деталі 3 = Zone 3 = КАТОДНОГО ФЛАНЦЯ** (раніше документ помилково писав «Деталь 3 (Анод)» — критичний SSOT-bug, виправлено). Різьба або байонет + O-ring EPDM → IP68. Керамічна SMD-антена в ≥ 8 мм Z-clearance від Ti-фланця (`02_01 §5.3` revised — 2D ≥3мм, **3D ≥8мм** вертикально + overhang за периметр Ti). Anti-overgrowth shield: виступ ≥ 3 мм + R ≥ 5 мм + super-hydrophobic coating (Fluoropel PFC-1601V) — `01_04 §5.5`.
-- **Блокує:** Ceramic antenna protection, RF performance validation, Zero-Touch Assembly validation, long-term cathode O₂ access
+- **Стан:** Не розпочато — PEEK Radome (Деталь 4) ∅20–30мм на різьбі Zone 3 катод-фланця (НЕ анод): радіопрозорий купол + O-ring EPDM → IP68; керамічна антена ≥8мм Z-clearance + overhang за Ti-периметр (`02_01 §5.3`); anti-overgrowth shield виступ ≥3мм + R≥5мм + super-hydrophobic Fluoropel (`01_04 §5.5`). Блокує antenna protection, RF validation, Zero-Touch, cathode O₂-access. Канон `02_01 §5.2` / `01_04 §5.5`.
 - [ ] 👤 KiCad PCB layout (HW.9) → PEEK radome dimensions
 - [ ] 👤 Визначити тип кріплення: різьба на **Деталь 3 = Катод** (НЕ Анод!) vs байонет
 - [ ] 👤 Визначити матеріал O-ring (EPDM vs FKM) для ксилемного середовища
@@ -370,62 +356,45 @@
 
 #### HW.18 — Starlink DTC: ESP32-S3 vs SIM8200G-M2 WiFi co-processor
 - **P2** · 👤 · 🟡 · → `02_05 §Starlink DTC vs Mini`
-- **Опис:** Phase 3 (Starlink Mini terminal) потребує WiFi co-processor. Архітектурне рішення між ESP32-S3 та SIM8200G-M2 не прийнято
-- **Пріоритет:** Phase 3 only
-- ✅ Зроблено (🤖): decision memo + рекомендація **ESP32-S3** → `02_05` (HW.18).
+- **Стан:** Decision memo зроблено — рекомендація **ESP32-S3** (~$3, near-zero sleep) над SIM8200G-M2 (5G марнується в лісі, ~20× дорожчий) для WiFi-мосту STM32→Starlink Mini (Phase 3 only). Лишається confirm + 03_02 firmware-контракт + co-proc прошивка. Канон `02_05 §Starlink DTC` (memo HW.18).
 - [ ] 👤 Підтвердити рішення (рекоменд. ESP32-S3)
 - [ ] 🤖 Оновити 03_02 з рішенням
 - [ ] 🔗 Додати co-processor firmware до `firmware/`
 
 #### HW.19 — VOC-діагностика деградації конденсатора (ADS1220 + TPS22860)
 - **P2** · 👤 · 🟡 · → `02_03 §12.4.2`
-- **Опис:** Раз на добу вимірювати чисту VOC EBFC (при від'єднаному навантаженні) для розрізнення "дерево хворіє" vs "конденсатор деградує". Обидва стани проявляються як зростання delta_t. ADS1220 (24-bit ADC) + TPS22860 (load switch) для прецизійного duty-cycling вимірювання. Для TRL 6 достатньо вбудованого 12-біт ADC STM32
-- **Пріоритет:** TRL 8+ (після базової валідації в полі)
+- **Стан:** Концепт верифіковано (DCI-safe) — добова VOC EBFC розрізняє «дерево хворіє» vs «конденсатор деградує» (обидва ростять delta_t); корекція живе на **slashing-шарі** (`ContractHealthCheckService`), НЕ в Z-математиці (інакше server-Z≠device-Z → fraud-flag щопакета). Реалізація gated на firmware VOC-вимір + delivery-контракт. TRL 8+. Канон `02_03 §12.4.2`.
 - [ ] 🤖 Валідувати концепт на вбудованому 12-біт ADC (firmware: GPIO disconnect EDLC → measure VOC → reconnect)
 - [ ] 👤 Якщо 12-біт недостатньо — додати ADS1220 + TPS22860 до BOM
-- ✅ Зроблено (🤖 verify, 2026-05-29): DCI-safe дизайн зафіксовано → `02_03 §12.4.2`. Попереднє «корекція моделі Лоренца» **зламало б DCI** (server-Z ≠ device-Z, бо firmware VOC не має → fraud-flag на кожному пакеті). Корекція має жити на slashing-шарі, не в Z.
 - [ ] 🤖 Backend (gated): `voc_mv` колонка + VOC-корекція у `ContractHealthCheckService` (виключити hardware-confounded дерева зі slashing-підрахунку), **НЕ в `Attractor`**. Чекає firmware VOC-вимір + delivery-контракт.
 
 #### HW.20 — Buffer Cap: Tantalum → MLCC migration
 - **P2** · 👤 · 🟡 · → `02_03 §6`
-- **Опис:** Buffer Cap 100µF на лінії VOUT для LoRa TX peak. Рання специфікація вказувала танталовий конденсатор, але його струм витоку (1-10 мкА) подвоює/потроює E_sleep (1.5 мкА). Документація оновлена на MLCC X5R/X7R (виток ~десятки нА)
-- ✅ Зроблено: DC bias derating (~20% @3.3V/6.3V → ~80µF ефективна, достатньо для 100мс LoRa TX піку). Канон: `02_03 §6`.
-- [ ] 👤 Обрати конкретний part number: 100µF/6.3V X5R 1210 (напр. Murata GRM32ER60J107ME20)
-- [ ] 👤 Додати до KiCad BOM (HW.9)
+- **Стан:** Рішення зафіксовано — MLCC замість тантала (виток 1–10µA вбивав би sleep-бюджет 1.5µA); фінал = **25V X7R 1210** (НЕ 6.3V X5R: DC bias −75…85% при 6.3V знищує ємність), 47µF для +14 dBm Сценарію C (BOM поз.9 `02_01`). Канон `02_03 §6` (§6.1 derating).
+- [ ] 👤 внести фінальний part у KiCad BOM (HW.9)
 
 #### HW.21 — Hybrid energy R&D: TEG + Anchor stacking (post-TRL 6)
-- **P3** · 👤 · 🌿 · → `01_03 §5`
-- **Опис:** Future R&D для усунення зимового енергодефіциту без збільшення EDLC. Два **доповнювальні** (НЕ замінюючі) джерела: (a) TEG Bi₂Te₃ на стовбурі (~50–200 µW зимою при ΔT 15–25 K серцевина ↔ амбієнт), (b) послідовне з'єднання 3–4 анкерів (V_OC × 3–4 для кластерних/арктичних розгортань).
-- **Пріоритет:** TRL 7+ (post field validation Phase 2.5). Поточна одно-анкерна архітектура задовольняє BQ25570 cold-start 330 мВ.
-- **Не плутати з:** SolarBotanic «nano-leaves» — не інтегруємо без peer-reviewed per-node даних
+- **P3** · 👤 · 🌿 · → `01_03 §6`
+- **Стан:** Far-horizon (post-TRL 6) — два доповнювальні джерела проти зимового енергодефіциту: (a) TEG Bi₂Te₃ ~50–200 µW зимою (ΔT 15–25 K), (b) stacking 3–4 анкерів (V_OC ×3–4, для арктичних/кластерних). Одно-анкерна Gen 2.0 архітектура вже задовольняє BQ25570 cold-start 330 мВ → TRL 7+. NB: SolarBotanic «nano-leaves» не інтегруємо без peer-reviewed per-node даних. Канон `01_03 §6`.
 - [ ] 👤 TEG: вибір модуля Bi₂Te₃ (4×4 см), стендовий тест ΔT-V кривої на тестовому стовбурі
 - [ ] 👤 TEG: інтеграція з BQ25570 multi-input (можливість одночасного MPPT для EBFC + TEG)
 - [ ] 👤 Stacking: 3-анкерна тестова конфігурація на одному дереві з PEEK-ізоляцією (Zone 2)
 - [ ] 👤 Stacking: оцінка впливу на провіженінг (групова реєстрація DID) та Lorenz-аналітику (декомпозиція V_OC)
 - [ ] 🔗 Залежить від HW.13 (P-V крива EBFC) для правильного бюджетування доповнення
 
-#### HW.22 — Sterilization protocol (No EtO, Split-cycle + Aseptic, REVISED 2026-05-16)
+#### HW.22 — Sterilization protocol (No EtO, split-cycle, botanical-level)
 - **P1** · 👤 · ⚪ · → `01_04 §6`
-- **Опис:** Раніше — single-cycle terminal gamma 25 кГр в запакованому стані. **Виявлений архітектурний конфлікт:** PTFE-GDL мембрана (HW.25, Zone 3) зазнає chain scission при ≥10 кГр → крихкість, втрата bubble point → катод затоплюється першим дощем. Terminal gamma 25 кГр **неможлива** на готовому виробі з PTFE.
-- **Нова стратегія (Split-cycle + Aseptic Assembly, `01_04 §6.3`):**
-  - **ГІЛКА A — Ti-анкер з ферментами (без PTFE):** UV-C + 70% EtOH → low-dose gamma **15 кГр** (не 25) → SAL 10⁻⁶
-  - **ГІЛКА B — PTFE-GDL + O-ring (окремо):** autoclave 121°C / 15 psi АБО EtO (без ферментів — EtO дозволено)
-  - **ФІНАЛЬНА ЗБІРКА:** аcептична ламінація PTFE на Zone 3 у ISO Class 5 cleanroom; параметричний випуск за ISO 13408-1
-- **Блокує:** Перехід від stage 3 (лабораторний прототип) до Stage 4 (польові випробування).
-- [ ] 👤 ГІЛКА A: Тест активності ферментів **до та після** UV-C + 70% EtOH + **gamma 15 кГр** (не 25 кГр) — деградація ≤ 20%
-- [ ] 👤 ГІЛКА B: PTFE-GDL bubble-point test до та після autoclave 121°C / EtO — Δ ≤ 5% (інтегральність мікропор)
-- [ ] 👤 Фінальна збірка: ISO Class 5 cleanroom validation (particle counts, settle plates, finger dabs); bioburden ≤ 100 CFU перед F1
-- [ ] 👤 CV-вимірювання EBFC-струму до/після ПОВНОГО циклу (A + B + Final) — деградація ≤ 25%
-- [ ] 👤 Стерильність-тест USP <71>: TSB + FTM, 14 діб, відсутність росту фінального виробу
-- [ ] 👤 LAL-тест на ендотоксини USP <85>: ≤ 0.5 EU/мл
-- [ ] 👤 Обладнання: low-dose Co-60 (15 кГр) для ГІЛКИ A; autoclave або EtO chamber для ГІЛКИ B; ISO Class 5 LAF cabinet для аcептичної фінальної ламінації
-- [ ] 👤 Постачальник Co-60: Чорнобиль НДІ радіаційної медицини / Київ ІРОНЦ — підтвердити можливість low-dose 15 кГр (не стандартної 25)
+- **Стан:** Не розпочато — terminal gamma 25 кГр неможлива (PTFE-GDL chain scission ≥10 кГр → flooding), тому **split-cycle**: ГІЛКА A (Ti+ферменти) UV-C + 70% EtOH → low-dose gamma 15 кГр; ГІЛКА B (PTFE-GDL+O-ring) автоклав/EtO; фінальна ламінація у low-bioburden ламінарі. **Рівень — ботанічний, НЕ медичний** (ціль: знищити дереворуйнівні гриби + зберегти ферменти; ❌ ISO 5 / SAL 10⁻⁶ / LAL = overkill для дерева). Блокує Stage 3→4 (польові). Канон `01_04 §6` (§6.3 pipeline / §6.5 verification).
+- [ ] 👤 ГІЛКА A: тест активності ферментів до/після UV-C + 70% EtOH + gamma 15 кГр — деградація ≤ 20%
+- [ ] 👤 ГІЛКА B: PTFE-GDL bubble-point до/після автоклаву/EtO — Δ ≤ 5%
+- [ ] 👤 CV-вимір EBFC-струму до/після ПОВНОГО циклу (A+B+фінал) — деградація ≤ 25%
+- [ ] 👤 Анти-гниль тест (*Trichoderma*/*Phanerochaete*, 14 діб) — ботанічно релевантний замість USP <71>; + low-bioburden settle plates чистого ламінара (без ISO 5)
+- [ ] 👤 Обладнання: low-dose Co-60 (15 кГр) ГІЛКА A; автоклав/EtO ГІЛКА B; чистий ламінар (не ISO 5 LAF)
+- [ ] 👤 Постачальник Co-60: Чорнобиль НДІ радіаційної медицини / Київ ІРОНЦ — low-dose 15 кГр (не 25)
 
 #### HW.23 — HIP postprocess specification for SLM anode
 - **P0** · 👤 · ⚪ · → `01_02 §1.7`
-- **Опис:** SLM-друк створює залишкові термічні напруження та внутрішню металургійну пористість. Без HIP (Hot Isostatic Pressing) ці дефекти стануть зародками втомних тріщин при 20-річному циклічному навантаженні.
-- **Параметри:** 920°C ± 20°C / 100–150 МПа Ar / 2–4 год / контрольоване охолодження
-- **Блокує:** Втомну міцність, 20-річну довговічність, TRL 5
+- **Стан:** Не розпочато — HIP-постпроцес SLM-анода (920°C±20 / 100–150 МПа Ar / 2–4 год) закриває залишкові напруження + металургійну пористість (зародки втомних тріщин на 20-річному циклі). Блокує втомну міцність, довговічність (TRL 5). Канон `01_02 §1.7`.
 - [ ] 👤 Передати специфікацію HIP-постпроцесу на завод (Київ/Дніпро) разом зі специфікацією SLM
 - [ ] 👤 Перевірити наявність HIP-обладнання у заводу-кандидата (часто окремий підрядник)
 - [ ] 👤 SEM/EDS до та після HIP — підтвердити закриття внутрішніх мікропустот
@@ -433,7 +402,7 @@
 
 #### HW.24 — Staged validation gate (SLA → Ti-coin → full anchor)
 - **P0** · 👤 · ⚪ · → `01_01 §6.1`
-- **Опис:** Тризонний анкер — складна збірка. Передчасний перехід на DMLS-партію 100 шт. без верифікації базових принципів був методологічною помилкою. Цей блокер фіксує гейт: 100 анкерів замовляємо **тільки** після проходження двох попередніх етапів.
+- **Стан:** Не розпочато — гейт «100 DMLS-анкерів лише після Stage 1 (SLA form&fit) + Stage 2 (Ti-coin in-vitro біохімія)»; передчасна 100-партія = методологічна помилка. Канон `01_01 §6.1`.
 - [ ] 👤 **Stage 1 — SLA макети (5 шт):** друк прозорого фотополімеру (Form 3 або SLA-сервіс) для перевірки form & fit, ергономіки, Flush Mount step drilling, допусків press-fit «пластик-в-пластик»
 - [ ] 👤 **Stage 2 — Ti-coins (~15 шт, ⌀10–15 мм або 10×10×1 мм):** SLM-друк + EAAE (з обов'язковим dehydrogenation bake `01_02 §1.3 Крок 5b`) → **Gen 2.0 анодний стек** (одношаровий dgrFAD-GDH + Os polymer в geniпin-chitosan-CNC матриці поверх fMWCNT, `01_03 §2.1`) + **Gen 2.0 катодний стек** (Laccase + nCoCuCeZIF nanozyme гібрид DET, `01_03 §2.2`) + **Nafion-g-PSBMA анти-resin coating** → in vitro CV/EIS у синтетичному ксилемному соку (рецептура від біо-хабу ЧНУ, [`08_02`](08_02_Academic_Institutions_Registry)). 30-day stability gate. Chloride tolerance test (0.25 М NaCl). UCST winter-lock тест (-10°C → +25°C цикл). 💡 **Electrode-дизайн:** замовити з «вушком» (отвір/виступ на краю) для кріплення потенціостат-кліпси без пошкодження активної площі (A_electrode = 2 см²). In-silico predictions для порівняння — `40_validate_vs_experiment.py` готовий. (`01_03 §3.7`)
 - [ ] 👤 **Stage 3 — Full anchor (3–5 шт):** SLM+HIP анодних секцій, CNC PEEK-втулок, SLM/EBM катодних фланців, повний press-fit + EBFC у синтетичному соку
@@ -441,8 +410,7 @@
 
 #### HW.25 — PTFE-GDL membrane (Cathode)
 - **P1** · 👤 · ⚪ · → `01_04 §5`
-- **Опис:** Газодифузійний шар для катодного фланця (Zone 3) — пропускає атмосферний O₂, блокує краплі води. Без коректної специфікації катод або задихається (опір O₂), або затоплюється (flooding) при дощі/росі.
-- **Параметри:** e-PTFE або d-PTFE, розмір пор 0.2–1.0 µm, товщина 20–100 µm, крайовий кут > 110°
+- **Стан:** Не розпочато — PTFE-GDL мембрана катода Zone 3 (e/d-PTFE, пори 0.2–1.0 µm, товщ. 20–100 µm, CA >110°): пропускає O₂, блокує воду — інакше катод задихається або flooding. Канон `01_04 §5`.
 - [ ] 👤 Закупка зразків e-PTFE / d-PTFE (Gore-Tex industrial, Donaldson, або український постачальник)
 - [ ] 👤 Стендовий тест breakthrough pressure: H₂O column 30 см → 1 м (повинна витримати ≥ 1 м)
 - [ ] 👤 Електрохімічний тест: ORR-струм катода з PTFE-GDL vs без — порівняння продуктивності
@@ -451,11 +419,8 @@
 - [ ] 👤 Метод ламінації PTFE на катодний фланець (без клеїв — механічний обтиск по периметру)
 
 #### HW.26 — PEEK Cold-Flow Creep: Mechanical Lock (NEW 2026-05-16)
-- **P1** · 👤 · ⚪ · → `01_01 §4.3 BLOCKER-3`
-- **Опис:** PEEK як термопласт **повзе** під постійним hoop-stress press-fit на 5–10 років. Без mechanical lock через 10 років contact pressure падає на 60% → втрата герметичності O-ring + ризик вириву Zone 3 при штормі. Mandatory complementary fix до §4.2 ΔCTE розрахунку натягу.
-- **Параметри:** Annular barbs (трикутні, h=0.25-0.4mm, α=30°/β=70°) на Zone 1 та Zone 3 контактних поверхнях + DIN 471 Ti retaining ring у канавках ∅0.8×0.6mm + hex tolerance ≤ 0.05mm radial. Press-fit при T = 150°C (>T_g PEEK 143°C) для barb engagement.
-- **Cost impact:** ~$0.30/анкер (negligible vs $15-18 base DMLS cost)
-- **Блокує:** Long-term reliability (20+ років), TRL 7→8 gate
+- **P1** · 👤 · ⚪ · → `01_01 §4.3`
+- **Стан:** Не розпочато — mechanical lock проти PEEK cold-flow creep (barbs h=0.25–0.4mm α30°/β70° + DIN 471 Ti retaining ring ∅0.8×0.6mm + hex ≤0.05mm; press-fit 150°C >T_g); без нього −60% contact pressure за 10р → втрата O-ring seal / вирив Zone 3. ~$0.30/анкер, комплементарний до §4.2 ΔCTE. Блокує 20+ річну надійність (TRL 7→8). Канон `01_01 §4.3`.
 - [ ] 👤 Update nTop CAD-моделі: додати annular barbs на циліндричних частинах Zone 1 та Zone 3
 - [ ] 👤 Update CNC-чертежі: retaining ring grooves на anchor end Zone 1 + flange end Zone 3
 - [ ] 👤 Закупка DIN 471 internal retaining rings Ti grade 2 (або 316SS) у відповідних розмірах
@@ -465,10 +430,7 @@
 
 #### HW.27 — Dehydrogenation Bake: Hydrogen Embrittlement Mitigation (NEW 2026-05-16)
 - **P1** · 👤 · ⚪ · → `01_02 §1.3`
-- **Опис:** EAAE (Крок 4) генерує атомарний H через реакції Ti+HCl/H₂SO₄; ультразвукова кавітація прискорює дифузію H у кристалічну ґратку Ti. Без вакуумного відпалу між промивкою (Крок 5) та пасивацією (Крок 6) поверхневий шар TPMS-гіроїда стає brittle (TiH₂) на глибину 5–50 µm → втомне руйнування при першому ж шторм-навантаженні.
-- **Параметри:** Вакуумна піч 250°C ± 25°C, 10⁻³ mbar, 3 год (range: 200–300°C / 2–4 год). Обов'язково within 2 hours of rinse (H мігрує глибше при кімнатній T).
-- **Контроль:** LECO RH404 vacuum hot extraction → H content < 100 ppm (ASTM B348 grade 5 ліміт 150 ppm).
-- **Блокує:** Втомну міцність TPMS-гіроїда, заявлений термін служби 20+ років, TRL 4→5
+- **Стан:** Не розпочато — вакуумний dehydrogenation bake (250°C±25 / 10⁻³ mbar / 3 год, within 2h of rinse) після EAAE: без нього brittle TiH₂ 5–50 µm → втомне руйнування. Контроль LECO RH404 H<100 ppm (ASTM B348 ліміт 150). Блокує втомну міцність гіроїда, 20+ років (TRL 4→5). Канон `01_02 §1.3` (Крок 5b) / §1.3a-C.
 - [ ] 👤 Передати специфікацію Крок 5b заводу-підряднику (Київ/Дніпро) разом із протоколом EAAE
 - [ ] 👤 Перевірити наявність вакуумної печі 200–300°C у заводу-кандидата (або стороннього subcontractor)
 - [ ] 👤 LECO RH404 hot extraction analysis на тестовому купоні з кожної партії
@@ -477,10 +439,7 @@
 
 #### HW.28 — Anti-Overgrowth Shield для Zone 3 (NEW 2026-05-16)
 - **P2** · 👤 · ⚪ · → `01_04 §5.5`
-- **Опис:** Поправка Фази 4 ксилемоінтеграції — анкер **НЕ повинен** повністю поглинатися стовбуром. Лише Zone 1 (анод) інтегрується; Zone 3 (катод) має залишатися постійно експонованим атмосфері для ORR (Laccase + AuNPs + O₂). Без shield через 3–5+ років нова кора накриває PTFE-GDL → дифузія O₂ зупиняється → EBFC мертва за 2–3 додаткових роки.
-- **Три захисти (complementary):** (A) виступаючий PEEK Radome conus ≥ 3 мм + R заокруглення ≥ 5 мм; (B) super-hydrophobic fluoropolymer coating (CA > 150°, Fluoropel PFC-1601V); (C) periodic forester maintenance every 5–7 років (мікрорізець для зчищення приростаючої тканини).
-- **Cross-ref:** Інтегровано у HW.17 (PEEK radome prototype) + OPEX додано у `07_02`
-- **Блокує:** 20-річний термін служби EBFC, OPEX-розрахунок (`07_02`)
+- **Стан:** Не розпочато — anti-overgrowth shield тримає Zone 3 катод відкритим атмосфері (ORR Laccase+ZIF-nanozyme): без нього за 3–5р кора накриває PTFE-GDL → O₂-дифузія стоп → EBFC мертва. Три захисти: (A) виступ PEEK Radome ≥3мм + R≥5мм, (B) super-hydrophobic coating (CA>150°, Fluoropel) або Cu-сплав, (C) forester maintenance 5–7р. Інтегровано у HW.17; OPEX → `07_02`. Канон `01_04 §5.5`.
 - [ ] 👤 Update PEEK Radome CAD з виступаючим конусом — у HW.17
 - [ ] 👤 Закупка/тест super-hydrophobic coating (Fluoropel PFC-1601V або аналог)
 - [ ] 👤 Field protocol для forester visit: процедура зачистки приростаючої тканини без traumatic surgery
@@ -489,16 +448,14 @@
 
 #### HW.29 — Board-to-Board Connector pair: Power Deck ↔ RF Deck (NEW 2026-05-16)
 - **P1** · 👤 · ⚪ · → `02_01 §3.1`, `§5.3`
-- **Опис:** Multi-deck PCB архітектура (Power Deck + RF Deck, standoff 8–10 мм) була специфікована у §5.3 без відповідного компонента у BOM. Без B2B-конектора RF Deck не отримує живлення 3V3 (Pogo Pins зайняті VIN_DC+GND). Тепер BOM включає Samtec FTSH header + CLT socket (1.27 мм pitch SMD, 8–10 мм stack) ~$0.85/пара.
-- **Альтернатива (дорожча):** rigid-flex PCB замість двох плат + B2B (~+$1.50, але усуває механічну точку відмови).
+- **Стан:** Не розпочато — B2B-конектор Power Deck ↔ RF Deck (Samtec FTSH header + CLT socket, 1.27мм pitch SMD, 8–10мм stack, ~$0.85/пара): без нього RF Deck не отримує 3V3 (Pogo зайняті VIN_DC+GND). Альтернатива — rigid-flex (~+$1.50, усуває механічну точку відмови). Канон `02_01 §5.3` (+ BOM поз.12 §3.1).
 - [ ] 👤 KiCad: place B2B footprints на обидві деки + перевірка signal integrity для 6-8 сигналів (3V3, GND, VSTOR_sense, EBFC_sense, piezo_EXTI, BQ25570 EN)
 - [ ] 👤 Виміряти insertion loss + height variation на 5 зразках першої партії
 - [ ] 👤 Pre-fabrication sanity check vs `HW.8.7` (B2B stack height впливає на Z-tolerance envelope)
 
 #### HW.30 — SMD Piezo + Acoustic Pad (Zero-Touch Wake) (NEW 2026-05-16)
 - **P2** · 👤 · ⚪ · → `02_01 §6`
-- **Опис:** Раніше — клеєний ∅27 мм через-отворний п'єзодиск з дротами до GPIO. **Порушення Zero-Touch §5.2:** клеєння + дроти ≠ робот pick-and-place. Pogo Pins вже зайняті VIN_DC+GND.
-- **Нове рішення:** SMD-piezo (Murata 7BB-15-6L0 / TDK B-Series / Mallory MSR205P) на нижній стороні Power Deck + Bergquist Sil-Pad 1500ST (0.5–1.0 мм, Z_acoustic ≈ 1.5 МRayl ~ Ti) як coupling до Ti Zone 3. Сигнал через B2B (HW.29) до RF Deck → BAT54S → EXTI GPIO. Усе SMD; робот installs everything.
+- **Стан:** Не розпочато — SMD-piezo (Murata 7BB-15-6L0 / TDK / Mallory) на нижній стороні Power Deck + Bergquist Sil-Pad 1500ST acoustic coupling до Ti Zone 3 → сигнал через B2B (HW.29) → BAT54S → EXTI; усе SMD (стара клеєна ∅27мм через-отв. з дротами порушувала Zero-Touch §5.2). Канон `02_01 §6` (+ BOM поз.5 §3.1).
 - [ ] 👤 Вибрати SMD-piezo з 3 кандидатів (Murata/TDK/Mallory), компроміс sensitivity vs пасивний voltage swing на резонансі ~4 кГц
 - [ ] 👤 Acoustic coupling test: SMD-piezo + Sil-Pad + Ti-coin → подаючи 16 кГц tone через анкер → виміряти voltage spike на p'єзо vs стара ∅27 мм через-отв. архітектура
 - [ ] 👤 Verify EXTI wake-on-vibration latency vs стара через-отв. baseline (target < 5 мс)
@@ -507,7 +464,8 @@
 
 #### HW.31 — Queen Antenna Split (868 LoRa tuned ≠ dual-band)
 - **P0** · 👤 · 🟡 · → `02_05 §7`
-- ✅ Рознесено в каноні: поз.11 wideband LTE-M/NB-IoT (700–2700 МГц, Kyivstar B1/B3/B7/B8/B20, опц. LTE+GNSS combo) · поз.12 LoRa 868 **tuned** 5 dBi fiberglass omni (OD8-868/ALL.4101) — окремі RF-порти SX1262 vs SIM7070G; dual-band SMA відхилено (VSWR>2.5 @868 → −3-5 дБ EIRP). · [ ] 👤 freeze поз.11/12 у BOM Королеви при 02_05 BOM freeze
+- **Стан:** Рознесено в каноні — поз.11 wideband LTE-M/NB-IoT (700–2700 МГц, Kyivstar B1/B3/B7/B8/B20, опц. LTE+GNSS) · поз.12 LoRa 868 **tuned** 5 dBi fiberglass omni (OD8-868/ALL.4101); окремі RF-порти SX1262 vs SIM7070G, dual-band SMA відхилено (VSWR>2.5 @868 → −3-5 дБ EIRP). Канон `02_05 §7`.
+- [ ] 👤 freeze поз.11/12 у BOM Королеви при 02_05 BOM freeze
 
 ## §03 · Firmware
 
@@ -701,23 +659,28 @@
 
 #### E.65 — `piezo_voltage_mv`: фантомний продакшн-шлях (сейсміка)
 - **P3** · 👤 · ⚪ · → [`04_01 §3`](04_01_Data_Models_and_Entities)
-- Колонка в усіх партиціях + btree-індекс `idx_telemetry_logs_piezo_created` + скоуп `seismic_activity (> 1500)` + рядок у `04_01` — але жоден wire-формат (21B/CCM) не несе piezo і жоден код не пише колонку → скоуп вічно порожній, індекс індексує NULL-и. П'єзо в залізі реальне ([`02_01 §3`](02_01_Hardware_Architecture_and_BOM) BOM), але його роль — акустичний тригер TinyML (audio path), не окреме mV-поле телеметрії. · [ ] 👤 рішення: reserved-під-майбутній-сенсорний-фрейм (тоді лишити + чесна примітка) vs прибрати скоуп+індекс+колонку до появи реального wire-поля
+- **Стан:** Не розпочато — `piezo_voltage_mv` фантомна: колонка (всі партиції, `structure.sql`) + btree-індекс `idx_telemetry_logs_piezo_created` + скоуп `seismic_activity(>1500)` (`telemetry_log.rb`) існують, але жоден wire-формат (21B/CCM) не несе piezo і жоден код не пише колонку → скоуп вічно порожній, індекс на NULL-ах. П'єзо в залізі реальне ([`02_01 §3`](02_01_Hardware_Architecture_and_BOM)), але роль — акустичний тригер TinyML, не mV-поле. Канон [`04_01 §3`](04_01_Data_Models_and_Entities).
+- [ ] 👤 рішення: reserved-під-майбутній-сенсорний-фрейм (лишити + чесна примітка) vs прибрати скоуп+індекс+колонку до появи реального wire-поля
 
 #### S6.1 — Redis SPOF для M2M автентифікації
 - **P1** · 👤 · 🟢 · → `04_03`
-- ✅ graceful degradation (Redis down → DB-backed nonce, TTL 10хв) + тести. · [ ] 👤 верифікувати Upstash multi-zone replication у production
+- **Стан:** Graceful degradation реалізовано — Redis down → DB-backed nonce (Solid Cache, TTL 10хв), шлюзи не отримують 503 (`m2m_auth_controller` [S6.1] + spec). Канон `04_03` (replay-nonce M2M).
+- [ ] 👤 верифікувати Upstash multi-zone replication у production
 
 #### S6.10 — MaintenanceRecord — лише лог
 - **P3** · 🤖 · 🔗 · → `04_02 §Forester Guild`
-- ✅ архітектурний дизайн task-assignment (bounty, scoring, `FOR UPDATE NOWAIT`, GPS/EXIF/IPFS→USDC, anti-Sybil). · [ ] 🔗 зв'язати з Forester Guild PoPhW (E.20)
+- **Стан:** Архітектурний дизайн готовий — task-assignment matching ranger↔bounty (scoring, `FOR UPDATE NOWAIT`, GPS/EXIF/IPFS→USDC, anti-Sybil). Заблоковано на Forester Guild PoPhW (E.20). Канон `04_02 §Forester Guild`.
+- [ ] 🔗 зв'язати з Forester Guild PoPhW (E.20)
 
 #### S6.14 — peaq_signing_key: відсутня rotation policy
 - **P2** · 👤 · 🟡 · → `04_02 §S6.14`, `06_04 §5.4`
-- ✅ rotation policy (dual-key 72h, 90д) + emergency revocation runbook. · [ ] 👤 vault-store production `peaq_signing_key`
+- **Стан:** Rotation policy готова — dual-key grace 72h + планова ротація 90д + emergency revocation runbook. Лишається vault-store production-ключа. Канон `04_02 §S6.14`, `06_04 §5.4`.
+- [ ] 👤 vault-store production `peaq_signing_key`
 
 #### S6.20 — Два воркери без cron у `config/sidekiq.yml` (doc-ahead-of-code)
 - **P2** · 👤 · ⚪ · → [`04_02 §11`](04_02_Business_Logic_and_Services)
-- [`04_02 §11`](04_02_Business_Logic_and_Services) описує два воркери як cron-driven, але запису в `config/sidekiq.yml` немає → жоден шлях їх не кличе: (1) **`ClusterEntropyAnalyzerWorker`** — `silkennet_cluster_entropy_score` gauge ніколи не оновлюється → `entropy_anomaly`-алерти не спрацьовують; потрібен orchestrator-воркер (`Cluster.find_each` → `perform_async(cluster_id)`). (2) **`InsurancePayoutWorker`** — `:triggered`-страховки залипають назавжди (якщо `Dclimate::VerificationService` enqueue впав / 10 retry вичерпались) → кошти не доходять до постраждалої org; потрібен sweep-воркер по `ParametricInsurance.status_triggered`. · [ ] 👤 додати cron/orchestrator для обох (або, якщо trigger лишається ручним, прибрати «cron»-формулювання з §11)
+- **Стан:** Не розпочато (doc-ahead-of-code) — `04_02 §11` описує два воркери як cron-driven, але обох немає в `config/sidekiq.yml` (verified): (1) **`ClusterEntropyAnalyzerWorker`** — `silkennet_cluster_entropy_score` gauge ніколи не оновлюється → `entropy_anomaly`-алерти мертві (потрібен orchestrator `Cluster.find_each → perform_async`); (2) **`InsurancePayoutWorker`** — `:triggered`-страховки залипають назавжди (якщо `Dclimate::VerificationService` enqueue впав) → кошти не доходять (потрібен sweep по `ParametricInsurance.status_triggered`). Канон [`04_02 §11`](04_02_Business_Logic_and_Services).
+- [ ] 👤 додати cron/orchestrator для обох (або, якщо trigger ручний, прибрати «cron»-формулювання з §11)
 
 #### TEST.1 — Test coverage: RSpec gate raised; Solidity/firmware tracked
 - **P2** · 🤖 · 🟢 · → `04_06 §B.1`
@@ -731,15 +694,18 @@
 
 #### SLASH-1 — Slashing cause_classification gate (financial-safety) 🔴
 - **P0** · 🤖+👤 · 🟡 · → `05_05 §3/§6` (divergence `04_02 §11`)
-- ✅ supporting-механіка coded + RSpec, але **INERT** (gate `SystemParameter :slash_cause_uplift_enabled`, default off → жива поведінка = baseline-лінійна): convex §3 slash-крива (`#calculate_slash_ratio`, GAMMA/PF_MAX DAO-governed) · blackout → Field Audit no-burn (`#flag_data_blackout!`) · comms-loss de-correlation `max()`-не-сума (`#combine_penalty_factor`). Канон [`05_05 §3/§6`](05_05_Slashing_and_Risk_Policy). 🔴 **формальний A/B/C `cause_classification`-gate (namesake) ще НЕ в коді** + uplift не активований. · [ ] 👤 DAO/founder перед mainnet: A/B/C cause_classification + активація uplift + tree-side `streamr_undelivered` сигнал (guarded→0) + repeat-offence вага (BIZ.13 operator-bond, `05_05 §3.1`)
+- **Стан:** Supporting-механіка coded + RSpec, але **INERT** (gate `SystemParameter :slash_cause_uplift_enabled` off → жива поведінка baseline-лінійна): convex §3 slash-крива `#calculate_slash_ratio` · blackout→Field-Audit no-burn `#flag_data_blackout!` · comms-loss de-correlation `#combine_penalty_factor` (`max()`-не-сума). 🔴 формальний A/B/C `cause_classification`-gate (namesake) ще НЕ в коді + uplift не активований. Канон [`05_05 §3/§6`](05_05_Slashing_and_Risk_Policy).
+- [ ] 👤 DAO/founder перед mainnet: A/B/C cause_classification + активація uplift + tree-side `streamr_undelivered` сигнал (guarded→0) + repeat-offence вага (BIZ.13 operator-bond, `05_05 §3.1`)
 
 #### S3.2 — dClimate Real API verification
 - **P1** · 👤 · 🟢 · → `05_01`
-- ✅ `Dclimate::VerificationService` (NASA FIRMS, FRP≥10MW, cloud fallback). · [ ] 👤 верифікувати з реальним API key у staging + e2e `DclimateVerificationWorker`
+- **Стан:** Реалізовано — `Dclimate::VerificationService` (NASA FIRMS, FRP≥10MW, cloud fallback) + `DclimateVerificationWorker`. Лишається verify з реальним API key у staging. Канон `05_01`.
+- [ ] 👤 верифікувати з реальним API key у staging + e2e `DclimateVerificationWorker`
 
 #### S3.5 — Subgraph contract address
 - **P1** · 👤 · 🟢 · → `05_03`
-- SFC events (ForestMinted, GovernanceSlashed) у subgraph; адреса = placeholder. Zero-address fail-fast guard `subgraph/validate_addresses.sh` ✅ (раніше E.45). · [ ] 👤 замінити `0x0000…` на реальну SFC-адресу у `subgraph.yaml` (після контракт-деплою)
+- **Стан:** SFC events (ForestMinted, GovernanceSlashed) у subgraph + zero-address fail-fast guard `subgraph/validate_addresses.sh` ✅ (раніше E.45); SFC-адреса = placeholder до mainnet-деплою. Канон `05_03`.
+- [ ] 👤 замінити `0x0000…` на реальну SFC-адресу у `subgraph.yaml` (після контракт-деплою)
 
 #### BIZ.13 — Slashing principal-agent: investor capital vs operator-bond
 - **P2** · 🤖+👤 · 🟡 · → `05_05 §3.1`, `05_03 §Slashing`, `04_02`
@@ -749,7 +715,8 @@
 
 #### E.60 — Merkle CID-witness: Polygon ↔ Filecoin integrity bridge
 - **P1** · 🤖 · 🟢 · → `05_02 §E.60`
-- ✅ (2026-06-03) `Filecoin::CidGenerator` (детермін. CIDv1 raw+sha2-256→base32, golden-vector) + content-CID guard у потоці архівації AuditLog: `ArchiveService` вбудовує самоописовий `content_cid`, `VerificationService` fail-fast при розбіжності (локально vs віддалено) → детект ex-post swap. Закриває archive-swap gap для audit-архіву. · [ ] 🤖 follow-on: per-tree Merkle-witness для телеметрія-батчу (leaf_cid→`archive_root`→`mint(bytes32)`) — потребує `MerkleTree` + колонок на партиційованому `TelemetryLog` (міграція) + Solidity; worker-guard з `manual_review` саме в цьому батч-потоці. Канон `05_02 §E.60`
+- **Стан:** Leaf-рівень закрито (2026-06-03) — `Filecoin::CidGenerator` (детермін. CIDv1 raw+sha2-256→base32, golden-vector) + content-CID guard: `ArchiveService` вбудовує самоописовий `content_cid`, `VerificationService` fail-fast при розбіжності → детект ex-post archive-swap. Канон `05_02 §E.60`.
+- [ ] 🤖 follow-on (deferred): per-tree Merkle-witness телеметрія-батчу (leaf_cid→`archive_root`→`mint(bytes32)`) — потребує `MerkleTree` + колонки на партиційованому `TelemetryLog` (міграція) + Solidity; worker-guard з `manual_review` у цьому батч-потоці
 
 #### E.63 — метаболічний сигнал: розв'язано від хаосу (Option A) [2026-06-08]
 - **P1** · 🤖+👤 · 🟡 · → `05_02`
@@ -769,11 +736,13 @@
 
 #### S1.1 — GitHub Secrets заповнення
 - **P0** · 👤 · 🟢 · → `06_04`
-- ✅ checklist + інвентаризація 4 місць секретів. · [ ] 👤 заповнити GitHub repository secrets (12 крит.: `GCP_SA_KEY`, `DATABASE_PASSWORD`, `SSH_PRIVATE_KEY`…) → верифікувати CI
+- **Стан:** Checklist + інвентаризація 4 місць секретів ✅. Лишається заповнити GitHub repo secrets. Канон `06_04`.
+- [ ] 👤 заповнити GitHub repository secrets (12 крит.: `GCP_SA_KEY`, `DATABASE_PASSWORD`, `SSH_PRIVATE_KEY`…) → верифікувати CI
 
 #### S1.5 — Kamal IP placeholders
 - **P2** · 👤 · ⚪ · → `06_01`
-- `192.168.0.1` / `<CANOPY_SERVER_IP>` плейсхолдери в Kamal config. · [ ] 👤 підставити реальні IP після `terraform apply` → верифікувати deploy
+- **Стан:** Не розпочато — `192.168.0.1` / `<CANOPY_SERVER_IP>` плейсхолдери в Kamal config; підставити реальні IP після `terraform apply`. Канон `06_01`.
+- [ ] 👤 підставити реальні IP після `terraform apply` → верифікувати deploy
 
 #### S2.1 — Верифікація метрик після deploy
 - **P0** · 👤 · ⚪ · → `06_03`
@@ -797,7 +766,8 @@
 
 #### INF.3 — TLS termination
 - **P2** · 👤 · ⚪ · → `06_02 §TLS термінація`
-- SDL відкриває 80/443/CoAP-UDP 5683, але TLS termination не налаштовано (browsers block WS HTTPS→HTTP). · [ ] 👤 налаштувати TLS (Akash ingress або Cloudflare)
+- **Стан:** Не розпочато — SDL відкриває 80/443/CoAP-UDP 5683, але TLS termination не налаштовано (browsers block WS HTTPS→HTTP). Канон `06_02 §TLS термінація`.
+- [ ] 👤 налаштувати TLS (Akash ingress або Cloudflare)
 
 #### INF.6 — CoAP UDP smoke test через Ingress Anchor (post-deploy gate)
 - **P1** · 🤖+👤 · 🟢 · → `06_01`, `06_02`, `06_08 §1.2`
@@ -813,15 +783,18 @@
 
 #### S4.3 — Akash SDL secrets
 - **P3** · 👤 · ⚪ · → `06_02`
-- `REQUIRED_SECRET_NOT_SET` для 4 крит. змінних. · [ ] 👤 заповнити в `deploy/akash/deploy.yaml` → верифікувати startup
+- **Стан:** Не розпочато — `REQUIRED_SECRET_NOT_SET` для 4 крит. змінних Akash SDL. Канон `06_02`.
+- [ ] 👤 заповнити в `deploy/akash/deploy.yaml` → верифікувати startup
 
 #### S5.2 — RELEASE_VERSION ENV для Sentry
 - **P2** · 👤 · 🟢 · → `06_03`
-- ✅ `RELEASE_VERSION` у deploy configs. · [ ] 👤 верифікувати Sentry release tracking
+- **Стан:** `RELEASE_VERSION` у deploy configs ✅. Лишається verify Sentry release tracking. Канон `06_03`.
+- [ ] 👤 верифікувати Sentry release tracking
 
 #### S5.6 — GCS bucket для Terraform state (chicken-and-egg)
 - **P3** · 👤 · ⚪ · → `06_02 §GCS bucket`
-- GCS bucket для remote TF state — вручну перед `terraform init`. · [ ] 👤 `gsutil mb` → верифікувати `terraform init`
+- **Стан:** Не розпочато — GCS bucket для remote TF state створюється вручну перед `terraform init` (chicken-and-egg). Канон `06_02 §GCS bucket`.
+- [ ] 👤 `gsutil mb` → верифікувати `terraform init`
 
 #### S6.18 — Rails web security hardening (§8 audit)
 - **P1** · 👤 · 🟢 · → `06_04 §2.1`
@@ -831,7 +804,8 @@
 
 #### PUMA-IPV6-1 — Верифікація IPv6 bind після першого Kamal-деплою
 - **P1** · 👤 · ⚪ · → `06_05`
-- Puma 8 bind `[::]:3000` dual-stack; Thruster → `127.0.0.1:3000`. · [ ] 👤 після canopy deploy: `ss -tlnp\|grep 3000` (`tcp6 [::]:3000`) + `curl` v4/v6 `/up` → задокументувати у `06_05`
+- **Стан:** Не розпочато — Puma 8 bind `[::]:3000` dual-stack, Thruster → `127.0.0.1:3000`; верифікувати IPv6 bind після першого Kamal-деплою. Канон `06_05`.
+- [ ] 👤 після canopy deploy: `ss -tlnp\|grep 3000` (`tcp6 [::]:3000`) + `curl` v4/v6 `/up` → задокументувати у `06_05`
 
 #### DR.1 — Disaster Recovery drill + master-key backup
 - **P1** · 👤 · 🟢 · → `06_06`
@@ -841,13 +815,13 @@
 
 #### ARCH.35 — Queen Flash Ring Buffer (W25Q32 overflow tier)
 - **P1** · 👤 · 🟢 · → `06_08 §1.2`, `02_05 §2.1`
-- CIFO 50-slot RAM cache переповнюється ~30 хв @100 Soldiers/Queen → SPI NOR W25Q32JV (4 МБ, ~$0.50, SOIC-8) як overflow tier; sector-based ring (192 слоти/сектор ≈ 197k слотів); drain Flash-first→RAM. Implementation Anchor resilience-policy на верхньому краю scaling.
-- **✅ 🤖 драйвер + gated Queen-глю зашито (2026-06-11f):** `firmware/common/flash_ring.{h,c}` — sector-ring з **in-band заголовками** `[magic|seq]` + NOR-бітмапи used/consumed (ADR: замінили ескізні RTC-покажчики — ті гинуть з VBAT і розходяться зі вмістом флешу; mount-scan відновлює head/tail/count після будь-якого знеструмлення, Queen DR не витрачаються); слот = 21-байтний wire-запис батча (бітове дзеркало пакувальника); power-cut-інваріанти: дані→used-біт, сирота tombstone'иться, consume лише після send-success → **at-least-once** (дубль можливий, втрата — ні). Host-тести `test_flash_ring.c` (NOR-мок 1→0 + fault-injection: roundtrip · remount-recovery · wrap-drop durable · consume across sectors · 3 power-cut сценарії) — тест одразу зловив NOR-діру дизайну (перезапис сироти AND-ить байти). Queen-глю (gated `ARCH35_RING_ENABLED 0`): SPI W25Q32 cmd-set (PP page-aware) + спіл евікшнів і провалених flush'ів + drain-refill у CIFO (`is_active=2`) з consume після наступного send-success. Канон: `02_05 §2.1` (дім дизайну) + `06_08 §1.2` L1.
+- **Стан:** CIFO 50-slot RAM cache переповнюється ~30 хв @100 Soldiers/Queen → SPI NOR W25Q32JV (4 МБ, ~$0.50) overflow tier: sector-ring (~197k слотів) з in-band заголовками + used/consumed бітмапи (mount-scan recovery, 0 RTC DR), at-least-once power-cut-safe. Драйвер `firmware/common/flash_ring.{h,c}` host-tested ✅; Queen-глю зашито gated `ARCH35_RING_ENABLED 0`; residual = board-freeze + bench. Канон `02_05 §2.1` (дизайн) / `06_08 §1.2` L1.
 - [ ] 🔗 W25Q32 розводка (SPI + CS-пін, board-freeze `.ioc`) + bench SPI-глю → фліп `ARCH35_RING_ENABLED 1`
 
 #### ARCH.34 — Queen-side LoRaWAN Helium SOS fallback
 - **P2** · 🤖 · ⚪ · → `06_08 §1.2`, `02_05 §6.1`
-- Helium fallback перенесено Soldier→Queen (STM32WLE5JC flash/RAM/topology несумісний). Queen: LoRaMac-node stack + OTAA join state + FCntUp persist; SOS-маяк ~12 байт (НЕ телеметрія кластера — SF12 EU868 ~51B cap) → Helium hotspot → LNS → Rails `POST /telemetry/helium`. Soldier лишається raw LoRa P2P AES-128. Implementation Anchor L3; без нього L3 fallback архітектурно неможливий. · [ ] 🔗 Queen `queen_helium_lorawan_uplink()`
+- **Стан:** Не розпочато — Helium SOS fallback перенесено Soldier→Queen (STM32WLE5JC flash/RAM/topology несумісний): Queen LoRaMac-node + OTAA join + FCntUp persist; SOS-маяк ~12 байт (НЕ телеметрія — SF12 EU868 ~51B cap) → Helium hotspot → LNS → Rails `POST /telemetry/helium`; Soldier лишається raw LoRa P2P AES-128. Implementation Anchor L3. Канон `02_05 §6.1` / `06_08 §1.2`.
+- [ ] 🔗 Queen `queen_helium_lorawan_uplink()`
 
 ## §07 · Юридичні / Бізнес
 
@@ -1092,28 +1066,12 @@
 | DOC-T.16 | **bare-§ після whole-doc-лінка** — форма `[NN_NN](Doc) §X` (канон = `[NN_NN §X](Doc)`, `00_06 §1`); **gate-TOLERATED**: ні `bare_section_ref` (лише code-span поза лінком), ні `crossref_label_form` (лише мітка href) його не ловлять. Campaign-wide — 13 лише в Module 01. | `docs/**` | NEW guard `section_ref_after_doclink` + 1-shot all-module normalize sweep (як crossref-кампанія R1–R3), **НЕ** piecemeal per-module | 🟡 Approved (founder 2026-06-13) |
 | DOC-T.17 | **Volatile Ruby `*.rb:N`/`*.rake:N` line-refs** — той самий drift-клас, що DOC-T.15 (`.c/.h`), але регекс `\.[ch]:\d+` його не ловив → накопичувалися нечуто (`*.rb:N` указує на ХИБНИЙ рядок коли файл росте). **РЕЗОЛВНУТО 2026-06-13:** `SOURCE_LINE_REF_RE` розширено на alternation `\.(?:[ch]\|rb\|rake):\d+`; sweep усіх 10 рефів (7 доків: 03_03/04_02/04_04/05_02/06_02×2/06_03×2/07_01×2) → лишено file/class (кожен поряд уже цитує symbol/ENV/worker), усі 10 файлів верифіковано як наявні; +2 спеки. Guard **HARD** (`00_06 §3`). | `docs/**` + `.github/**` | done; guard HARD тримає лінію | ✅ Resolved 2026-06-13 |
 | DOC-T.18 | **Tracker parser моделює STAGE окремо від WHO** (post WHO+STAGE meta-sweep `9625297`): `EXECUTORS` мапив `🟡`/`🔗` як `:blocked` executor — конфлація who-with-status. | `lib/tracker/dashboard.rb`, `spec/lib/tracker/dashboard_spec.rb`, `00_06 §3` | ✅ done (`df12483`): `EXECUTORS`=WHO-only `{🤖,👤}` · `STAGES`/`Item.stage` · parse STAGE з meta-line · conformance вимагає `WHO·STAGE` (138/138 pass) · render «Заблоковано»=STAGE `🔗`; +specs (45/0), `00_06 §3` | ✅ Resolved 2026-06-14 |
-| DOC-T.19 | **Universal `**Стан:**` form-sweep + run-on guard HARD + verdict-lead guard** (founder AskUser 2026-06-14): кожен 00_07-пункт веде з `**Стан:**` (не «✅ X»/prose/bare-checkbox-лід — однорідність). **DONE (`05b37db`→`7ac3bfb`):** §00/§01-02-named(HW.32/HW.5)/§07/§08 + SE050-MIGRATION/TEST.1/BIZ.13 swept (deep, verify-canon by READING канону §00_05/§02_01/§01_03/§03_05/§04_06/§07/§08) → **inline run-on 19→0** → `inline_residual_runon` flipped **HARD**; NEW guard `verdict_lead_violations` доданий **ADVISORY**; UNI.18 STAGE ⚪→🟡 drift-fix; Стан-лід 40→90/138. | `docs/00_07`, `lib/tracker/dashboard.rb`, `spec/lib/tracker/dashboard_spec.rb`, `00_06 §3` | sweep решти ~48 non-Стан лідів (§01-02 HW.* · §03 firmware · §03/§05 SEC.* · §04/§05/§06 S*/INF*/E.* · DOC-T) → Стан-лід → **flip verdict-lead guard HARD** | 🟡 In progress (2026-06-14) |
+| DOC-T.19 | **Universal `**Стан:**` form-sweep + обидва guards HARD** (founder AskUser 2026-06-14): кожен 00_07-пункт веде з `**Стан:**` (не «✅ X»/prose/bare-checkbox-лід — однорідність). **DONE:** усі 138 items на `**Стан:**`-ліді across §00–§08 (SESSION-8 §00/§07/§08+named → run-on guard HARD; SESSION-9 решта 48 = весь §01-02 HW block + §04/§05/§06 + DOC-T.2, deep verify-canon by READING + code-truth, ~10 drift-fixes along threads) → `inline_residual_runon` + `verdict_lead_violations` **обидва HARD** = трекер однорідний. | `docs/00_07`, `lib/tracker/dashboard.rb`, `00_06 §3` | — | 🟢 Done (2026-06-14) |
 
-#### DOC-T.2 — Canon↔canon de-dup (SSOT single-home) [#4, 2026-05-29]
-- **P2** · 🤖 · 🟡 · → `00_00`
-- Реструктуризація 00_07 (#4) виявила факти, дубльовані у багатьох канон-доках — порушення «одна річ — одне місце». Призначити ОДИН дім + замінити решту на 1-рядковий ref (значення лишається ТІЛЬКИ в home):
-
-| Факт | Канон-дім | Дублюється у (→ має рефати дім) |
-|---|---|---|
-| AES-режими per-channel (ECB→CCM / CBC 256) | `03_05 §3.7` | ~20 доків (00_01/03_01/03_02/04_02/04_03/05_01/05_02 + 08_xx) — **найбільший дубль** |
-| Lorenz константи (Z 2.0/45.0/29.0 · σ10 ρ28 β8÷3 · dt0.01 · 250 iter) | `03_04 §4.1` | ✅ **05_02 «Фаза 2» зроблено** (повна ре-декларація → SSOT-ref, 2026-05-29). Решта легітимні (НЕ дубль): 04_01 self-labeled mirror Rails-конст., 03_01 firmware-doc контекст, 04_02 service-impl, 08_xx академ. верифікація |
-| Tokenomics rate 10 000 GP = 1 SCC | `05_03` | 05_01/07_01/07_02/03_03 |
-| Carbon 2000 SCC = 1 tCO₂ (0.5 кг) | `05_03` + `07_01` коеф. | 00_01/07_01/07_02 |
-| Slashing пороги stress 0.83 / slash 0.20 | `05_05 §3` + `04_02` (ContractHealthCheckService) | 05_03/07_01 |
-| Insurance pool 100 000 SCC | `05_05 §4` + `05_03` (Dynamic Tax) | 04_02/05_03 |
-| delta_t baseline 60 с | `03_04` (BASELINE_DELTA_T_S) | 03_01/04_02/05_02/01_03 |
-| Gyroid пористість 65% (60-70%) | `01_01` | 01_02/02_01/07_02 + 08_xx |
-
-- [x] 🤖 Замінити справжні ПОВНІ re-statements значення на 1-рядковий ref на home (значення — лише в home). **Зроблено:** ✅ Lorenz (05_02) — єдина справжня повна ре-декларація; решта = легітимний контекст (див. аудит нижче).
-- [ ] 🤖 Розширити `tracker:check` на канон↔канон: детект hardcoded-значень поза home-доком (stretch — складно без AST доків; ⚠️ ризик false-positive на колізіях чисел, див. нижче).
-- 📌 08_xx-академічні згадки часто легітимний контекст (не чистий дубль) — рефати, але не видаляти контекст.
-- ✅ **Lorenz-pilot (2026-05-29):** аудит «14 доків» → справжню ПОВНУ ре-декларацію канон-блоку мала ЛИШЕ `05_02 «Фаза 2»` → SSOT-ref `03_04 §4.1` (11 значень верифіковано present у home ПЕРЕД стрипом, 0 loss; метод-логіка лишена). Решта — self-labeled mirror (`04_01`) / firmware-контекст (`03_01`) / service-impl (`04_02`) / академ. верифікація (`08_xx`) — НЕ чіпати.
-- ✅ **Повний аудит DOC-T.2 (2026-05-29) — де-дуп завершено:** після Lorenz **driftable ПОВНИХ ре-декларацій більше не виявлено**. AES = контекстні згадки в кожному домен-доці (не відтворення per-channel таблиці) — home `03_05 §3.7`, не чіпати. Slashing-формула — поза home не ре-декларується. Tokenomics / carbon / insurance / gyroid — контекстні згадки одного значення (не spec-блок). ⚠️ **Blind value-de-dup НЕБЕЗПЕЧНИЙ:** `02_03 "65%"` = MPPT-фракція VOC (BQ25570 R_OC divider), а НЕ gyroid-пористість — **колізія чисел**; масовий ref за значенням зіпсував би непов'язаний power-electronics факт. **Висновок:** високоцінний/безпечний де-дуп закрито; решта — легітимний контекст, рефати лише по-кейсу за явним запитом + per-fact верифікацією.
+#### DOC-T.2 — Canon↔canon de-dup (SSOT single-home)
+- **P2** · 🤖 · 🟢 · → `00_06 §2`
+- **Стан:** High-value канон↔канон de-dup завершено — driftable ПОВНИХ ре-декларацій не лишилось: Lorenz-блок `05_02`→`03_04 §4.1` був єдиною справжньою (11 значень verify-present перед стрипом, 0 loss); AES/rate/carbon/slashing/insurance/gyroid/delta_t = контекстні згадки, НЕ spec-блоки, і тепер стережені value-guard'ами (`00_06 §3`: lorenz/rate/carbon/solc/AES-roster). ⚠️ Blind value-de-dup небезпечний — колізія чисел (`02_03 «65%»` = MPPT-фракція VOC ≠ gyroid-пористість): масовий ref за значенням зіпсував би непов'язаний факт → рефати лише по-кейсу з per-fact верифікацією. Реєстр домів — `00_06 §2`.
+- [ ] 🤖 (stretch, deferred) розширити `tracker:check` на канон↔канон hardcoded-value детект поза home — ⚠️ ризик false-positive на колізіях чисел (важко без AST доків)
 
 ## 📌 Backlog · Додаткові знахідки (не блокери)
 
