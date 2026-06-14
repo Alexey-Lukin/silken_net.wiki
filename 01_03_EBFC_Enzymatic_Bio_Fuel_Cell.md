@@ -291,7 +291,7 @@ O₂ + 4H⁺ + 4e⁻ → 2H₂O   (повне 4-електронне відно�
 
 `d_FAD = 15.998 Å` зафіксовано як **підтверджену константу для дизайну анодного MET-стеку** (Шар 3, §2.1) — використовується як референс для всіх подальших L2/L3 in-silico розрахунків та для специфікації товщини Os-polymer-шару.
 
-> 🧬 **Подвійне призначення 11 N→Q мутацій (in-silico → production gene):** Ці мутації (N71, N100, N192, N200, N249, N258, N271, N355, N380, N405, N463) — не лише обчислювальне очищення структури для AF3. Вони стають **дизайном реального синтетичного гена (dgr-mutant)**: якщо віддати CRO ген з уже вбудованими N→Q замінами, *Pichia pastoris* **фізично не зможе глікозилювати** ці сайти, і пост-експресійний крок PNGase F стає непотрібним. Тобто L1-симуляція безпосередньо знижує вартість і складність виробництва ферменту (HW.5a, §3.7).
+> 🧬 **Подвійне призначення 11 N→Q мутацій (in-silico → production gene):** Ці мутації (N71, N100, N192, N200, N249, N258, N271, N355, N380, N405, N463) — не лише обчислювальне очищення структури для AF3. Вони стають **дизайном реального синтетичного гена (dgr-mutant)**: якщо віддати CRO ген з уже вбудованими N→Q замінами, *Pichia pastoris* **фізично не зможе глікозилювати** ці сайти, і пост-експресійний крок PNGase F стає непотрібним. Тобто L1-симуляція безпосередньо знижує вартість і складність виробництва ферменту (HW.5, §3.7).
 
 **L1 → L2 gate:** ✅ відкрито. Наступний крок — OpenMM MD у water box pH 4.5 з molecules of genipin/chitosan/CNC (без Os-полімеру — див. §3.4.1).
 
@@ -375,7 +375,7 @@ Run артефакти — `tools/in_silico/cache/runs/<timestamp>/` (gitignored
 - **GPU на macOS arm64:** локально доступні платформи OpenMM — `Reference`, `CPU`, `OpenCL` (legacy Apple GPU backend, deprecated Apple-ом але ще працює — verified 2026-05-24 на M-серії: forces within tolerance). `CUDA` — Nvidia only. Tobто **локальний Mac = розробка скриптів + sanity runs (≤ 1 нс)**, production runs (10–100 нс) → GCP L4 / AWS A10G/H100.
 - **Локальна інфраструктура in-silico стеку:** код у `tools/in_silico/scripts/`, conda env spec у `tools/in_silico/environment.yml`, SSOT артефакти (PDB, AF3 output, results) у `docs/protocols/ebfc/in_silico/`. Quickstart — `tools/in_silico/README.md`.
 
-**Зв'язок з ЧНУ Мінаєв ([`08_02 §1`](08_02_Academic_Institutions_Registry)):** Школа Мінаєва історично використовує DFT-софт (Gaussian, ORCA). Перехід на PySCF дає (a) повну Python-keros інтеграцію з нашим AI-pipeline, (b) open source (без ліцензій), (c) GPU-acceleration. Спільна Q1-стаття: *"In Silico Design of Long-Lived Enzymatic Bio-Fuel Cells for Tree-Integrated Energy Harvesting"*.
+**Зв'язок з ЧНУ Мінаєв ([`08_02 §1`](08_02_Academic_Institutions_Registry)):** Школа Мінаєва історично використовує DFT-софт (Gaussian, ORCA). Перехід на PySCF дає (a) повну Python-keros інтеграцію з нашим AI-pipeline, (b) open source (без ліцензій), (c) GPU-acceleration. Спільна Q1-стаття — [`08_01 §1`](08_01_Joint_Publications_and_IP_Strategy) Стаття 1 (in-silico electron-transfer energetics EBFC; повна назва — дім 08_01).
 
 > **Філософія Zero-Lab:** Сучасна deep-tech фармакологія (Insilico Medicine, Recursion, Schrödinger) вже не починає з пробірок — вони починають з симуляцій і верифікують у CRO лише фінальний "рецепт". Silken Net наслідує цю парадигму для біоелектрохімії — **математично доведена молекула** перед механічним синтезом.
 
