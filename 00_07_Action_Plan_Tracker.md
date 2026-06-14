@@ -17,8 +17,8 @@
 > **Форма пункту (стандарт — щоб трекер був однорідний):**
 > - Заголовок: `#### ID — короткий заголовок`.
 > - **Meta-line** (рівно один, перший рядок): `**PN** · WHO · STAGE · → канон-реф`. `PN` ∈ `P0`–`P3`; `WHO` = `🤖`/`👤` (комбо `🤖+👤`, провідний перший); `STAGE` = `⚪`/`🟡`/`🟢`/`🔗`/`🌿` (рівно ОДИН, окремо від WHO); реф = канон код-спан або лінк із реальним `§X`. (Module = §-секція, вже enforced.)
-> - **Тіло — тонкий вказівник, не копія канону.** Стан = суть + канон-pointer (повний опис у каноні) АБО 1-рядок ✅-резюме зробленого; відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається.
-> - **Чекбокси — вертикальним списком.** Кожен відкритий residual окремим рядком `- [ ] WHO — …` (читабельність + чисті diff'и, без glue-ризику). Один-єдиний residual можна інлайн (`· [ ] …`) одразу після ✅-резюме; ≥2 residual'и — завжди список. НЕ паковати кілька `· [ ]` в один рядок.
+> - **Тіло — тонкий вказівник, не копія канону.** Перший рядок тіла — **ЗАВЖДИ** `- **Стан:**` <суть/присуд + канон-pointer> (повний опис у каноні; для ⚪-пунктів — короткий опис стану «не почато»). Universal-форма (founder 2026-06-14): **НЕ** «✅ X»-лід — однорідність трекера. Відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається.
+> - **Чекбокси — вертикальним списком.** Кожен residual окремим рядком `- [ ] WHO — …` (читабельність + чисті diff'и, без glue-ризику). **≥2 інлайн `· [ ]` в одному рядку — ЗАБОРОНЕНО** (HARD guard `inline_residual_runon`, [`00_06 §3`](00_06_SSOT_Documentation_Standard)); одиничний residual теж краще вертикально.
 > - **Без change-history та volatile-лічильників у тілі** — «коли» тримає git (не `✅ (дата) …`-стіни), к-сть тестів/рядків дрейфує. Повністю закритий пункт → **§🗄️ Архів** (рядок `ID → канон`), не «товстий ✅».
 
 ---
@@ -586,21 +586,22 @@
 - [ ] 👤 bench: e2e cold-boot день (VBAT-pull → hello → маяк → синк → перший чистий пакет) — RUNBOOK §4.5 (сусідить з FW.49 LSE/RTC §4.1)
 
 #### FW.46 — Enterprise-grade ARM firmware build (committed, reproducible, CI cross-compile)
-- **P1** · 🤖+👤 · 🟢 · → `03_01 §12.4`
-- ✅ **Owned-code foundation** (2026-06-04, CI-gated `firmware_arm_build` зелений): відтворюваний CMake-крос-компайл того, чим **володіємо** — `cmake/arm-none-eabi.cmake` (Cortex-M4 **soft-float** — WLE5 без FPU, ABI-інваріант [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA), FPU-міф знято 2026-06-10, pinned Arm GNU + submodules `firmware/extern/`) · `logmel.c` під ARM (real `arm-none-eabi-size` ~6.3KB) · **mrbc** `bio_contract.rb`→`lorenz_bytecode.h` + drift-gate + minimal-VM harness · host↔target RFFT packing-parity · mruby minimal-gembox (double/NO_BOXING, ~117KB Flash / 0 RAM). Канон [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA). 🔴 повний HAL-лінкований `.elf` ще НЕ зібрано (board-freeze поза репо) ↓. · ✅ (2026-06-11) **HAL compile-lane**: WL-HAL завендорено pinned (`stm32wlxx-hal-driver` v1.6.0 + `cmsis-device-wl` v1.4.0, консистентна пара за CubeWL) + `firmware/hal_glue/` (owned `main.h`/`hal_conf`/`radio.h`-дзеркало + wrapper-TU з порожніми MX-заглушками — main.c незаймані) → CI крок `[FW.46] HAL compile-lane` компілює **обидва** main.c проти справжнього HAL (вперше за історію; Queen 0 warnings). **Зловлено одразу:** `__HAL_RCC_CRYP_*`→`__HAL_RCC_AES_*` (F4-стиль не існує на WL — Soldier STOP2-цикл і Queen `Restore_ECB_Mode` впали б на лінку) + 2 sign-compare. **Спостереження для HAL-фази:** (а) `Radio.Init(NULL)` + надія на `OnRxDone` = латентний баг (Semtech кличе колбеки через events-таблицю → з NULL Queen RX мертвий; реєструвати `RadioEvents_t` при інтеграції middleware); (б) ARM `-Wunused` показує ~7 wired-not-called static-функцій у Soldier (time-sync/Fauna/CMD_SET_THRESHOLDS сім'ї — call-sites чекають фаз). · [ ] 👤 board-freeze → `.ioc` (CubeMX): тіла `MX_*`/`SystemClock_Config` (пін-мапа/клок/ADC-канали/LSE — FW.49/FW.50) + SubGHz_Phy middleware (з реєстрацією RadioEvents_t!) + startup/ld → повний Soldier/Queen `.elf` + bench flash-verify · [ ] 🤖 flip FW.26 на повний `.elf` після HAL · [ ] 🤖 (optional, far-future) toolchain pin via ARM-tarball (`00_08`). Cross-ref: FW.4/FW.26/FW.19/FW.47/SEC.3/FW.55.
+- **P1** · 🤖+👤 · 🟢 · → [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA)
+- **Стан:** owned-code foundation host/CI-готова (`ci.yml › firmware_arm_build` зелений) — відтворюваний CMake крос-компайл того, чим володіємо: `cmake/arm-none-eabi.cmake` (Cortex-M4 **soft-float** — WLE5 без FPU, FPU-міф знято), `logmel.c` під ARM (~6.3KB), **mrbc** `bio_contract.rb`→`lorenz_bytecode.h` + drift-gate + minimal-VM harness, host↔target RFFT parity, mruby minimal-gembox (double + NO_BOXING-пін, ~117KB Flash). **HAL compile-lane** (`-DSILKEN_WITH_HAL=ON`): pinned WL-HAL submodules + `hal_glue/` wrapper-TU компілюють обидва `main.c` проти справжнього HAL — зловив одразу `__HAL_RCC_CRYP_*`→`__HAL_RCC_AES_*` (F4-стиль не існує на WL → Soldier STOP2-цикл + Queen `Restore_ECB_Mode` впали б на лінку). 🔴 повний HAL-лінкований `.elf` ще НЕ зібрано (board-freeze поза репо). Канон [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA).
+- [ ] 👤 board-freeze → `.ioc` (CubeMX): тіла `MX_*`/`SystemClock_Config` (пін-мапа/клок/ADC/LSE — FW.49/FW.50) + SubGHz_Phy middleware (з реєстрацією `RadioEvents_t`! зараз `Radio.Init(NULL)` — латентний баг Queen RX) + startup/ld → повний Soldier/Queen `.elf` + bench flash-verify
+- [ ] 🤖 flip FW.26 на повний `.elf` після HAL
+- [ ] 🤖 (optional, far-future) toolchain pin via ARM-tarball ([`00_08`](00_08_Beyond_TRL9_Planetary_Roadmap))
 
 #### FW.49 — Tick-time ≠ wall-time у STOP2: системна семантика таймерів Soldier
 - **P0** · 🤖+👤 · 🟡 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
-- ✅ **Wake-source ADR вирішено** (канон [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)): `HAL_GetTick` заморожений у STOP2 → tick-`delta_t` міряв лише active-час → over-mint (фальсифікація Proof-of-Growth); лік — RTC WUT + Vcap-енергогейт (FW.50) + RTC-календар timebase. S1-foundation (`wall_time.h`) + S3-docs ✅.
-- ✅ (2026-06-12) **S1-wiring SHIPPED (host-частина):** `Wall_Seconds_Now()` (RTC-календар → unix через FW.30 `Silken_Unix_From_Calendar`; free-running від 2000-01-01 ще до синку — дельтам досить) + `Wall_Calendar_Set` (beacon-UTC → календар: нова інверсія `Silken_Civil_From_Unix` у `wall_time.h`, roundtrip host-пара з прямою FW.30-функцією на всьому RTC-вікні 2000-2099) + **delta_t мігровано** (guard-и cold-start/назад/стрибок-епохи → baseline; RTC-маркер останнього циклу тепер wall-секунди — канон-таблиця `03_01 §2`) + **cold-start epoch_day wall-first** (`Silken_Wall_Is_Utc`-предикат; tick-екстраполяція — фолбек) + **wire `dT:2` сатурація @0xFFFF** (wall-дельти бувають добами — wrap брехав би бекенду: 200000с→3392с). «3 часові опори» (boot/beacon/request) застаріли — пороги FW.20-S2/FW.27-B ще 2026-06-11 переведені на лічильники пробуджень (wall їм не потрібен). Канон [`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA) + §2 (рядок wall-маркера). ⚠️ **bench-gated residual:** LSE/RTC clock-tree (`MX_RTC_Init`) у repo відсутній — `Wall_Seconds_Now` на кремнії поверне 0 (чесна відмова → baseline) до bring-up.
+- **Стан:** wake-source ADR вирішено + S1-wiring host-shipped. `HAL_GetTick` заморожений у STOP2 (tick-`delta_t` міряв лише active-час → over-mint Proof-of-Growth); лік = RTC WUT + Vcap-енергогейт + RTC-календар timebase. Host: `Wall_Seconds_Now`/`Wall_Calendar_Set` (`wall_time.h`, civil↔unix roundtrip, free-running до синку), delta_t мігровано на wall-секунди (guard-и cold-start/назад/стрибок-епохи → baseline), cold-start epoch_day wall-first, wire `dT:2` сатурація @0xFFFF (wall-дельти бувають добами). Канон [`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA) (S1 + tick≠wall) + [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA) (wake-source ADR). ⚠️ **bench-gated residual:** LSE/RTC clock-tree (`MX_RTC_Init`) у repo відсутній — `Wall_Seconds_Now` на кремнії поверне 0 (чесна відмова → baseline) до bring-up.
 - [ ] 🔗 **S2:** RTC-WUT-tick + Vcap-енергогейт → delta_t = справжній час перезаряду (чекає шкали ↓).
 - [ ] 👤 **bench bring-up:** LSE 32.768 кГц + `MX_RTC_Init` (календар + WUT-IRQ STOP2-wake) + верифікувати `Wall_Seconds_Now`/recharge-інтервал (RUNBOOK §3-4: `04_lse_drift.py`, `03_power_profile.py`).
-- **🔴 Відкрите (фізика — Мінаєв/bench):** шкала delta_t — L4 очікує **36-190 с**, а [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет дає **1.77 год** (P_gen=15µW); якщо реально ~1.77 год — метаболічний сигнал плоский (post-E.63: `metabolic_health(delta_t)`→growth_points майже константа; живе лише при L4-потужності EBFC). Калібрування — блокер E.63. Cross-ref: E.63, FW.50, FW.20, FW.27-B, FW.30.
+- [ ] 👤 🔴 фізика-блокер E.63 (Мінаєв/bench): шкала delta_t — L4 очікує **36-190 с**, а [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет дає **1.77 год** (P_gen=15µW); якщо ~1.77 год — метаболічний сигнал плоский (`metabolic_health(delta_t)`→GP майже константа, живе лише при L4-потужності EBFC). Cross-ref: E.63, FW.50, FW.20, FW.27-B, FW.30
 
 #### FW.50 — Vcap ADC: raw counts використовуються як мВ (без конверсії)
 - **P0** · 👤 · 🟢 · → [`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA)
-- **✅ Знахідка + helper канонізовано ([`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA)):** `vcap_voltage` — сирий 12-bit ADC-відлік (канал VREFINT = VDDA за buck'ом, не Vcap EDLC) трактувався скрізь як мВ (пороги/EMA/`vcap_mv`) → RX-вікно/Vcap-енергогейт з фейкових величин. Pure-helper `Adc_Raw_To_Mv()` (factory VREFINT-cal + дільник-параметр) + host-тести (`adc_convert.h`, One-Home) ✅.
-- ✅ (2026-06-12, рішення founder) **VDDA-проксі ввімкнено у call-site — глухота вилікувана:** сирий відлік ~1500 < `VCAP_LISTEN_THRESHOLD=2800` тримав вухо RX-вікна зачиненим НАЗАВЖДИ (OTA/mesh/time-sync/ротація ключа мертві на кремнії; host-тести цього не бачили — вони вже жили в мВ-семантиці). Тепер `vcap_voltage = Adc_Vdda_Mv(VREFINT, factory-cal)` = чесні мВ VDDA (≈3300 поки buck живий): вухо відкрите, fauna-гейт (4500) чесно зачинений до реального Vcap-каналу, wire/EMA/mruby — справжні одиниці. Канон [`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA); попутно знято VSTOR↔VBAT_SEC дрейф у [`02_03`](02_03_BQ25570_MPPT_Nano_Power).
+- **Стан:** знахідка + helper канонізовано. Сирий 12-bit VREFINT-відлік (~1500; канал = VDDA за buck'ом, не Vcap EDLC) трактувався скрізь як мВ → RX-вікно (`VCAP_LISTEN_THRESHOLD=2800`) глухе НАЗАВЖДИ (OTA/mesh/time-sync/ротація мертві на кремнії) + Vcap-енергогейти з фейкових величин. Лік (рішення founder): `vcap_voltage = Adc_Vdda_Mv()` = чесні мВ VDDA (≈3300 поки buck живий) через factory VREFINT-cal (`adc_convert.h`, One-Home + host-тести); вухо відкрите, fauna-гейт (`FAUNA_VCAP_MIN_MV=4500`) чесно зачинений до живого Vcap-каналу; попутно знято VSTOR↔VBAT_SEC дрейф у [`02_03`](02_03_BQ25570_MPPT_Nano_Power). Канон [`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA).
 - [ ] 👤 схемна вилка: розводка Vcap на окремий ADC-пін (цільовий тракт BQ25570 **VBAT_SEC** — [`02_01 §7.1`](02_01_Hardware_Architecture_and_BOM); дільник-номінали — [`02_03`](02_03_BQ25570_MPPT_Nano_Power): десятки МОм bleed vs TPS22860-гейт).
 - [ ] 👤 bench-калібрування (DMM-точки vs `Adc_Raw_To_Mv` — RUNBOOK §3.4).
 
@@ -610,11 +611,11 @@
 - [ ] 👤 bench: HAL_FLASH erase/program-фаза (`g_ota_flash_ops`, `main.c`) на STM32 + e2e OTA-day (включно з late-trailer воскресінням) — RUNBOOK §2.5
 
 #### FW.54 — STOP2 RTC-only 300nA: SRAM2-off → RAM-стан (Flash-KV vs RTC-реклемація)
-- **P2** · 👤 · 🟢 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
-- **✅ Done (канон [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA) / §2.3.1 / §2.3.2):** 300nA-режим вимикає SRAM2 retention → RAM-only стан гине (EMA/mesh-кеш виживають у RTC; delta_t wall-маркер реюзає DR1). Flash-KV host-first (`flash_kv.{h,c}`, power-cut тести) + RAM-state інвентар (§2.3.1) + RTC-headroom 3-осьова реклемація (§2.3.2: live-набір вміщується в RTC, Flash для нього не потрібен).
-- [ ] 👤 рішення: RTC-реклемація (§2.3.2) vs Flash-KV persist vs SRAM2-retain — **свідомо відкладено до bench (founder 2026-06-12):** приймати з виміряним 300nA floor (PPK2/JS220, RUNBOOK 3.1), не з моделлю; Вісь-1 пакування DR0 — дешеве й mode-independent, але churn DR-розкладки без підтвердженої економії передчасний.
-- [ ] 👤 bench: HAL_FLASH glue + ECCD-політика + вимір 300nA + persist-roundtrip.
-- ✅ (2026-06-12) **DID-інверсія ВИРІШЕНА (founder: DID = f(UID) детермінований)** — `did_derive.h` (murmur3-fmix32 по 96-біт UID, recompute на boot, нуль неможливий — 0 ефіру = Queen Sentinel) + Ruby-дзеркало `SilkenNet::DidDerivation` (фабрика деривує DID з UID по SWD до прошивки → однопрохідний провіженінг) + golden freeze-contract обабіч (`test_soldier_logic.c` g1-g4 ↔ `did_derivation_spec.rb`). **регістр DID повернуто в пул** (перша реклемація з часів FW.2-freeze; істина розкладки — канон-таблиця `03_01 §2`); FW.24 HRNG-fallback знято — колізії/дефектні UID ловить фабрична DB-unique-перевірка до поля. Канон: [`03_01 §7`](03_01_Firmware_Lifecycle_and_DMA) (механізм) + §2 (DR-map) + §2.3.2 Вісь 2 (рішення). Було: write-once UID⊕random у DR7 → не VBAT-durable (розряд EDLC сиротив гаманець) + не відтворюваний (device-first 2 проходи). · [ ] 🔗 SEC.3: завести `DidDerivation.wire_did` у фабричний транскрипт (UID по SWD → Tree+K_seed до прошивки). Зчеплення: SEC.11/FW.30, SEC.3, HW.14.
+- **P2** · 👤 · 🟢 · → [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA)
+- **Стан:** 300nA-режим вимикає SRAM2 retention → RAM-only стан гине (RTC DR0..DR19 виживає: EMA/mesh-кеш/Lorenz/delta_t wall-маркер). Host-готово: Flash-KV (`flash_kv.{h,c}`, power-cut тести) + RAM-state інвентар (§2.3.1, групи A/B/C) + 3-осьова RTC-реклемація (§2.3.2: дешева реклемація розміщує live-набір FW.54 у RTC — Flash для нього НЕ потрібен). **DID-інверсія ВИРІШЕНА** (founder, §7): DID = детермінований `f(96-біт UID)` murmur3-fmix32 recompute-on-boot (`did_derive.h` + Ruby-дзеркало `SilkenNet::DidDerivation`, golden g1-g4; нуль → Queen Sentinel) → **DR7 звільнено** (перша реклемація з FW.2-freeze), DID VBAT-durable, однопрохідна фабрика; стара `UID⊕random` (FW.24-fallback) сиротила гаманець при EDLC-розряді. Канон [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA)/§2.3.1/§2.3.2 + DID-механізм [`03_01 §7`](03_01_Firmware_Lifecycle_and_DMA).
+- [ ] 👤 рішення: RTC-реклемація (§2.3.2) vs Flash-KV persist vs SRAM2-retain — свідомо відкладено до bench (приймати з виміряним 300nA floor PPK2/JS220, RUNBOOK 3.1, не з моделлю)
+- [ ] 👤 bench: HAL_FLASH glue + ECCD-політика + вимір 300nA + persist-roundtrip
+- [ ] 🔗 SEC.3: завести `DidDerivation.wire_did` у фабричний транскрипт (UID по SWD → Tree+K_seed до прошивки)
 
 #### FW.55 — QEMU-M4 bit-parity lane: ARM↔x86 mruby double residual → CI
 - **P1** · 👤 · 🟢 · → [`03_01 §12.7`](03_01_Firmware_Lifecycle_and_DMA)
@@ -631,42 +632,45 @@
 
 #### SEC.1 — Multisig Gnosis Safe для production admin role
 - **P0** · 👤 · 🟢 · → [`05_03` — Admin-Role → Gnosis Safe](05_03_Tokenomics_SCC_and_SFC)
-- ✅ `Deploy.s.sol` admin=Safe на genesis + `REQUIRE_SAFE_ADMIN` guard (revert якщо EOA) + last-admin guard + runbook (нічого не задеплоєно → reassign не треба). · [ ] 👤 створити Gnosis Safe (3/5|2/3) на Polygon + деплой з `ADMIN_ADDRESS=<Safe>` `REQUIRE_SAFE_ADMIN=true`
+- **Стан:** `Deploy.s.sol` admin=Safe на genesis + `REQUIRE_SAFE_ADMIN` guard (mainnet revert якщо EOA) + last-admin guard + runbook; нічого не задеплоєно → reassign не треба.
+- [ ] 👤 створити Gnosis Safe (3/5|2/3) на Polygon + деплой з `ADMIN_ADDRESS=<Safe>` `REQUIRE_SAFE_ADMIN=true`
 
 #### SEC.2 — RDP Level 2 activation timeline
 - **P1** · 👤 · 🟢 · → [`03_05 §3.6`](03_05_Hardware_Symmetric_Crypto_and_Security)
-- **✅ Процедура RDP L2 канонізована ([`03_05 §3.6`](03_05_Hardware_Symmetric_Crypto_and_Security)):** pre-flight + CubeProgrammer CLI + rollout R&D→Pilot→Mass; скриптовано `firmware/scripts/bench/01_option_bytes.sh --rdp 2` (bench RUNBOOK). RDP L2 = **необоротний** SWD-lock → OTA мусить бути верифікований ДО активації (§3.6 ⚠️).
+- **Стан:** процедура RDP L2 канонізована — pre-flight + CubeProgrammer CLI + rollout R&D→Pilot→Mass; скриптовано `firmware/scripts/bench/01_option_bytes.sh --rdp 2` (bench RUNBOOK). RDP L2 = **необоротний** SWD-lock → OTA мусить бути верифікований ДО активації. Канон [`03_05 §3.6`](03_05_Hardware_Symmetric_Crypto_and_Security).
 - [ ] 🔗 верифікувати OTA flow end-to-end на bench ДО L2-lock
 - [ ] 👤 field batch → RDP **L1** (зворотний); L2 — лише фінальний mass-deploy
 
 #### SEC.3 — Factory Flashing pipeline
-- **P0** · 👤 · 🟡 · → [`03_06 §1`](03_06_Factory_Flashing_and_Key_Provisioning) (+ threat model 03_06 §5)
-- **✅ Гілка A+B Rake-tool канонізовано ([`03_06 §5`](03_06_Factory_Flashing_and_Key_Provisioning)):** `provisioning_sessions` AASM + 2-Person Rule + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run); execute-шлях інтеграційно доведено шимом (fake `STM32_Programmer_CLI` → реальні subprocess'и: capture stdout/stderr/exit, stop-on-fail, AASM failed+transcript; RSpec). Bench-residual = фізичний SWD-флеш.
+- **P0** · 👤 · 🟡 · → [`03_06 §5`](03_06_Factory_Flashing_and_Key_Provisioning)
+- **Стан:** Гілка A+B Rake-tool канонізовано — `provisioning_sessions` AASM + 2-Person Rule + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run); execute-шлях інтеграційно доведено шимом (fake `STM32_Programmer_CLI` → реальні subprocess'и: stdout/stderr/exit capture, stop-on-fail, AASM failed+transcript). Конвеєр [`03_06 §1`](03_06_Factory_Flashing_and_Key_Provisioning); bench-residual = фізичний SWD-флеш.
 - [ ] 👤 real `STM32_Programmer_CLI` на STM32WLE5JC bench (post-FW.2) — runbook `firmware/scripts/bench/`
 - [ ] 👤 Bitwarden Secrets API live (`BitwardenAdapter` зараз `NotImplementedError`)
 - [ ] 🔗 real SE I²C (Гілка B) — SE050 eval-kit; `cryptoauthlib`→SE05x код-міграція → SE050-MIGRATION (legacy ATECC-патерн reusable, [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security))
 
 #### SEC.4 — Reed Switch shipping mode (not in BOM)
 - **P2** · 👤 · ⚪ · → [`03_05 §3.5`](03_05_Hardware_Symmetric_Crypto_and_Security)
-- Zero-consumption transport: магніт→circuit open, інсталятор знімає→first power-up (~$0.05/unit). Дизайн канонізовано, у BOM ще немає (окремий механізм від piezo Zero-Power Wake). · [ ] 👤 додати Hamlin 59140-1-T-00-A + N52 магніт до BOM + оновити KiCad schematic
+- **Стан:** дизайн канонізовано, у BOM ще немає — zero-consumption transport (магніт→circuit open, інсталятор знімає→first power-up, ~$0.05/unit; окремий механізм від piezo Zero-Power Wake).
+- [ ] 👤 додати Hamlin 59140-1-T-00-A + N52 магніт до BOM + оновити KiCad schematic
 
 #### SEC.9 — Production AES Key містить FIPS-197 Appendix B Test Vector
 - **P0** · 👤 · 🟡 · → [`03_05 §3.1а`](03_05_Hardware_Symmetric_Crypto_and_Security)
-- ✅ guard `Security::WeakKeyDetector` + boot-guard refuse-to-boot на FIPS-197/NIST/degenerate vectors (RSpec-покрито). ⚠️ ОКРЕМЕ від FW.1: якщо master seed базується на цьому ключі — весь derivation tree скомпрометований. · [ ] 👤 замінити seed key на crypto-random → задокументувати генерацію у vault (без коміту) → re-flash прототипи
+- **Стан:** guard `Security::WeakKeyDetector` + fail-closed boot-guard (refuse-to-boot на FIPS-197/NIST/degenerate vectors, RSpec-покрито) не дає тест-вектору потрапити у `PROVISIONING_MASTER_KEY`. ⚠️ ОКРЕМЕ від FW.1: якщо master seed базується на цьому ключі — весь derivation tree скомпрометований.
+- [ ] 👤 замінити seed key на crypto-random → задокументувати генерацію у vault (без коміту) → re-flash прототипи
 
 #### SEC.12 — HRNG-IV fallback hardening (CoAP CBC IV)
 - **P2** · 👤 · 🟢 · → [`03_05` — HRNG Fallback](03_05_Hardware_Symmetric_Crypto_and_Security)
-- ✅ (2026-05-29) fallback IV → pure `coap_iv.h#coap_fallback_iv_word` (uid×device + `queen_unix_ts`×reboot + `coap_flush_seq`×flush) + host-тести → **reuse закрито** по всіх осях. 🟡 Residual: IV передбачуваний на fallback — **low-severity** (CoAP-батч без chosen-plaintext вектора). · [ ] 🔗 повна unpredictability = key-derived IV `E_key(counter)` (AES-engine + SEC.8 restore) — bench-gated
+- **Стан:** fallback IV → pure `coap_iv.h#coap_fallback_iv_word` (uid×device + `queen_unix_ts`×reboot + `coap_flush_seq`×flush) + host-тести → **reuse закрито** по всіх осях. Чесний residual: IV передбачуваний на fallback-шляху — **low-severity** (CoAP-батч несе власну телеметрію → немає chosen-plaintext вектора; вимога тут = uniqueness, досягнуто). Канон [`03_05` — HRNG Fallback](03_05_Hardware_Symmetric_Crypto_and_Security).
+- [ ] 🔗 повна unpredictability = key-derived IV `E_key(counter)` (AES-engine + SEC.8 restore) — bench-gated
 
 #### SEC.14 — ATECC608B role-split re-examination (ARCH.42 honesty)
 - **P2** · 👤 · 🟢 · → [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security)
-- **✅ Re-examine done — чесний trade-off канонізовано ([`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security) «Роль SE: per-packet AES vs provisioning-only» + SEC.14 trade-off-таблиця там само):** перефреймовано «0.1% acceptable» → справжня вісь = tamper-resistance LoRa session-ключа (per-packet SE AES) ⟷ latency/ідіом (built-in radio-AES STM32 ~10µs + session-key у RDP-Flash, SE provisioning-only); energy active перевірено = малий (≈0.3% TX / ≈0.2% циклу Сценарію C, **НЕ вирішальний**); ATECC-agnostic щодо FW.2 nonce.
-- [ ] 👤 обрати роль SE (per-packet vs provisioning-only) — bench eval + BOM freeze; threat-model-рішення, не тех-необхідність. Тепер **SE050**-контекст (вісь та сама) → рішення тримається у SE050-MIGRATION (One-Home)
-- [x] 🤖 (2026-06-12) cross-check проти канонічного бюджету ([`02_03 §9.6`](02_03_BQ25570_MPPT_Nano_Power) Сценарій C, дзеркало [`02_01 §2`](02_01_Hardware_Architecture_and_BOM)): active ≈0.3% TX / ≈0.2% циклу / ≈3% годинного запасу — «малий» підтверджено (старе «~39 мДж TX» було deprecated +22 dBm); **знахідка-інверсія: always-on SE sleep 150 нА ≈ 3.6 мДж/год > весь запас Сценарію C (+1.4 мДж/год)** → SE обов'язково за load-switch гейтом (TPS22860-патерн) — канон [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security) Power impact; стосується обох ролей, тож НЕ блокує 👤-вибір вище
+- **Стан:** re-examine done — чесний trade-off канонізовано. Справжня вісь = tamper-resistance LoRa session-ключа (per-packet SE AES) ⟷ latency/ідіом (built-in radio-AES ~10µs + session-key у RDP-Flash, SE provisioning-only), не «0.1% acceptable». Active-енергія мала, АЛЕ знахідка-інверсія: always-on SE sleep 150 нА ≈ 3.6 мДж/год > весь запас Сценарію C → SE **обов'язково за load-switch гейтом** (TPS22860, як BME280), стосується обох ролей. Тепер SE = **SE050** (вісь та сама). Trade-off-таблиця + Power impact — [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security).
+- [ ] 👤 обрати роль SE (per-packet vs provisioning-only) — bench eval + BOM freeze; threat-model-рішення (не тех-необхідність) → тримається у SE050-MIGRATION (One-Home)
 
 #### SEC.15 — IWDG freeze у STOP2 (option byte `IWDG_STOP=0`)
 - **P1** · 👤 · 🟢 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
-- ✅ Freeze-rationale + PVD-кома side-path канонізовано ([`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)); `IWDG_STOP=0`+`IWDG_STDBY=0` заскриптовано поряд з RDP — `firmware/scripts/bench/01_option_bytes.sh` + RUNBOOK §1.2.
+- **Стан:** freeze-rationale + PVD-кома side-path канонізовано — `IWDG_STOP=0`+`IWDG_STDBY=0` (LSI-пес лічить у STOP2 max ~32.7с → spurious reset посеред багатогодинного сну) заскриптовано поряд з RDP у `firmware/scripts/bench/01_option_bytes.sh` (RUNBOOK §1.2). Канон [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA).
 - [ ] 👤 застосувати на платі при factory flashing
 - [ ] 👤 bench-верифікація: сон 1 год без spurious reset (RUNBOOK §4.4)
 
@@ -739,14 +743,14 @@
 
 #### E.63 — метаболічний сигнал: розв'язано від хаосу (Option A) [2026-06-08]
 - **P1** · 🤖+👤 · 🟡 · → `05_02`
-- ✅ **Option A (founder 2026-06-08) — здоров'я розв'язано від хаосу:** Лоренц = лише status-гейт (β=`BASE_BETA` фікс), `growth_points` у гомеостазі = `metabolic_health(delta_t)` напряму; FW.5 β-перт реверсована (delta_t економічно нульовий / vcap інвертований — β не рухає z-нерухому точку z_eq=ρ−1). Код (`bio_contract.rb`+`attractor.rb`, byte-identical DCI) + тести + канон ([`03_04 §4.3`](03_04_mruby_Lorenz_Attractor) verdict · [`01_03`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell) L4 · [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет) + guard `growth_points_clamp_drift` + backend GP-conformance C (`check_metabolic_divergence!`, observational). Wire незмінний.
+- **Стан:** Option A (founder) — здоров'я **розв'язано від хаосу**: Лоренц = лише status-гейт (β=`BASE_BETA` фікс), `growth_points` у гомеостазі = `metabolic_health(delta_t)` напряму (FW.5 β-перт реверсована — β не рухає z-нерухому точку z_eq=ρ−1, тому delta_t→β-сигнал виходив економічно нульовий). Код (`bio_contract.rb` + backend `attractor.rb`, byte-identical DCI) + тести + guard `growth_points_clamp_drift` + backend GP-conformance (`check_metabolic_divergence!`, observational); wire незмінний. Формула + присуд — [`03_04 §4.3`](03_04_mruby_Lorenz_Attractor); фізична шкала delta_t — [`01_03`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell) L4 / [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет.
 - [ ] 👤 bench: реальна P_ebfc (`HW.13`) + E_cycle + recharge-крива (`03_power_profile.py`, RUNBOOK §3.2-3.3)
 - [ ] 🤖 калібрування `DELTA_T_FAST_S`/`DELTA_T_SLOW_S` (placeholder 600/7200с) під зміряну recharge-криву — per-deployment/species
-- [ ] 🔗 B на FW.2 — точна stateless GP↔delta_t (wire несе **raw** delta_t, GP з EMA-згладженого device-RTC → перерахунок лише коли CCM-кадр понесе EMA-delta_t; **wire-rev2 28B цього НЕ додав** — зареєстровано кандидатом rev3 у wire-budget ledger [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security): рішення «замінити семантику dT-поля на EMA» vs «+2B» — за founder'ом)
+- [ ] 🔗 B (на FW.2) — точний stateless GP↔delta_t recompute (wire=raw delta_t, GP=EMA device-RTC; wire-rev2 28B не додав EMA-delta_t → rev3-кандидат у wire-budget ledger [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)) — механіка [`03_01 §13.6`](03_01_Firmware_Lifecycle_and_DMA)
 
 #### E.64 — bio→economy signal-coupling audit (E.63-лінза) [2026-06-08]
 - **P1** · 🤖+👤 · 🟢 · → [`05_05 §7`](05_05_Slashing_and_Risk_Policy)
-- ✅ **E.63-лінза fixes (2026-06-08):** окрім delta_t (E.63), решта bio→economy слабка — фікси: **#2** anomaly ρ-relative (`z > ρ + (CRITICAL_Z_MAX−BASE_RHO)` = 45 при ρ=28; ambient-temp більше не тригерить хибну, warm-day 22%→3%; firmware+backend `anomaly_ceiling`/`homeostatic?`); **#3** stress_index conformance ([`05_05 §7`](05_05_Slashing_and_Risk_Policy)): Z-anomaly bounded 0.6≪0.83 «Z alone never slashes», degenerate `avg_z`/weather-`temp` прибрано, `max_status≥3` лише tamper. **Throughline:** Лоренц health-оракул **декоративний** → реальна цінність DCI anti-fraud (device-Z≡server-Z); здоров'я ведуть ПРЯМІ сигнали (metabolism ✅ E.63 · sap · VPD · acoustic). Канон [`03_04 §4`](03_04_mruby_Lorenz_Attractor) · [`05_05 §7`](05_05_Slashing_and_Risk_Policy) · [`05_05 §8`](05_05_Slashing_and_Risk_Policy). Нічого не задеплоєно → correctness перед деплоєм.
+- **Стан:** E.63-лінза — окрім delta_t, решта bio→economy була слабка → виправлено: **anomaly ρ-відносна** (`z > ρ + (CRITICAL_Z_MAX−BASE_RHO)`, =45 при ρ=28 — ambient-temp більше не тригерить хибну аномалію) + **stress_index conformance** (Z-anomaly bounded ≪ slash-поріг «Z alone never slashes»; degenerate `avg_z`/weather-`temp` прибрано; `max_status` слешить лише tamper). Throughline: Лоренц-оракул здоров'я **декоративний** → реальна цінність = DCI anti-fraud (device-Z≡server-Z); здоров'я ведуть ПРЯМІ сигнали (metabolism E.63 · sap · VPD · acoustic). Нічого не задеплоєно → correctness перед деплоєм. Канон [`03_04 §4`](03_04_mruby_Lorenz_Attractor) · [`05_05 §7`](05_05_Slashing_and_Risk_Policy) · [`05_05 §8`](05_05_Slashing_and_Risk_Policy).
 - [ ] 🔗 real-signal activation (sap/VPD/acoustic stress_index + per-species/season пороги) — ground-truth calibration (bench, [`08_02`](08_02_Academic_Institutions_Registry)). Cross-ref: E.63, FW.8, FW.50.
 
 ## §06 · Deploy / Observability / Secrets / Ops
@@ -763,20 +767,23 @@
 
 #### S2.1 — Верифікація метрик після deploy
 - **P0** · 👤 · ⚪ · → `06_03`
-- `/metrics` (реєстр — `06_03 §2.8`) + Alloy sidecar → Grafana Cloud налаштовано. · [ ] 👤 верифікувати збір метрик після першого Akash deploy
+- **Стан:** `/metrics` (реєстр — `06_03 §2.8`) + Alloy sidecar → Grafana Cloud налаштовано; чекає першого Akash deploy для верифікації збору.
+- [ ] 👤 верифікувати збір метрик після першого Akash deploy
 
 #### S2.4 — Observability industrial-grade hardening
 - **P1** · 👤 · 🟡 · → [`06_03 §2.9`](06_03_Prometheus_Observability)
-- **✅ Industrial-grade hardening канонізовано ([`06_03 §2.9`](06_03_Prometheus_Observability)):** `external_labels` (env/service/source/release attribution) + `queue_config`+explicit WAL (backpressure) + cardinality-budget relabel + process/runtime gauges (`sample_process_runtime!`/`sample_connection_pool!`, RSpec-covered) + CI-валідація (`alloy_config_validate` / `grafana/alloy fmt`) — конкретні значення у `config.alloy` SSOT (не дублюються).
+- **Стан:** industrial-grade hardening канонізовано — `external_labels` (env/service/source/release attribution) + `queue_config`+explicit WAL (backpressure) + cardinality-budget relabel + process/runtime gauges (`sample_process_runtime!`/`sample_connection_pool!`, RSpec-covered; bonus-fix: pool-gauges раніше були stale) + CI-валідація (`alloy_config_validate`). Конкретні значення — `config.alloy` SSOT (не дублюються). Канон [`06_03 §2.9`](06_03_Prometheus_Observability).
 - [ ] 👤 `up`-scrape alert + SLO/error-budget (§2.9 #6 — ingest availability, mint/slash success) — Grafana Cloud
 
 #### S2.2 — Grafana Cloud dashboards
 - **P0** · 👤 · 🟢 · → `06_03`
-- ✅ dashboard IaC (секції/панелі — зведення у `deploy/grafana/README.md`) → `deploy/grafana/`. · [ ] 👤 імпортувати у Grafana Cloud (інструкції `deploy/grafana/README.md`)
+- **Стан:** dashboard IaC готовий (`deploy/grafana/dashboards/`, секції/панелі — `deploy/grafana/README.md`).
+- [ ] 👤 імпортувати у Grafana Cloud (інструкції `deploy/grafana/README.md`)
 
 #### S2.3 — Grafana Cloud alerting rules
 - **P0** · 👤 · 🟢 · → `06_03`
-- ✅ alert rules IaC (P0/P1/P2, зведення у `deploy/grafana/README.md`) → `deploy/grafana/alerts/` + counter `silkennet_telemetry_acoustic_overflow_total`. · [ ] 👤 замінити `${DATASOURCE_UID}` + notification channel (Slack/Email/PagerDuty)
+- **Стан:** alert rules IaC готові (`deploy/grafana/alerts/silkennet-alerts.yaml`, P0/P1/P2; зведення `deploy/grafana/README.md`) + counter `silkennet_telemetry_acoustic_overflow_total`.
+- [ ] 👤 замінити `${DATASOURCE_UID}` + notification channel (Slack/Email/PagerDuty)
 
 #### INF.3 — TLS termination
 - **P2** · 👤 · ⚪ · → `06_02 §TLS термінація`
@@ -784,11 +791,15 @@
 
 #### INF.6 — CoAP UDP smoke test через Ingress Anchor (post-deploy gate)
 - **P1** · 🤖+👤 · 🟢 · → `06_01`, `06_02`, `06_08 §1.2`
-- ✅ workflow `coap_smoke.yml` (`workflow_dispatch` + `workflow_call`). Без UDP-smoke silent UDP failure не помітний (Queen→Ingress Anchor→Akash→CoAP). ✅ (2026-06-12) зонди = freeze-contract `bin/coap_smoke` (точні байти, регресія фантомної доставки — деталі: FW.56) замість generic libcoap POST. ✅ (2026-06-12) виклик заведено post-deploy gate'ом у `deploy.yml` + `deploy-production.yml` (job `coap-smoke`, `needs: deploy` — fail валить deploy-run); поки repo Variable з host не задана, job видимо skipped (Брама не задеплоєна — не silent). · [ ] 👤 задати repo Variables `CANOPY_COAP_HOST`/`PRODUCTION_COAP_HOST` коли Ingress Anchor існує → gate активний · [ ] 👤 перший boundary smoke з Queen/`bin/forest_simulator`
+- **Стан:** UDP-smoke gate проти silent CoAP-failure (Queen→Ingress Anchor→Akash) — workflow `coap_smoke.yml` (`workflow_dispatch`+`workflow_call`); зонди = freeze-contract `bin/coap_smoke`/`lib/coap_smoke.rb` (точні байти, регресія фантомної доставки FW.56); виклик = post-deploy gate у `deploy.yml`+`deploy-production.yml` (job `coap-smoke`, `needs: deploy`); поки repo Variable host не задана — job skipped (не silent).
+- [ ] 👤 задати repo Variables `CANOPY_COAP_HOST`/`PRODUCTION_COAP_HOST` коли Ingress Anchor існує → gate активний
+- [ ] 👤 перший boundary smoke з Queen/`bin/forest_simulator`
 
 #### INF.4 — Akash TLS strategy decision: hostname operator vs Cloudflare
 - **P1** · 🤖+👤 · 🟡 · → `06_02 §TLS термінація`
-- ✅ runbook: Опція A (Cloudflare HTTPS + direct UDP CoAP) рекоменд. + pre-flight + fallback B. Cloudflare НЕ proxies UDP → CoAP потребує direct ingress. · [ ] 👤 прийняти рішення (рекоменд. A) · [ ] 🤖 якщо Akash hostname — automation у `terraform/`
+- **Стан:** runbook готовий — Опція A (Cloudflare HTTPS + direct UDP CoAP) рекоменд. + pre-flight + fallback B (Cloudflare НЕ proxies UDP → CoAP потребує direct ingress).
+- [ ] 👤 прийняти рішення (рекоменд. A)
+- [ ] 🤖 якщо Akash hostname — automation у `terraform/`
 
 #### S4.3 — Akash SDL secrets
 - **P3** · 👤 · ⚪ · → `06_02`
@@ -804,7 +815,9 @@
 
 #### S6.18 — Rails web security hardening (§8 audit)
 - **P1** · 👤 · 🟢 · → `06_04 §2.1`
-- ✅ production.rb (force_ssl/HSTS/hosts) + CSP (report-only) + security_headers.rb + session_store. · [ ] 👤 `RAILS_ALLOWED_HOSTS` у Kamal/Akash перед prod · [ ] 👤 після 1-2 тиж CSP-репортів → `CSP_ENFORCE=true`
+- **Стан:** production.rb (force_ssl/HSTS/hosts) + CSP (report-only) + security_headers.rb + session_store.
+- [ ] 👤 `RAILS_ALLOWED_HOSTS` у Kamal/Akash перед prod
+- [ ] 👤 після 1-2 тиж CSP-репортів → `CSP_ENFORCE=true`
 
 #### PUMA-IPV6-1 — Верифікація IPv6 bind після першого Kamal-деплою
 - **P1** · 👤 · ⚪ · → `06_05`
@@ -812,7 +825,9 @@
 
 #### DR.1 — Disaster Recovery drill + master-key backup
 - **P1** · 👤 · 🟢 · → `06_06`
-- ✅ DR-постуру задокументовано (`06_06`): Cloud SQL PITR + REGIONAL HA + 30×daily + restore-runbook'и + RTO/RPO. · [ ] 👤 quarterly DR-drill (PITR-clone + TF-state rollback на staging, зафіксувати факт. RTO/RPO vs цілі) · [ ] 👤 master-ключі (`RAILS_MASTER_KEY`/`PROVISIONING_MASTER_KEY`) → vault + offline-копія (незамінні, поза backup)
+- **Стан:** DR-постуру задокументовано (`06_06`): Cloud SQL PITR + REGIONAL HA + 30×daily + restore-runbook'и + RTO/RPO.
+- [ ] 👤 quarterly DR-drill (PITR-clone + TF-state rollback на staging, зафіксувати факт. RTO/RPO vs цілі)
+- [ ] 👤 master-ключі (`RAILS_MASTER_KEY`/`PROVISIONING_MASTER_KEY`) → vault + offline-копія (незамінні, поза backup)
 
 #### ARCH.35 — Queen Flash Ring Buffer (W25Q32 overflow tier)
 - **P1** · 👤 · 🟢 · → `06_08 §1.2`, `02_05 §2.1`
@@ -1134,6 +1149,7 @@
 | FW.30 | SEC.11 C-bridge: warm/cold → 7-arg `calculate_state` + `Load_Lorenz_Seed` (K_seed Flash `LSED`) + `Derive_Cold_Start_State` (pure-C HMAC-SHA256 `silken_sha256.h`/`lorenz_seed.h`, byte-parity vs OpenSSL — mbedTLS TODO закрито) + args[5..6] EMA→`growth_points` [E.63]; 11 host-тестів | `03_04 §6`, `03_06 §2` |
 | FW.21 | Soldier edge-aggregation EMA (delta_t/vcap, α=0.2 integer fixed-point) — RTC DR10 + DR12-packed (звільнило DR11 → 3-й mesh-слот); згладжує метаболічний сигнал [E.63] + меншає LoRa-трафік. ✅ Реалізовано (`firmware/soldier/main.c` `EMA_*` + host-тести). Kalman-апгрейд (noise ±8%→±1.2%) → E.10 (академічний, Косенюк) | `03_01 §13` |
 | FW.22 | acoustic_events overflow: тип `uint8_t` + saturating increment (cap 255 — без uint16→uint8 ambiguity), DR0-packed (SEC.10+FW.22) + backend overflow-warning + Prometheus counter + host-тести (saturating/atomic-snapshot); 2-байт payload — optional far-future (лише якщо FW.2 CCM repack потребує >255/cycle) | `03_03 §7.1`, `03_01 §2` |
+| FW.24 | DID HRNG-fallback (collision / defective-UID) → **знято** разом зі старою `UID⊕random`-схемою [FW.54 Вісь 2]: детермінований DID = `f(UID)` (murmur3-fmix32) робить колізію видимою на фабриці (DB-unique `trees.did`), а дефектний UID дає заприсяжений DID (golden g2) → fallback зайвий. Orphan-ID (cited `did_derive.h`/`main.c`/§7, бракувало archive-рядка) | `03_01 §7` |
 | FW.51 | Queen flush: пакування лише рахує (`packed_count`); CIFO-слоти звільняються ЛИШЕ при `send_success` (доставка, не транспорт-OK) → провал retry (LTE-діра) не губить годину телеметрії; dedup оновлює held DID; caller свідомо energy-conservative (без retry-шторму) | `03_02 §3/§4` |
 | FW.53 | OTA wire-contract integrity: backend CRC32-trailer (Soldier integrity-gate) + явний `len` + CRC16-verify (Queen більше не вгадує довжину з CBC-pad → не обрізає 1..16 байт чанка); `OtaPackagerService` wire-потік; campaign-change reset (мертва кампанія не блокує живу) | `03_01 §4.6`, `04_02`, `03_02 §5` |
 | FW.57 | DCI-parity latent surfaces: **F2** — Lorenz/DCI бере RAW wire-temp (не calibrated `temperature_c`; offset 5°C → server_z ~16u drift → false-fraud) для Z + `anomaly_ceiling`/`check_z_divergence!`/`try_time_sync_recovery`; calibrated лишається display/fire (`alert_dispatch` recover = `temp_c − offset`); raw стрипиться перед persist. **F4** — рукописну 3-тю Lorenz-kernel копію усунено, `attractor_spec` co-executes реальний `bio_contract.rb` у subprocess (`contract_runner.rb`, 200-fuzz). GP-parity → FW.2 | `04_02`, `03_04` |
