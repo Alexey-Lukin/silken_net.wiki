@@ -17,7 +17,7 @@
 > **Форма пункту (стандарт — щоб трекер був однорідний):**
 > - Заголовок: `#### ID — короткий заголовок`.
 > - **Meta-line** (рівно один, перший рядок): `**PN** · WHO · STAGE · → канон-реф`. `PN` ∈ `P0`–`P3`; `WHO` = `🤖`/`👤` (комбо `🤖+👤`, провідний перший); `STAGE` = `⚪`/`🟡`/`🟢`/`🔗`/`🌿` (рівно ОДИН, окремо від WHO); реф = канон код-спан або лінк із реальним `§X`. (Module = §-секція, вже enforced.)
-> - **Тіло — тонкий вказівник, не копія канону.** Перший рядок тіла — **ЗАВЖДИ** `- **Стан:**` <суть/присуд + канон-pointer> (повний опис у каноні; для ⚪-пунктів — короткий опис стану «не почато»). Universal-форма (founder 2026-06-14): **НЕ** «✅ X»-лід — однорідність трекера. Відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається.
+> - **Тіло — тонкий вказівник, не копія канону.** Перший рядок тіла — **ЗАВЖДИ** `- **Стан:**` <суть/присуд + канон-pointer> (повний опис у каноні; для ⚪-пунктів — короткий опис стану «не почато»). Universal-форма (founder 2026-06-14): **НЕ** «✅ X»-лід / prose-лід / bare-checkbox-лід — однорідність трекера (enforced `verdict_lead_violations`, [`00_06 §3`](00_06_SSOT_Documentation_Standard) — ADVISORY під час §03/§05/§06-sweep'у, HARD по досягненні 0). Відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається.
 > - **Чекбокси — вертикальним списком.** Кожен residual окремим рядком `- [ ] WHO — …` (читабельність + чисті diff'и, без glue-ризику). **≥2 інлайн `· [ ]` в одному рядку — ЗАБОРОНЕНО** (HARD guard `inline_residual_runon`, [`00_06 §3`](00_06_SSOT_Documentation_Standard)); одиничний residual теж краще вертикально.
 > - **Без change-history та volatile-лічильників у тілі** — «коли» тримає git (не `✅ (дата) …`-стіни), к-сть тестів/рядків дрейфує. Повністю закритий пункт → **§🗄️ Архів** (рядок `ID → канон`), не «товстий ✅».
 
@@ -91,27 +91,33 @@
 
 #### OPS.1 — TRL Auto-Advancement GitHub Action
 - **P1** · 👤 · 🟡 · → `00_05`
-- ✅ `trl_sync.yml` (GraphQL Projects v2, TRL≥5 architect-approval gate — OPS.9). · [ ] 👤 створити `PROJECT_PAT` (project:write) + тест з issues · [ ] 👤 (security) мігрувати `PROJECT_PAT` → GitHub App installation token (`GITHUB_TOKEN` не вміє Projects V2; `00_05 §2.2`)
+- **Стан:** `trl_sync.yml` реалізовано — GraphQL Projects v2 + TRL≥5 architect-approval gate (OPS.9); чекає лише secret-provision, канон `00_05 §2.2`.
+- [ ] 👤 створити `PROJECT_PAT` (project:write) + тест з issues
+- [ ] 👤 (security) мігрувати `PROJECT_PAT` → GitHub App installation token (`GITHUB_TOKEN` не вміє Projects V2; `00_05 §2.2`)
 
 #### OPS.2 — SSOT Integrity Guard
 - **P1** · 👤 · 🟡 · → `00_05`
-- ✅ `ssot_guard.yml` (app/models·firmware·contracts·services; `type:*` bypass). · [ ] 👤 зробити required check на `main`
+- **Стан:** `ssot_guard.yml` реалізовано (app/models·firmware·contracts·services; semantic `type:*` bypass) — `00_05 §2.3`.
+- [ ] 👤 зробити required check на `main`
 
 #### OPS.3 — R&D Portfolio Management: Shape Up + cluster routing
 - **P1** · 👤 · 🟡 · → `00_04 §5`, `00_05 §6`
-- ✅ Shape Up template + Projects V2 kanban-mapping (R&D Cluster/Stage/Cycle + auto-routing; 4 кластери A/B/C/D). · [ ] 👤 перший betting cycle після UNI.1/UNI.8
+- **Стан:** Shape Up template + Projects V2 kanban-mapping реалізовано (R&D Cluster/Stage/Cycle + auto-routing; 4 кластери A/B/C/D) — `00_04 §5`, `00_05 §6`.
+- [ ] 👤 перший betting cycle після UNI.1/UNI.8
 
 #### OPS.4 — GitHub Projects V2: семестрова синхронізація з ChNU/ChDTU
 - **P2** · 👤 · 🟡 · → `00_05 §5`
-- ✅ семестр-мапінг (Fall/Spring + TRL milestones + 15.VI; `trl_sync.yml` стемпить `Academic Semester`). · [ ] 👤 узгодити календар з ФОТІУС (UNI.2) + створити `Academic Semester` single-select field у Projects V2
+- **Стан:** семестр-мапінг реалізовано (Fall/Spring + TRL milestones + 15.VI; `trl_sync.yml` стемпить `Academic Semester`) — `00_05 §5`.
+- [ ] 👤 узгодити календар з ФОТІУС (UNI.2) + створити `Academic Semester` single-select field у Projects V2
 
 #### OPS.6 — Bootstrap scripts для GitHub Projects V2 + IaC initial sync
 - **P2** · 👤 · 🟢 · → `00_05 §1.2/§6`
-- ✅ `lib/github_bootstrap.rb` (`FIELDS` SSOT, idempotent GraphQL diff, rake `github:bootstrap`, RSpec-покрито). · [ ] 👤 запустити `bin/bootstrap_github.sh` проти живого Projects V2 при setup/fork
+- **Стан:** `lib/github_bootstrap.rb` готовий (`FIELDS` SSOT, idempotent GraphQL diff, rake `github:bootstrap`, RSpec-покрито) — `00_05 §1.2/§6`.
+- [ ] 👤 запустити `bin/bootstrap_github.sh` проти живого Projects V2 при setup/fork
 
 #### OPS.7 — 00_07 → Projects V2 draft-issues sync (tracker-as-tasks IaC)
 - **P3** · 🤖 · ⚪ · → `00_05 §1.2`
-- Скрипт-парсер 00_07-пунктів (`#### ID` + meta-line + відкриті `[ ]`) → idempotent sync у Projects V2 draft-issues (поля з `lib/github_bootstrap.rb`: Module/TRL/Cluster/Appetite/SSOT Link). Спирається на канонну форму пункту (інтро 00_07) — стандартизація трекера = передумова. Чернетки скрипта нема; founder поки відклав («як треба»).
+- **Стан:** Не почато — скрипт-парсер 00_07-пунктів (`#### ID` + meta-line + відкриті `[ ]`) → idempotent sync у Projects V2 draft-issues (поля з `lib/github_bootstrap.rb`: Module/TRL/Cluster/Appetite/SSOT Link). Спирається на канонну форму пункту (інтро 00_07) — стандартизація трекера = передумова; чернетки скрипта нема, founder відклав («як треба»). Канон `00_05 §1.2`.
 - [ ] 🤖 парсер 00_07 → draft-issues (idempotent за ID; pri/executor/module → поля)
 - [ ] 👤 прогін проти живого Projects V2
 
@@ -121,7 +127,8 @@
 
 #### HW.32 — BME280 environmental sensing + VPD confounder [ADR `02_01 §3.4`]
 - **P1** · 🤖+👤 · 🟢 · → `02_01 §3.4`, `07_02 §1.3`
-- BME280 (t°/RH/тиск, I2C за TPS22860) → VPD confounder (False-Slashing kill, `05_05 §6/§7`) + клімат-оракул (`07_01`). DCI-guard: VPD НЕ в Lorenz-Z. ✅ docs (02_01/00_01/08_02/07_02/02_03/07_01) + `03_01` SENSE + TelemetryLog cols (structure.sql, recreate+seed). ✅ (2026-06-12) wire-дім перевирішено: VPD-індекс = CCM wire-rev2 **byte 19 `vpd_index`** ([`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security) ledger; стара претензія на 21B byte 14 колідувала з gossip-freeze — знято); шкала index→kPa визначається при калібруванні. ✅ (2026-06-12) **firmware pure-модуль `firmware/common/bme280.h`** — компенсація datasheet Bosch §8.2 (`Bme280_Compensate_T/P/H`) + VPD FAO-56 Tetens (`Bme280_Vpd_Index`, формула канонізована `02_01 §3.4`); host-golden `firmware/test/test_bme280.c` (10/0 — int-шлях звірено проти незалежної float-копії §8.1, VPD hand-anchored). · [x] 🤖 VPD-gate + sap-term реалізовано (inert, ENV-calibration-gated; `04_02` / `05_05 §7`; активація `05_05 §8`) · [x] 🤖 BME280 компенсація + VPD-квантизація (pure, host-tested) · [ ] 👤 bench (I2C bring-up `bme280_forced_read`, SENSE call-site вшивається з CCM-флипом, gate-timing, VPD-калібрування) + PTFE-мембрана механіка (`02_02`)
+- **Стан:** BME280 (t°/RH/тиск, I2C за TPS22860) приземлено host-side — docs + `03_01` SENSE + TelemetryLog cols (structure.sql) + firmware pure-модуль `firmware/common/bme280.h` (datasheet Bosch §8.2 компенсація `Bme280_Compensate_T/P/H` + VPD FAO-56 Tetens `Bme280_Vpd_Index`, host-golden `test_bme280.c`) + VPD-gate/sap-term у backend (inert, ENV-calibration-gated). Wire: VPD = CCM wire-rev2 **byte 19 `vpd_index`** ([`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)). DCI-guard: VPD НЕ в Lorenz-Z. Канон `02_01 §3.4` (формула/шкала/bench-чеклист) · slashing-роль `05_05 §6/§7` · клімат-оракул `07_01` · калібрування ваг `05_05 §8`.
+- [ ] 👤 bench: I2C bring-up `bme280_forced_read`, SENSE call-site вшивається з CCM-флипом, gate-timing, VPD-калібрування + PTFE-мембрана механіка (`02_02`)
 
 #### HW.1 — nTop model → SLM+HIP factory (Anode Zone 1)
 - **P0** · 👤 · ⚪ · → `01_01`, `01_02 §1.7` · ✅ ліцензія отримана
@@ -181,7 +188,7 @@
 
 #### HW.5 — Enzyme lifespan + Gen 2.0 chemistry stack
 - **P1** · 👤 · 🟡 · → `01_03 §1–3` (REWRITTEN 2026-05-22)
-- **Опис:** Довгострокова стабільність біоелектрохімічного стеку у кислому ксилемному середовищі (pH 4.5–5.5) при повній імунологічній невидимості для CODIT-каскаду. Цільовий термін **20–25 років**.
+- **Стан:** In-progress — ціль: довгострокова стабільність біоелектрохімічного стеку у кислому ксилемі (pH 4.5–5.5) + повна імунологічна невидимість для CODIT-каскаду, термін **20–25 років**. Архітектура = Gen 2.0 (одношарова FAD-GDH, деталі ↓; канон `01_03 §1–3`). In-silico Zero-Lab (TRL 3) ✅; фізичний Ti-coin in-vitro (TRL 4) pending.
 - **Gen 2.0 baseline (REWRITTEN 2026-05-22 — одношарова FAD-GDH архітектура):** Архітектура `01_03` повністю переписана на Gen 2.0. Gen 1.0 (GOx + Catalase + глутаральдегід + PEG) **визнана нежиттєздатною** і виключена з усіх лабораторних протоколів — не використовується навіть як baseline. Новий стек:
   - **Анод (Zone 1):** одношаровий `fMWCNT + Os-полімер + dgrFAD-GDH` (деглікозильована FAD-залежна глюкозодегідрогеназа з *Glomerella cingulata* або *Aspergillus*) → не виробляє H₂O₂, O₂-незалежна, повний pH 4.0–8.0 діапазон. Каталаза не потрібна.
   - **Захисна матриця:** **Genipin-Chitosan-CNC** (геніпін як нетоксичний зшивач замість глутаральдегіду + целюлозні нанокристали 2–6% для псевдопластики проти тигмоморфогенезу).
@@ -201,7 +208,9 @@
 ##### Підблокер HW.5.IS — In Silico Stage 0 (Zero-Lab) — `01_03 §3.4`
 > **Стратегія:** Computational reverse engineering хімії ДО першого Ti-monet. AlphaFold 3 + OpenMM + PySCF + scipy/numpy повністю Python-кервані → інтеграція з AI-clones. **Zero-Lab in-silico (= TRL 3) ✅ завершено (2026-05-25); фізичний TRL 4 = Ti-monet in-vitro (pending).** Q1-paper program (Стаття 1): ① Hammett mediator ✅, ② micro-solvation+speciation ✅, ④ FAD-GDH E° fix (+60→−265 мВ, Schachinger) ✅, ③ cathode λ/coupling ⏳ (Ru-fix validated: λ=0.78 vs Co ~3 eV). Then chemistry-notes backlog (↓) → draft.
 - [ ] 👤 **Інфраструктура:** workstation NVIDIA RTX 4090 ($5–10K) АБО AWS p5.2xlarge / GCP g2-standard-12 ($2–5/год)
-- [ ] 👤 **Joint Q1-publication з ЧНУ Мінаєвим:** "In Silico Design of Long-Lived Enzymatic Bio-Fuel Cells for Tree-Integrated Energy Harvesting" — `08_03` Стаття 28. **Текст draft-complete** (`paper/`: Methods/Results/Tables/Discussion/Abstract/Intro-40-refs/Fig2-cartoon, усі DOI ✅). Лишилось 👤: · [ ] 👤 **Fig 1** graphical-abstract (BioRender; code-schematic draft є) + **TOC-графіка** · [ ] 👤 фіналізувати cover letter (draft є) · ✅ **сабміт-ready** — publish-to-protect (UNI.3; `08_01 §2`): публікація = prior-art захист, без патентного гейту
+- [ ] 👤 **Joint Q1-publication з ЧНУ Мінаєвим:** "In Silico Design of Long-Lived Enzymatic Bio-Fuel Cells for Tree-Integrated Energy Harvesting" — `08_03` Стаття 28. Текст draft-complete (`paper/`: Methods/Results/Tables/Discussion/Abstract/Intro-40-refs/Fig2-cartoon, усі DOI), **сабміт-ready** — publish-to-protect (UNI.3; `08_01 §2`): публікація = prior-art захист, без патентного гейту:
+  - [ ] 👤 **Fig 1** graphical-abstract (BioRender; code-schematic draft є) + **TOC-графіка**
+  - [ ] 👤 фіналізувати cover letter (draft є)
 
 ###### 🧪 Chemistry-improvement notes (CHEM.N) — founder batch 2026-06-05, triaged + verified
 > 31 triaged + verified 2026-06-06; **5 corrected-out/merged Ruthless-Pruned** (00_06 §4 — refuted/dup/relocated; **git history**: CHEM.28 epitaxial-prestress · CHEM.30 acid-ΔG · CHEM.12 done-by-② · CHEM.17 dup-of-CHEM.23 · CHEM.24 magnetic-CNT→`02_03 §1.5`); 26 active below. **+5 cathode/method notes 2026-06-06 → CHEM.32-36** (verified vs canon first: Co→Ru low-λ + cMOF already in `01_03 §3.2`; pH-protonation already in all MD scripts — batch ↓). **Full verdicts in the SSOT canon (docs/):** anode → `01_03 §3.1` · matrix → `01_03 §3.3` · cathode levers → `01_03 §3.2` · in-silico methods → `PIPELINE_STATUS` Future · aggregation → `L1 §2` · computed → `SUMMARY`/`L3`. Thin pointers below. ⚠️ = weak.
@@ -676,16 +685,13 @@
 
 #### SE050-MIGRATION — ATECC608B → NXP SE050 + true-DePIN ladder (2026-06-07)
 - **P1** · 🤖+👤 · 🟡 · → [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security)
-- **Рішення (founder):** trust-напрям = **true-DePIN** («голос дерева» — дерево підписує власні дані non-extractable Ed25519; ні backend, ні оператор не підробить). SE мусить вміти Ed25519 → **ATECC608B (P-256) → SE050** (суперсет: Ed25519/EdDSA + AES-128/256 + monotonic counters + secure storage). AES-128 LoRa СТОЇТЬ (ARCH.42; тепер свідомий вибір, не SE-constraint). Ladder: **L0 кастодіально (зараз) → L1 Queen-attest → L2 per-tree** (energy-gated). Канон-дім = `03_05 §3.7` ADR. Ціна (~$2.40-3.25 vs $0.85) — founder: не проблема.
-- [x] 🤖 (2026-06-07) **Канон-дім `03_05 §3.7`**: ADR SE050+ladder · heading/callout (реверс ATECC→SE050) · Slot-1 P-256→**Ed25519** (on-chip keygen) · Status/SEC.14 naming · **AES-128-rationale One-Home-колапс ×6** («SE max 128» → реф §3.7, бо SE050 вміє 256) · legacy-banner над ATECC integration-mechanics.
-- [x] 🤖 (2026-06-07) **docs-дзеркала (name+ref) DONE:** `00_00` index · `03_01` (Flash-KV path-B) · `08_01` (Ярмілко) · BOM `02_01` row 13 + `07_02` RF Deck → SE050 (cost ~$2.40-3.25).
-- [ ] 🤖 **`03_05` deep mechanics → SE05x** (no-premature-canon: при eval-kit + datasheet-verify): candidate-table, `atcab_*`→`Se05x`/`sss` API-sketch, role-split table, latency/power/footprint, object-model замість 16 slots, on-chip Ed25519 keygen.
-- [x] 🤖 (2026-06-07) **firmware DONE:** `soldier/queen main.c` коментарі ATECC→SE050 (name + One-Home: «SE constraint»→AES-128-вибір/§3.7) + RUNBOOK eval-kit рядок. Comment-only (zero behavior).
-- [~] 🤖 (2026-06-07) **код partial:** `atecc_provisioner.rb` — SE050 header-нота + Slot-1 P-256→**Ed25519** (on-chip keygen) ✅ (comment-only, специ зелені). **Лишилось (bundled з eval-kit real-I²C):** rename `AteccProvisioner`→`SecureElementProvisioner` (+session/spec/factory refs) · SE05x emit замість `atcab_*` · DB-колонка `atecc_serial_hex`→`se_serial_hex` міграція (+structure.sql) — Гілка-B не live → ризик-кероване відкладання.
-- [x] 🤖 (2026-06-07) **honesty-pass DONE** (true-DePIN наратив): `05_01` (DePIN-роль) / `04_02` (W3bstreamVerify card) / `05_03` (IoTeX row) / `06_08` — «доводить фізичний STM32» → розділено **pipeline-integrity + DID-binding (є, master-backed)** vs **physical-origin** (custodial-now / device-bound-roadmap ladder / ЗВТ-metrology). `04_02` stale механізм виправлено (`binary_key`→`derive_iotex_seed` HKDF).
-- [x] 🤖 (2026-06-07) **Trust-origin ladder canon DONE** — first-class дім `05_02` (L0→L1→L2: рунги/хто-підписує/що-доводить/гейт/статус + «крипта доповнює ЗВТ+economics» + «енергія, не крипта, — гейт L2»). `03_05 §3.7` ladder злим до референсу (One-Home); honesty-рефи (05_01/04_02/05_03/06_08) перепнуто на дім; `00_06 §2` зареєстровано (ladder→05_02, SE-part→03_05 §3.7). ✅ Крок-B приклад SHA256→Ed25519-first виправлено при L1.
-- [ ] 👤 **SEC.6 hardware:** eval-kit order + datasheet-verify (SE050 Ed25519/EdDSA + monotonic counters + AES-128 + I²C + active/standby струми) + SEC.14 role (per-packet vs prov-only) + mass-BOM populate **разом з load-switch гейтом SE** (TPS22860-патерн; sleep-floor розрахунок — [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security) Power impact).
-- [~] 👤/🤖 **L1 Queen-attestation** — 🤖 **shipped (2026-06-07)**: firmware Queen software-Ed25519 (Monocypher, pinned submodule) підписує CoAP-батч (EDSK-сім'я Protected Flash; конверт One-Home `firmware/common/queen_attest.h`) + backend verify-до-decrypt у `UnpackTelemetryWorker` (nonce anti-replay за M2M-патерном; маркери `gateways.last_attested_at` + `telemetry_logs.gateway_attested`) + factory EDSK (`CommandBuilder`/`Session`; сім'я фабрично-хостова, НЕ HKDF-від-master) + попутно закрито `Load_CoAP_Key` TODO (KEYC писався бекендом, але не читався прошивкою). Parity: host C (Monocypher↔OpenSSL) ↔ RSpec (ruby `ed25519`) golden-KAT. Wire-дім [`03_05 §2.2`](03_05_Hardware_Symmetric_Crypto_and_Security); ladder-статус [`05_02`](05_02_Proof_of_Growth_Pipeline). · [ ] 👤 bench: EDSK-flash на кремнії + e2e attested-батч (RUNBOOK) · [ ] 🔗 HIL `queen_simulator` signed-режим (опційний e2e без заліза)
+- **Стан:** Рішення (founder) = **true-DePIN** («голос дерева»: дерево підписує власні дані non-extractable Ed25519, ні backend ні оператор не підробить) → SE: ATECC608B (P-256) → **SE050** (суперсет Ed25519/EdDSA + AES-128/256 + monotonic counters + secure storage). AES-128 LoRa стоїть (ARCH.42 — свідомий вибір, не SE-constraint). Ladder L0 кастодіально → L1 Queen-attest → L2 per-tree (energy-gated). **Host/doc-side migration done**: канон-дім ADR + Slot-1→Ed25519 + AES-128-One-Home-колапс ×6 + legacy-banner ([`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security)); docs-дзеркала (00_00/03_01/08_01/BOM) + firmware-коментарі + true-DePIN honesty-pass (05_01/04_02/05_03/06_08 — pipeline-integrity vs physical-origin розділено) + trust-origin ladder first-class дім ([`05_02`](05_02_Proof_of_Growth_Pipeline)). Ціна (~$2.40-3.25 vs $0.85) — founder: не проблема.
+- [~] 🤖 код partial: `atecc_provisioner.rb` SE050 header + Slot-1→**Ed25519** (on-chip keygen) ✅; **лишилось** (bundled з eval-kit real-I²C): rename `AteccProvisioner`→`SecureElementProvisioner` (+session/spec/factory refs) + SE05x emit замість `atcab_*` + DB-колонка `atecc_serial_hex`→`se_serial_hex` міграція (+structure.sql). Гілка-B не live → ризик-кероване відкладання.
+- [ ] 🤖 `03_05` deep mechanics → SE05x (no-premature-canon: при eval-kit + datasheet-verify): candidate-table, `atcab_*`→`Se05x`/`sss` API, role-split, latency/power/footprint, object-model замість 16 slots, on-chip Ed25519 keygen
+- [ ] 👤 SEC.6 hardware: eval-kit order + datasheet-verify (SE050 Ed25519/EdDSA + monotonic counters + AES-128 + I²C + active/standby струми) + SEC.14 role (per-packet vs prov-only) + mass-BOM populate **разом з load-switch гейтом SE** (TPS22860-патерн; sleep-floor — [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security) Power impact)
+- [~] 👤/🤖 L1 Queen-attestation — 🤖 **shipped**: firmware Queen software-Ed25519 (Monocypher, pinned) підписує CoAP-батч (EDSK Protected Flash; конверт `firmware/common/queen_attest.h`) + backend verify-до-decrypt у `UnpackTelemetryWorker` (nonce anti-replay; маркери `gateways.last_attested_at`/`telemetry_logs.gateway_attested`) + factory EDSK + закрито `Load_CoAP_Key` TODO; parity host C↔RSpec golden-KAT. Wire [`03_05 §2.2`](03_05_Hardware_Symmetric_Crypto_and_Security), ladder-статус [`05_02`](05_02_Proof_of_Growth_Pipeline). Лишилось:
+  - [ ] 👤 bench: EDSK-flash на кремнії + e2e attested-батч (RUNBOOK)
+  - [ ] 🔗 HIL `queen_simulator` signed-режим (опційний e2e без заліза)
 - [ ] 🔗 **L2 per-tree device-voice** (North-Star, energy-gated Scenario D / 2× anchor): on-chip Ed25519 keygen + device-keygen provisioning (не HKDF-only — ARCH.33) + Merkle-root signing (E.60) + signature-transmission (weekly ≈ 5 LoRa-frames). Post-anchor-TRL.
 - Cross-ref: SEC.6, SEC.14, ARCH.42, ARCH.43 (per-device-ізоляція post-FW.2), E.60 (Merkle), FW.2, FW.23, ARCH.33 (firmware-Ed25519 feasibility), STK.4 (ЗВТ), BIZ.13 (operator-bond).
 
@@ -715,7 +721,9 @@
 
 #### TEST.1 — Test coverage: RSpec gate raised; Solidity/firmware tracked
 - **P2** · 🤖 · 🟢 · → `04_06 §B.1`
-- Скоуп + політику гейту описує `04_06 §B.3`; gap-recipe + тріаж — `04_06 §B.4`. Пороги живуть тільки в `spec/spec_helper.rb`. · [x] 🤖 (2026-06-02) **RSpec**: відфільтровано `/lib/tasks/` (ops-оркестрація; логіка в lib-движках на 100%), піднято гейт (line/branch + per-group tripwire), великий branch+line-push із тріажем `04_06 §B.4` — мертві `&.`→`.`, реальні guard/empty-state/error/anonymous-policy тести, `stub_const` для forward-looking-гілок, прибрано dead-code (`weak_key_detector`/`resilient_client`/`emergency_response`/`tracker/dashboard`/`chainlink_router_version`/policies/`hil/*` тощо). · [ ] 🤖 RSpec залишок — branch-хвіст звужується партіями (2026-06-03 Batch 2+4: codex/match+node scope+guard-edges, celo low-balance-raise + Time-window, insurance Etherisc-idempotency, codex/citation nil-type, dashboard parser-guards, blockchain_minting wallet-nil identifier, wallet toucan-no-address) + **2 dead-branch рефактори** (insurance redundant `if status_paid?` за AASM triggered→paid; rollback dead `log.tree&.` за Tree `dependent: :delete_all`) + **ReDoS-fix** `TABLE_ID_RE` (CodeQL: вкладений `(?:[…]+\s*)*` → лінійний клас). Решта домінована **defensive** (Phlex-views `&.current_user`, env/load `defined?(...)`, model-validation-dead, exhaustive-case) → лишається за §B.4 (fragile white-box заради % = анти-§A.16–17). Таксономія dead→refactor vs defensive→leave+чому + decision-матриця + worked-examples — `04_06 §B.4/§B.5`. · [ ] 🤖 **Solidity** (`contracts/`): line/func високі, forge-тести зелені; forge branch% низький — переважно forge-артефакт (рахує кожен `require` + OZ-inherited; revert-шляхи покриті `testRevert_*`); `[profile.ci]` пофікшено (optimizer був off → не компілювалось на OZ P256). Глибший branch-targeting pass deferred. · [x] 🤖 (2026-06-11) **Firmware coverage-lane**: `make -C firmware/test coverage` (gcov, інструментована перебудова `-O0 --coverage`, звіт по owned `../common`/`../queen` — і `.c`, і header-only через TU-атрибуцію) + CI-крок visibility-без-порога (ОСТАННІМ — інструментовані бінарники зірвали б size-check). Перший прогін: майже все 100%, діра у свіжому `flash_ring.c` 92% → +тест повного drain-циклу → 94% (решта defensive guards, §B.4 leave). Попутно: `clean` не прибирав 3 новіші бінарники. Mock AES/TinyML/DMA — inherent host-обмеження (`04_06 §B.1.1`), main.c міряє QEMU/bench-фаза. · [x] 🤖 (2026-06-03) test-файли: коментарі аудитовано (всі spec/) — здорові (ID-refs + WHY + wire-layout; 0 dead-code / реальних TODO); виправлено count `~20 specs` + trimmed changelog-дати `ARCH.42 (date)`. · [x] 🤖 (2026-06-12) **seed-флак ВПОЛЬОВАНО й закрито**: рецепт «diff двох fixed-seed прогонів» виконано (інструмент — `scripts/coverage_seed_diff.rb`, рецепт у шапці; gotcha: SimpleCov мержить у 10-хв вікні → чистити `.resultset.json` між прогонами). Уся сюїта мала РІВНО один флак-сайт: `sessions#current_session` (2 рядки + 2 гілки) — інтеграційна спека незворотно (`Module#prepend` в `around`) тіньовила продакшн-метод за хибною преміссою «методу нема» → решта сюїти тестувала підміну (інтегріті-дефект, не лише coverage-шум). Препенд видалено; контрольна пара прогонів — 0 флоатерів. Тріаж-таксономія + worked example — `04_06 §B.4/§B.5`.
+- **Стан:** RSpec gate raised — `/lib/tasks/` відфільтровано (логіка в lib-движках 100%), line/branch підняті + per-group tripwire, великий branch+line-push з тріажем (мертві `&.`→`.`, real guard/empty-state/error tests, dead-code прибрано) + 2 dead-branch рефактори + ReDoS-fix `TABLE_ID_RE`; firmware coverage-lane `make -C firmware/test coverage` (gcov, owned `../common`/`../queen`, +`flash_ring` drain-test) живий; seed-флак вполльовано (`scripts/coverage_seed_diff.rb`; справжній інтегріті-дефект `sessions#current_session` `Module#prepend` знято). Пороги — лише `spec/spec_helper.rb`. Канон `04_06 §B.1/§B.3` (gate/scope) · `04_06 §B.4/§B.5` (gap-triage + dead-vs-defensive таксономія + worked-examples).
+- [ ] 🤖 RSpec залишок: branch-хвіст звужується партіями (решта домінована **defensive** — Phlex `&.current_user` / env `defined?` / model-validation-dead / exhaustive-case → leave за §B.4: fragile white-box заради % = анти-§A.16-17)
+- [ ] 🤖 Solidity (`contracts/`): глибший branch-targeting pass (line/func високі, forge-тести зелені; forge branch% низький — переважно forge-артефакт: кожен `require` + OZ-inherited, revert-шляхи покриті `testRevert_*`)
 
 ## §05 · Web3 / Економіка / Slashing
 
@@ -735,7 +743,9 @@
 
 #### BIZ.13 — Slashing principal-agent: investor capital vs operator-bond
 - **P2** · 🤖+👤 · 🟡 · → `05_05 §3.1`, `05_03 §Slashing`, `04_02`
-- Кат-A slash зрізає інвесторський `locked_balance`, хоча недбалість — провина оператора (principal-agent). ✅ decision memo → рекомендація **hybrid operator-bond**. · [ ] 👤 DAO confirm: hybrid vs investor-slash vs pure operator-bond · [ ] 🤖 якщо operator-bond — `OperatorBond` + `ProtocolParameters` + контракт + синх `05_05 §3`/`05_03`/`04_02`
+- **Стан:** Кат-A slash зрізає інвесторський `locked_balance`, хоча недбалість — провина оператора (principal-agent проблема); decision memo → рекомендація **hybrid operator-bond**. Канон `05_05 §3.1`, `05_03 §Slashing`, `04_02`.
+- [ ] 👤 DAO confirm: hybrid vs investor-slash vs pure operator-bond
+- [ ] 🤖 якщо operator-bond — `OperatorBond` + `ProtocolParameters` + контракт + синх `05_05 §3`/`05_03`/`04_02`
 
 #### E.60 — Merkle CID-witness: Polygon ↔ Filecoin integrity bridge
 - **P1** · 🤖 · 🟢 · → `05_02 §E.60`
@@ -845,39 +855,53 @@
 
 #### BIZ.1 — 1 SCC = ? kg CO₂
 - **P2** · 👤 · 🟡 · → `07_01`, `05_03`
-- ✅ 2000 SCC = 1 tCO₂ (0.5 кг/SCC), carbon coefficient per-species. · [ ] 👤 сертифікація методології (Verra/Gold Standard, Post-TRL 7 → BIZ.9)
+- **Стан:** 2000 SCC = 1 tCO₂ (0.5 кг/SCC), carbon coefficient per-species — канон `07_01`, `05_03`.
+- [ ] 👤 сертифікація методології (Verra/Gold Standard, Post-TRL 7 → BIZ.9)
 
 #### BIZ.2 — B2B MSA (Master Service Agreement)
 - **P1** · 👤 · ⚪ · → `07_01`, `08_02 §5`
-- Партнер: СЄУ (Аблязов Д.Е., к.ю.н.). · [ ] 👤 юр-консультація (MiCA/ERC-3643/RWA) → MSA template (Term Sheet + Carbon Credit Purchase Agreement) → review практикуючим юристом
+- **Стан:** Не почато — B2B MSA template; партнер СЄУ (Аблязов Д.Е., к.ю.н.). Канон `07_01`, `08_02 §5`.
+- [ ] 👤 юр-консультація (MiCA/ERC-3643/RWA) → MSA template (Term Sheet + Carbon Credit Purchase Agreement) → review практикуючим юристом
 
 #### BIZ.3 — B2C ToS / Privacy Policy
 - **P2** · 👤 · ⚪ · → `07_01`
+- **Стан:** Не почато — B2C юр-документи (канон `07_01`).
 - [ ] 👤 ToS draft + Privacy Policy (GDPR) + Cookie Policy
 
 #### BIZ.6 — Supply chain war-zone risk mitigation
 - **P1** · 👤 · 🟡 · → `07_02 §8.1.1`
-- ✅ Contingency Plan EU Backup DMLS Hubs (4 кандидати; triggers; +~20% payback) — UA-підрядники у зоні бойових дій. · [ ] 👤 отримати quotes для порівняння (→ BIZ.8)
+- **Стан:** Contingency Plan EU Backup DMLS Hubs готовий (4 кандидати; triggers; +~20% payback) — UA-підрядники у зоні бойових дій. Канон `07_02 §8.1.1`.
+- [ ] 👤 отримати quotes для порівняння (→ BIZ.8)
 
 #### BIZ.8 — EU DMLS quotes → Frame Agreement (procurement track, extends BIZ.6)
 - **P1** · 👤 · ⚪ · → `07_02 §8.1.1`
-- BIZ.6 ✅ ідентифікував 4 EU кандидати (3D Lab PL, Materialise BE, Sauber/Lithoz, TRUMPF). · [ ] 👤 quotes у 3D Lab PL + Materialise BE → порівняльна таблиця (раніше OPS.5) · [ ] 👤 NDA+RFQ зі 3D Lab PL → sample part order (10 шт) quality benchmark → Frame Agreement (+20% premium, 30-day activation)
+- **Стан:** Не почато — BIZ.6 ✅ ідентифікував 4 EU кандидати (3D Lab PL, Materialise BE, Sauber/Lithoz, TRUMPF); procurement-трек до Frame Agreement. Канон `07_02 §8.1.1`.
+- [ ] 👤 quotes у 3D Lab PL + Materialise BE → порівняльна таблиця (раніше OPS.5)
+- [ ] 👤 NDA+RFQ зі 3D Lab PL → sample part order (10 шт) quality benchmark → Frame Agreement (+20% premium, 30-day activation)
 
 #### BIZ.9 — Незалежний carbon credit методолог (Verra/Gold Standard)
 - **P2** · 👤 · ⚪ · → `07_01 §3`, `07_02 §7.3`
-- Конвертація SCC utility-token → сертифіковані kg CO₂ для institutional buyers потребує independent methodology audit (Verra/Gold Standard/Puro.earth). · [ ] 👤 engagement methodologist (~$50-100k) → PDD у Verra · [ ] 🔗 залежить від HW.3 (Arrhenius) + UNI.6/UNI.7 (DFT+diffusion)
+- **Стан:** Не почато — конвертація SCC utility-token → сертифіковані kg CO₂ для institutional buyers потребує independent methodology audit (Verra/Gold Standard/Puro.earth). Канон `07_01 §3`, `07_02 §7.3`.
+- [ ] 👤 engagement methodologist (~$50-100k) → PDD у Verra
+- [ ] 🔗 залежить від HW.3 (Arrhenius) + UNI.6/UNI.7 (DFT+diffusion)
 
 #### BIZ.11 — RWA pilot реєстрація лісової ділянки через Polygon Hadron
 - **P2** · 🤖+👤 · ⚪ · → `07_01 §8`
-- Hadron (ERC-3643) RWA-pilot: 1 ділянка з кадастром + biomass appraisal (LIDAR+ground) + Hadron compliance. · [ ] 👤 партнер-лісокористувач (post-war/Carpathian) + кадастр/biomass appraisal · [ ] 🤖 `Hadron::TokenizeForestPlotService` + KYC flow spec · [ ] 🔗 після BIZ.2 (MSA)
+- **Стан:** Не почато — Hadron (ERC-3643) RWA-pilot: 1 ділянка з кадастром + biomass appraisal (LIDAR+ground) + Hadron compliance. Канон `07_01 §8`.
+- [ ] 👤 партнер-лісокористувач (post-war/Carpathian) + кадастр/biomass appraisal
+- [ ] 🤖 `Hadron::TokenizeForestPlotService` + KYC flow spec
+- [ ] 🔗 після BIZ.2 (MSA)
 
 #### BIZ.14 — SFC Vote-Escrow during breach→slash lag (07_01 SFC vote-escrow residual)
 - **P3** · 🤖 · 🟢 · → `07_01 §8`
-- ✅ Core закрито: `SilkenForestCoin.slash()` (SLASHER_ROLE) зменшує voting power при slashing → атака «купити SFC + навмисне порушення NaaS» неможлива. 🟡 Residual: ~1–5 хв lag (`web3_critical` черга) між SCC-slash і SFC-slash — у вікні учасник технічно ще може проголосувати. · [ ] 🔗 Vote-Escrow (veToken) при `breached`-контрактах — опціонально, gated на повний DAO governance launch (BIZ.4)
+- **Стан:** Core закрито — `SilkenForestCoin.slash()` (SLASHER_ROLE) зменшує voting power при slashing → атака «купити SFC + навмисне порушення NaaS» неможлива. Residual: ~1–5 хв lag (`web3_critical` черга) між SCC-slash і SFC-slash — у вікні учасник технічно ще може проголосувати. Канон `07_01 §8`.
+- [ ] 🔗 Vote-Escrow (veToken) при `breached`-контрактах — опціонально, gated на повний DAO governance launch (BIZ.4)
 
 #### BIZ.15 — B2B Fiat-to-Retirement SPV (corporate carbon on-ramp)
 - **P2** · 👤 · ⚪ · → `07_01 §8`
-- Корпорації з ESG-зобов'язаннями не триматимуть крипту/ключі заради ретайрменту — потрібен SPV-міст: фіат → SPV купує+ретайрить SCC → сертифікат офсету (CBAM/ISO 14064). Поточний `KlimaRetirementWorker` припускає, що клієнт уже on-chain власник SCC (нот.19). · [ ] 👤 юрисдикція SPV + ліцензія на вуглецеві активи + кастодіан крипти (СЄУ Аблязов Д., RWA/MiCA — `08_02 §5`) · [ ] 👤 бухгалтерська класифікація + сертифікат-флоу (СЄУ Ус Г.)
+- **Стан:** Не почато — корпорації з ESG-зобов'язаннями не триматимуть крипту/ключі заради ретайрменту → потрібен SPV-міст: фіат → SPV купує+ретайрить SCC → сертифікат офсету (CBAM/ISO 14064). Поточний `KlimaRetirementWorker` припускає, що клієнт уже on-chain власник SCC (нот.19). Канон `07_01 §8`.
+- [ ] 👤 юрисдикція SPV + ліцензія на вуглецеві активи + кастодіан крипти (СЄУ Аблязов Д., RWA/MiCA — `08_02 §5`)
+- [ ] 👤 бухгалтерська класифікація + сертифікат-флоу (СЄУ Ус Г.)
 
 ## §08 · Академічна інтеграція + External Stakeholders
 
@@ -885,71 +909,96 @@
 
 #### UNI.1 — Перший контакт з деканом Онищенком (ChNU FOTIUS)
 - **P0** · 👤 · ⚪ · → `08_01`
-- Блокує всю лаб-роботу, 10 публікацій, 11 магістерських. · [ ] 👤 призначити + провести зустріч
+- **Стан:** Не почато — перший контакт з деканом Онищенком (ChNU FOTIUS); блокує всю лаб-роботу, 10 публікацій, 11 магістерських. Канон `08_01`.
+- [ ] 👤 призначити + провести зустріч
 
 #### UNI.2 — 8 зустрічей з факультетом ФОТІУС
 - **P1** · 👤 · ⚪ · → `08_02`
+- **Стан:** Не почато — 8 зустрічей з факультетом ФОТІУС (по кафедрах). Канон `08_02`.
 - [ ] 👤 8 зустрічей: Супруненко (PN-verification/Convolution) · Онищенко (stochastic B&B/Petri) · Ярмілко (Embedded/ECDH) · Порубльов (Discrete Math/reliability) · Косенюк (RF/FEC/compliance) · Бушин (CNN/BSP/DMLS) · Осауленко (portfolio) · Любченко (GA/NN)
 
 #### UNI.3 — Defensive-publication + open-license execution (IP-постава)
 - **P1** · 🤖+👤 · 🟡 · → `08_01 §2`
-- ✅ Постава = **defensive-publication-first** (`08_01 §2`; патент НЕ подаємо). 🤖 Ліцензії застосовано (AGPL / CERN-OHL-S / CC-BY-SA + `/NOTICE`); disclosure готовий ([`defensive_disclosure.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/anchor/defensive_disclosure.md)) + landscape ([`prior_art_landscape.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/anchor/prior_art_landscape.md)). **Стаття 1 розблокована** (publish-to-protect). Owner-дії: · [ ] 👤 TDCommons-постинг disclosure (prior-art якір) · [ ] 👤 trademark-заявка SilkenNet™/GaiaNexus™/SCC™ через TISC (UNI.15) · [ ] 👤 Кафедра-ІВ open-license + AF3 legal review (UNI.16) · [ ] 🤖 **SPDX-headers по source** (`app`/`lib`/`firmware`[крім `extern`]/`contracts`/`tools` = `AGPL-3.0-or-later`; CERN-OHL-S для hw-design-файлів) — скриптом, ідемпотентно (skip-if-present); великий механічний diff → **deferred** (plan Phase 7)
+- **Стан:** Постава = **defensive-publication-first** (`08_01 §2`; патент НЕ подаємо). Ліцензії застосовано (AGPL / CERN-OHL-S / CC-BY-SA + `/NOTICE`); disclosure готовий ([`defensive_disclosure.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/anchor/defensive_disclosure.md)) + landscape ([`prior_art_landscape.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/anchor/prior_art_landscape.md)) → **Стаття 1 розблокована** (publish-to-protect).
+- [ ] 👤 TDCommons-постинг disclosure (prior-art якір)
+- [ ] 👤 trademark-заявка SilkenNet™/GaiaNexus™/SCC™ через TISC (UNI.15)
+- [ ] 👤 Кафедра-ІВ open-license + AF3 legal review (UNI.16)
+- [ ] 🤖 SPDX-headers по source (`app`/`lib`/`firmware`[крім `extern`]/`contracts`/`tools` = `AGPL-3.0-or-later`; CERN-OHL-S для hw-design) — скриптом, ідемпотентно (skip-if-present); великий механічний diff → deferred (plan Phase 7)
 
 #### UNI.4 — ChNU школа Мінаєва: DFT-моделювання EBFC
 - **P1** · 👤 · ⚪ · → `08_01 Стаття 1`, `08_03 §1`
-- Квантово-хім. симуляція streaming potential на TiO₂-гіроїді + адсорбція кислот ксилеми (школа Мінаєва, світовий DFT). Ціль: Q1 *Electrochimica Acta*; блокує seed credibility. · [ ] 👤 зустріч (через декана хімії) + NDA/IP (BIZ.10) + спільний грант MES/Horizon
+- **Стан:** Не почато — квантово-хім. симуляція streaming potential на TiO₂-гіроїді + адсорбція кислот ксилеми (школа Мінаєва, світовий DFT); ціль Q1 *Electrochimica Acta*, блокує seed credibility. Канон `08_01 Стаття 1`, `08_03 §1`.
+- [ ] 👤 зустріч (через декана хімії) + NDA/IP (BIZ.10) + спільний грант MES/Horizon
 
 #### UNI.5 — ChNU школа Гусака: дифузійна деградація 20-років (Kirkendall effect)
 - **P1** · 👤 · ⚪ · → `08_01 Стаття 2`, `08_03 §2`
-- Моделювання Kirkendall на Ti-6Al-4V/xylem + Arrhenius 12-тижн (школа Гусака, diffusion-controlled corrosion). Ціль: Q1 *Corrosion Science*; 20+ years claim. Залежить HW.3. · [ ] 👤 зустріч + спільний експеримент HW.3 + co-authored paper
+- **Стан:** Не почато — моделювання Kirkendall на Ti-6Al-4V/xylem + Arrhenius 12-тижн (школа Гусака, diffusion-controlled corrosion); ціль Q1 *Corrosion Science*, 20+ years claim; залежить HW.3. Канон `08_01 Стаття 2`, `08_03 §2`.
+- [ ] 👤 зустріч + спільний експеримент HW.3 + co-authored paper
 
 #### UNI.9 — ChDTU Карапетян: Data Science колаборація
 - **P1** · 👤 · ⚪ · → `08_02 §2`
-- ChDTU R-кластер для ML; А.Р. Карапетян — статистика телеметрії (anomaly/fraud), магістерські. · [ ] 👤 зустріч (ChDTU rectorat) + кафедральна тема «Statistics of Bio-IoT Telemetry» + 2-3 магістерські (2026-2027) · [ ] 🤖 SLA R-кластеру (тренування `silken_forest.marshal`, post-TRL 7)
+- **Стан:** Не почато — ChDTU R-кластер для ML; А.Р. Карапетян — статистика телеметрії (anomaly/fraud), магістерські. Канон `08_02 §2`.
+- [ ] 👤 зустріч (ChDTU rectorat) + кафедральна тема «Statistics of Bio-IoT Telemetry» + 2-3 магістерські (2026-2027)
+- [ ] 🤖 SLA R-кластеру (тренування `silken_forest.marshal`, post-TRL 7)
 
 #### UNI.10 — ChDTU Гончаров (ФЕТР): RF верифікація + EMC pre-compliance
 - **P1** · 👤 · ⚪ · → `08_02 §2`
-- А.А. Гончаров (ФЕТР): VNA + анехоїчна камера для (a) SMD-антена під PEEK (HW.17), (b) Link Budget у лісі (SF7-9, 50-250м), (c) EMC pre-compliance CE/FCC (E.11). · [ ] 👤 зустріч + RF-лаб access + VNA-вимір PEEK-кришки (1.5/2.0/2.5мм) + Link Budget field test · [ ] 🔗 залежить HW.9 + HW.17
+- **Стан:** Не почато — А.А. Гончаров (ФЕТР): VNA + анехоїчна камера для (a) SMD-антена під PEEK (HW.17), (b) Link Budget у лісі (SF7-9, 50-250м), (c) EMC pre-compliance CE/FCC (E.11). Канон `08_02 §2`.
+- [ ] 👤 зустріч + RF-лаб access + VNA-вимір PEEK-кришки (1.5/2.0/2.5мм) + Link Budget field test
+- [ ] 🔗 залежить HW.9 + HW.17
 
 #### UNI.11 — ChDTU Базіло+Бондаренко (ПМКТ): акустична валідація фононної лінзи
 - **P2** · 👤 · ⚪ · → `08_02 §2`, `03_03 §10`
-- **P1 у Mongabay-пивоті** (E.59). ПМКТ (п'єзоелектрика + акуст. метаматеріали): EIS п'єзодиска 25-150кГц (cavitation) + верифікація гіроїдного phonon lens. Ціль: Q1 *IEEE TBME*. 🌿 Mongabay: + dawn/dusk Cherkasy Soundscape Library для 5-class TinyML «Fauna» (`08_01 Стаття 24a`). · [ ] 👤 зустріч Базіло+Бондаренко + EIS-протокол + acoustic стенд (HW.1) · [ ] 🌿 dawn/dusk recordings з UNI.13a (Спрягайло-Гаврилюк): AudioMoth, 4 сезони, ≥30хв dawn+dusk/ділянку, labeled таксони
+- **Стан:** Не почато (**P1 у Mongabay-пивоті**, E.59) — ПМКТ (п'єзоелектрика + акуст. метаматеріали): EIS п'єзодиска 25-150кГц (cavitation) + верифікація гіроїдного phonon lens; ціль Q1 *IEEE TBME*. Канон `08_02 §2`, `03_03 §10`.
+- [ ] 👤 зустріч Базіло+Бондаренко + EIS-протокол + acoustic стенд (HW.1)
+- [ ] 🌿 Mongabay: dawn/dusk Cherkasy Soundscape Library для 5-class TinyML «Fauna» (`08_01 Стаття 24a`) — recordings з UNI.13a (Спрягайло-Гаврилюк): AudioMoth, 4 сезони, ≥30хв dawn+dusk/ділянку, labeled таксони
 
 #### 🌿 UNI.13a — ChNU Біо-хаб (Спрягайло+Гаврилюк): Acoustic Biodiversity Baseline (Mongabay)
 - **P1** · 👤 · 🌿 · → `08_01 §1/§2`, `08_01 Стаття 24a`
-- Delgado et al. (Nicoya, 119 ділянок, 16k год; Mongabay 2026): dawn/dusk fauna-піки = маркер біорізноманіття (NDVI бачить покрив, не функцію). UA-аналог: **Cherkasy Soundscape Library** (4 сезони, з ЧДТУ ПМКТ UNI.11) → ground truth для 5-class TinyML (FW.4-EXT) + Q1 (Стаття 24a). · [ ] 👤 зустріч Спрягайло (проректор) + Гаврилюк (ННІ природничих) + студенти-біологи + joint methodology workshop (з ЧДТУ ПМКТ) + expedition runs (4 ділянки × 4 сезони × dawn/dusk ≈ 32 записи) · [ ] 🔗 manual labeling (комахи/птахи/амфібії 0-63) → GA-оптимізація Любченко (UNI.6/E.52-EXT) + cross-val 10-річні дані (Спрягайло) + Horizon CL6 grant (BIZ.12)
+- **Стан:** Far-horizon (Mongabay-пивот) — Delgado et al. (Nicoya, 119 ділянок, 16k год; Mongabay 2026): dawn/dusk fauna-піки = маркер біорізноманіття (NDVI бачить покрив, не функцію). UA-аналог: **Cherkasy Soundscape Library** (4 сезони, з ЧДТУ ПМКТ UNI.11) → ground truth для 5-class TinyML (FW.4-EXT) + Q1. Канон `08_01 §1/§2`, `08_01 Стаття 24a`.
+- [ ] 👤 зустріч Спрягайло (проректор) + Гаврилюк (ННІ природничих) + студенти-біологи + joint methodology workshop (з ЧДТУ ПМКТ) + expedition runs (4 ділянки × 4 сезони × dawn/dusk ≈ 32 записи)
+- [ ] 🔗 manual labeling (комахи/птахи/амфібії 0-63) → GA-оптимізація Любченко (UNI.6/E.52-EXT) + cross-val 10-річні дані (Спрягайло) + Horizon CL6 grant (BIZ.12)
 
 #### UNI.12 — ChIPB-NUTSU: пожежна безпека + параметричне страхування
 - **P1** · 👤 · ⚪ · → `08_02 §3`
-- ChIPB + НУЦЗУ: (1) валідація тригерів параметричного страхування (FRP/confidence з dClimate), (2) SOP для 7 EwsAlert-типів (drought/insect/vandalism/fire/seismic/fault/entropy), (3) ДСНС API. · [ ] 👤 cold contact ректорат + презентація fire-safety stack + joint SOP workshop (ARCH.31) · [ ] 🔗 залежить UNI.14 (СЄУ legal) для structuring страхування
+- **Стан:** Не почато — ChIPB + НУЦЗУ: (1) валідація тригерів параметричного страхування (FRP/confidence з dClimate), (2) SOP для 7 EwsAlert-типів (drought/insect/vandalism/fire/seismic/fault/entropy), (3) ДСНС API. Канон `08_02 §3`.
+- [ ] 👤 cold contact ректорат + презентація fire-safety stack + joint SOP workshop (ARCH.31)
+- [ ] 🔗 залежить UNI.14 (СЄУ legal) для structuring страхування
 
 #### UNI.13 — ChMA: біохімія EBFC + токсикологія
 - **P2** · 👤 · ⚪ · → `08_02 §4`
-- ChMA: (1) валідація dgrFAD-GDH + Laccase/ZIF-nanozyme при pH 4.5-5.5 (`01_03`), (2) токсикологія Ti/Al/V іонів, (3) геніпін cross-linking біосумісність (vs глутаральдегід). ⚠️ посади не верифіковані. · [ ] 👤 СПОЧАТКУ verify посади (сайт ChMA) → cold contact ректор → joint biochemistry protocol EBFC Gen 2.0 (HW.5)
+- **Стан:** Не почато — ChMA: (1) валідація dgrFAD-GDH + Laccase/ZIF-nanozyme при pH 4.5-5.5 (`01_03`), (2) токсикологія Ti/Al/V іонів, (3) геніпін cross-linking біосумісність (vs глутаральдегід). ⚠️ посади не верифіковані. Канон `08_02 §4`.
+- [ ] 👤 СПОЧАТКУ verify посади (сайт ChMA) → cold contact ректор → joint biochemistry protocol EBFC Gen 2.0 (HW.5)
 
 #### UNI.14 — СЄУ: токеноміка RWA + правова архітектура
 - **P1** · 👤 · ⚪ · → `08_02 §5`
-- Розширення UNI.8. СЄУ: (1) MSA/Term Sheet (Аблязов Д., к.ю.н.), (2) KYC/AML юросіб (Hadron), (3) DAO як юрособа (cooperative/Swiss Verein), (4) ESG Accounting (Ус Г.О.). ⚠️ 7 посад потребують verify. · [ ] 👤 зустріч Чудаєва (ректор)/Аблязова Н. (UNI.8) + verify 7 посад + MoU + workshop Аблязов (MSA) + workshop Ус (ESG framework)
+- **Стан:** Не почато (розширення UNI.8) — СЄУ: (1) MSA/Term Sheet (Аблязов Д., к.ю.н.), (2) KYC/AML юросіб (Hadron), (3) DAO як юрособа (cooperative/Swiss Verein), (4) ESG Accounting (Ус Г.О.). ⚠️ 7 посад потребують verify. Канон `08_02 §5`.
+- [ ] 👤 зустріч Чудаєва (ректор)/Аблязова Н. (UNI.8) + verify 7 посад + MoU + workshop Аблязов (MSA) + workshop Ус (ESG framework)
 
 #### UNI.8 — Перший контакт з ректоратом СЄУ (legacy ID — see UNI.14)
 - **P0** · 👤 · ⚪ · → `08_02 §5`
-- Блокує Economic Whitepaper, Legal Framework, NaaS шаблони (`07_01` B2B-MSA / B2C-ToS). · [ ] 👤 зустріч Чудаєва/Аблязова Н. + verify 7 посад + MoU СЄУ↔SilkenNet + workshops Аблязов (MSA) + Ус (ESG)
+- **Стан:** Не почато — перший контакт з ректоратом СЄУ; блокує Economic Whitepaper, Legal Framework, NaaS шаблони (`07_01` B2B-MSA / B2C-ToS). Канон `08_02 §5`.
+- [ ] 👤 зустріч Чудаєва/Аблязова Н. + verify 7 посад + MoU СЄУ↔SilkenNet + workshops Аблязов (MSA) + Ус (ESG)
 
 #### UNI.15 — ЧНУ TISC engagement (prior-art landscape + trademark + open-license consult)
 - **P1** · 👤+🤖 · 🔗 · → `08_01 §2.1` · 🔗 UNI.1 (MoU)
-- TISC ЧНУ (WIPO/УкрНОІВІ): (1) **prior-art landscape** (новизна Статті 1 + анти-захоплення → [`prior_art_landscape.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/anchor/prior_art_landscape.md)), (2) **торгові марки** SilkenNet™/GaiaNexus™/SCC™ (~5-10k UAH; подача — повірений УкрНОІВІ), (3) open-license UA-сумісність consult. **Патент НЕ подаємо** (defensive publication, `08_01 §2`). · [x] 🤖 prior-art landscape готовий (query-sets + CPC) · [ ] 👤 контакт TISC (Спрягайло) + auxiliary MoU + trademark-заявка + open-license sanity
+- **Стан:** prior-art landscape готовий (query-sets + CPC, [`prior_art_landscape.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/anchor/prior_art_landscape.md)); далі TISC ЧНУ (WIPO/УкрНОІВІ) engagement — (2) торгові марки SilkenNet™/GaiaNexus™/SCC™ (~5-10k UAH; повірений УкрНОІВІ) + (3) open-license UA-сумісність consult. Патент НЕ подаємо (defensive publication, `08_01 §2.1`). Заблоковано на UNI.1 (MoU).
+- [ ] 👤 контакт TISC (Спрягайло) + auxiliary MoU + trademark-заявка + open-license sanity
 
 #### UNI.16 — ЧНУ Кафедра ІВ engagement (юр-експертиза RWA/токеноміки + open-license)
 - **P1** · 👤 · 🔗 · → `08_01 §2.1` · 🔗 UNI.1 (MoU)
-- Кафедра ІВ ЧНУ — точковий UA-юрисдикційний review (СЄУ §1F = макро): (1) RWA ERC-3643 vs Лісовий Кодекс/ПЗФ, (2) SCC/SFC за ЗУ «Про віртуальні активи» 2022 + MiCA 2024, (3) NaaS у UA Civil Code, (4) авторське право `bio_contract.rb`/`Attractor` (як основа enforcement копілефту, не пропрієтарність), (5) **open-license review: AGPL/CERN-OHL-S/CC-BY-SA дійсність у UA + AF3 non-commercial × комерц-вимір**. Ціль: 2 меморандуми + license-sanity. · [ ] 👤 контакт зав. кафедри + workshop Аблязов (UA×MiCA) + меморандум RWA (розблок `07_01` RWA-передумов) + меморандум SCC + open-license/AF3 review
+- **Стан:** Заблоковано на UNI.1 (MoU) — Кафедра ІВ ЧНУ точковий UA-юрисдикційний review (СЄУ §1F = макро): (1) RWA ERC-3643 vs Лісовий Кодекс/ПЗФ, (2) SCC/SFC за ЗУ «Про віртуальні активи» 2022 + MiCA 2024, (3) NaaS у UA Civil Code, (4) авторське право `bio_contract.rb`/`Attractor` (основа enforcement копілефту), (5) open-license review (AGPL/CERN-OHL-S/CC-BY-SA дійсність у UA + AF3 non-commercial × комерц-вимір). Ціль: 2 меморандуми + license-sanity. Канон `08_01 §2.1`.
+- [ ] 👤 контакт зав. кафедри + workshop Аблязов (UA×MiCA) + меморандум RWA (розблок `07_01` RWA-передумов) + меморандум SCC + open-license/AF3 review
 
 #### UNI.17 — ChDTU Хоменко (Кафедра металорізальних верстатів): прецизійна механіка + DMLS post-processing
 - **P2** · 👤 · ⚪ · → `08_02 §2`
-- Хоменко (Заслужений винахідник, 80+ патентів): прецизійна обробка + різьба анкера для живої деревини (`01_01`/`01_02`/`02_02`, deinstall `08_02 §3 Несен`). · [ ] 👤 контакт (ChDTU rectorat) + prior-art landscape consult (UNI.15) + прототип різальної геометрії в ЧДТУ machine shop
+- **Стан:** Не почато — Хоменко (Заслужений винахідник, 80+ патентів): прецизійна обробка + різьба анкера для живої деревини (`01_01`/`01_02`/`02_02`, deinstall `08_02 §3 Несен`). Канон `08_02 §2`.
+- [ ] 👤 контакт (ChDTU rectorat) + prior-art landscape consult (UNI.15) + прототип різальної геометрії в ЧДТУ machine shop
 
 #### UNI.18 — ЧНУ ректорат: follow-up рішення + рамковий MoU
-- **P1** · 👤 · ⚪ · → `08_02`, `08_01`
-- Зустрічі **відбулися** (Кирилюк, ректор — 6 трав. 2026; Спрягайло — 8 трав.) → очікується рішення ректорату, рамковий MoU ЧНУ↔SilkenNet **ще не підписаний**. Тиша достатньо довга для ввічливого нагадування. NB субординація: ректор делегує операційну ФОТІУС-координацію декану Онищенку (UNI.1) — НЕ маршрутизувати «теплий інтро» через декана після зустрічі з ректором. · [ ] 👤 ввічливий follow-up Кирилюк/Спрягайло + дотиснути рамковий MoU (framework — BIZ.10)
+- **P1** · 👤 · 🟡 · → `08_02`, `08_01`
+- **Стан:** Зустрічі **відбулися** (Кирилюк, ректор — 6 трав. 2026; Спрягайло — 8 трав.) → очікується рішення ректорату, рамковий MoU ЧНУ↔SilkenNet **ще не підписаний**; тиша достатньо довга для ввічливого нагадування. NB субординація: ректор делегує операційну ФОТІУС-координацію декану Онищенку (UNI.1) — НЕ маршрутизувати «теплий інтро» через декана після зустрічі з ректором. Канон `08_02`, `08_01`.
+- [ ] 👤 ввічливий follow-up Кирилюк/Спрягайло + дотиснути рамковий MoU (framework — BIZ.10)
 
 ### 🌐 External Stakeholders (B2G / B2B / Cultural — non-academic outreach)
 
@@ -957,57 +1006,72 @@
 
 #### STK.1 — Tier 1 B2G: Дзюбенко (ДП "Ліси України") — легальний доступ до Черкаського бору
 - **P1** · 👤 · ⚪ · → `08_03 §2.1`
-- Trigger: TRL 5 у `01_01`. Заслужений лісівник + д.е.н. + проф. ЧДТУ; підпис → експериментальний полігон у держлісі (канал через `08_02 §2` ЧДТУ MoU). · [ ] 👤 verify title/contact (ChDTU rector) → first-meeting brief (NaaS+ESG/FSC) → Pilot Site MoU → координація з UNI.6 (Спрягайло) ПЗФ
+- **Стан:** Не почато (trigger: TRL 5 у `01_01`) — Дзюбенко (ДП «Ліси України»), Заслужений лісівник + д.е.н. + проф. ЧДТУ; підпис → експериментальний полігон у держлісі (канал через `08_02 §2` ЧДТУ MoU). Канон `08_03 §2.1`.
+- [ ] 👤 verify title/contact (ChDTU rector) → first-meeting brief (NaaS+ESG/FSC) → Pilot Site MoU → координація з UNI.6 (Спрягайло) ПЗФ
 
 #### STK.2 — Tier 1 B2G: Сегеда (ДП "Смілянське ЛГ") — еко-аудит + Геронимівка
 - **P1** · 👤 · ⚪ · → `08_03 §2.2`
-- Trigger: після STK.1. Заслужений природоохоронець у Геронимівці (центр Genesis-кластера); еко-аудит + розширення в Смілянщину. · [ ] 👤 first-contact (cross-link UNI.6 Спрягайло ПЗФ) → біосумісність (LoRaWAN+CODIT) → DAO advisory (PoG oracle validation)
+- **Стан:** Не почато (trigger: після STK.1) — Сегеда (ДП «Смілянське ЛГ»), Заслужений природоохоронець у Геронимівці (центр Genesis-кластера); еко-аудит + розширення в Смілянщину. Канон `08_03 §2.2`.
+- [ ] 👤 first-contact (cross-link UNI.6 Спрягайло ПЗФ) → біосумісність (LoRaWAN+CODIT) → DAO advisory (PoG oracle validation)
 
 #### STK.3 — Tier 1 B2G: Заслужений юрист — Legal Wrapper для SCC
 - **P1** · 👤 · 🔗 · → `08_03 §2.4`
-- 🔗 блок: UNI.16 (Кафедра ІВ ЧНУ) + UNI.14 (СЄУ Аблязов). Перекласифікація анкера "втручання"→"науково-вимірювальний прилад" до прокуратури; кандидати через ННІ права ЧНУ (Кирилюк, `08_01 §1G`). · [ ] 👤 identify candidate (Кирилюк+Аблязов) → узгодити legal opinion з UNI.16
+- **Стан:** Заблоковано на UNI.16 (Кафедра ІВ ЧНУ) + UNI.14 (СЄУ Аблязов) — Заслужений юрист для Legal Wrapper SCC: перекласифікація анкера «втручання»→«науково-вимірювальний прилад» до прокуратури; кандидати через ННІ права ЧНУ (Кирилюк, `08_01 §1G`). Канон `08_03 §2.4`.
+- [ ] 👤 identify candidate (Кирилюк+Аблязов) → узгодити legal opinion з UNI.16
 
 #### STK.4 — Tier 1 B2G: Землевпорядник (TBD) — RWA кадастр oracle
 - **P2** · 👤 · ⚪ · → `08_03 §2.3`
-- Trigger: TRL 6 у `05_02`. Сервітут під Queen-щоглу + кадастровий oracle; ім'я не верифіковане (Сіроштан — перевірити). · [ ] 👤 identify candidate (cross-ref Аблязов UNI.14)
+- **Стан:** Не почато (trigger: TRL 6 у `05_02`) — землевпорядник для RWA-кадастр oracle: сервітут під Queen-щоглу + кадастровий oracle; ім'я не верифіковане (Сіроштан — перевірити). Канон `08_03 §2.3`.
+- [ ] 👤 identify candidate (cross-ref Аблязов UNI.14)
 
 #### STK.5 — Tier 3 Certification: Чорней (ДП "Черкасистандартметрологія") — SCC certification
 - **P1** · 👤 · ⚪ · → `08_03 §4.1`
-- Trigger: TRL 6 у `05_02`; критичний gate для CBAM-статусу SCC. Сертифікація Soldier як ЗВТ + дрейф-компенсація + audit похибки D-MRV (інакше SCC = "цифри з інтернету"). · [ ] 👤 verify Chorney status → first-meeting (SCC↔ДСТУ↔BIPM/OIML) → ЗВТ registration roadmap
+- **Стан:** Не почато (trigger: TRL 6 у `05_02`; критичний gate для CBAM-статусу SCC) — Чорней (ДП «Черкасистандартметрологія»): сертифікація Soldier як ЗВТ + дрейф-компенсація + audit похибки D-MRV (інакше SCC = «цифри з інтернету»). Канон `08_03 §4.1`.
+- [ ] 👤 verify Chorney status → first-meeting (SCC↔ДСТУ↔BIPM/OIML) → ЗВТ registration roadmap
 
 #### STK.6 — Tier 4 B2B: ПрАТ "Азот" — CBAM offset + хімічний scale-up
 - **P2** · 👤 · ⚪ · → `08_03 §5.2`
-- Trigger: TRL 7 у `05_02` (live SCC mint). Першочерговий B2B SCC-клієнт (CBAM offset) + канал на scale-up осмієвих полімерів EBFC (І. Кухоль, О. Хуторний). · [ ] 👤 ESG officer cold-contact → CBAM model (`07_02`) → EBFC scale-up feasibility (`08_02 §4`)
+- **Стан:** Не почато (trigger: TRL 7 у `05_02`, live SCC mint) — ПрАТ «Азот»: першочерговий B2B SCC-клієнт (CBAM offset) + канал на scale-up осмієвих полімерів EBFC (І. Кухоль, О. Хуторний). Канон `08_03 §5.2`.
+- [ ] 👤 ESG officer cold-contact → CBAM model (`07_02`) → EBFC scale-up feasibility (`08_02 §4`)
 
 #### STK.7 — Tier 5 Social Inclusion: Кучер (соц. сфера) — Horizon Europe Cluster 4/6
 - **P2** · 👤 · ⚪ · → `08_03 §6.1`
-- Trigger: перед великим Horizon-грантом (`07_03`). Соц. інклюзія для grant-пріоритету + кадровий резерв + Eco-Therapy 4.0 для ветеранів. · [ ] 👤 first-contact (обласна рада) → Eco-Therapy concept (deferred — потребує mobile UI `04_04`)
+- **Стан:** Не почато (trigger: перед великим Horizon-грантом `07_03`) — Кучер (соц. сфера): соц. інклюзія для grant-пріоритету + кадровий резерв + Eco-Therapy 4.0 для ветеранів. Канон `08_03 §6.1`.
+- [ ] 👤 first-contact (обласна рада) → Eco-Therapy concept (deferred — потребує mobile UI `04_04`)
 
 #### STK.8 — Cultural Tier A (Cherkasy 8 artists): pre-Genesis NFT outreach
 - **P3** · 👤 · ⚪ · → `08_03 §11.1`
-- Trigger: TRL 7 у `05_02` + Genesis onchain. 8 черкаських митців (Бабак, Теліженко, Афонін, Бондар, Іщенко, Олексенко, Касьян, Гладько); канал через А2 Теліженко (`08_02 §5`). · [ ] 👤 pre-screen (life status+active) → через А2 collective probe → Name&Likeness Release (UNI.14 Аблязов)
+- **Стан:** Не почато (trigger: TRL 7 у `05_02` + Genesis onchain) — 8 черкаських митців (Бабак, Теліженко, Афонін, Бондар, Іщенко, Олексенко, Касьян, Гладько); канал через А2 Теліженко (`08_02 §5`). Канон `08_03 §11.1`.
+- [ ] 👤 pre-screen (life status+active) → через А2 collective probe → Name&Likeness Release (UNI.14 Аблязов)
 
 #### STK.9 — Cultural Tier B (National 8 artists): pre-launch outreach
 - **P3** · 👤 · ⚪ · → `08_03 §11.2`
-- Trigger: TRL 8 у `05_03`. 8 національних митців (Марчук, Чебаник, Микита, Сидоренко, Медвідь, Гуменюк, Гуйда, Ковтун) — старша когорта, зафіксувати window; hand-off PR-агентству. · [ ] 👤 verify life/health × 8 → gallery/agent кожному → pitch package (brief+animation)
+- **Стан:** Не почато (trigger: TRL 8 у `05_03`) — 8 національних митців (Марчук, Чебаник, Микита, Сидоренко, Медвідь, Гуменюк, Гуйда, Ковтун), старша когорта (зафіксувати window); hand-off PR-агентству. Канон `08_03 §11.2`.
+- [ ] 👤 verify life/health × 8 → gallery/agent кожному → pitch package (brief+animation)
 
 #### STK.10 — Cultural Tier C (Media): Калініченко / Душок (ТРК Ільдана) — PR shield
 - **P2** · 👤 · ⚪ · → `08_03 §11.3`
-- Trigger: перед першою публічною інсталяцією. Превентивний інфо-фон проти екопанік («чіпують дерева»); Калініченко — викладач ЧНУ, міст із `08_01`. · [ ] 👤 через ЧНУ rectorat (Кирилюк `08_01 §1G`) перший контакт → документальний міні-сюжет про DMLS-друк (post-prototype)
+- **Стан:** Не почато (trigger: перед першою публічною інсталяцією) — Калініченко/Душок (ТРК Ільдана): превентивний інфо-фон проти екопанік («чіпують дерева»); Калініченко — викладач ЧНУ, міст із `08_01`. Канон `08_03 §11.3`.
+- [ ] 👤 через ЧНУ rectorat (Кирилюк `08_01 §1G`) перший контакт → документальний міні-сюжет про DMLS-друк (post-prototype)
 
 ### ⚖️ IP / Grants (BIZ — канон-дім Модуль 08)
 
 #### BIZ.10 — Multi-party co-authorship + open-license MoU framework
 - **P1** · 👤 · ⚪ · → `08_03`, `08_02 §3-07`
-- 5-сторонній фреймворк (ChNU+ChDTU+ChIPB+ChMA+СЄУ+SilkenNet) **спрощено під open-поставою** (`08_01 §2`): tech відкрита всім → **немає патентних прав / royalty / tech-NDA до розподілу**; лишається **co-authorship + open-license acknowledgment** (AGPL/CERN-OHL-S/CC-BY-SA) + NDA **лише** для нерозкритого (ключі / production-дані). · [ ] 👤 co-authorship + open-license MoU × 5 (паралельно UNI.4-14) → Master Collaboration Agreement (юрист, не патентний повірений) · [ ] 🔗 після UNI.1/8/9/12/13
+- **Стан:** Не почато — 5-сторонній фреймворк (ChNU+ChDTU+ChIPB+ChMA+СЄУ+SilkenNet) **спрощено під open-поставою** (`08_01 §2`): tech відкрита всім → немає патентних прав / royalty / tech-NDA до розподілу; лишається co-authorship + open-license acknowledgment (AGPL/CERN-OHL-S/CC-BY-SA) + NDA лише для нерозкритого (ключі / production-дані). Канон `08_03`, `08_02 §3-07`.
+- [ ] 👤 co-authorship + open-license MoU × 5 (паралельно UNI.4-14) → Master Collaboration Agreement (юрист, не патентний повірений)
+- [ ] 🔗 після UNI.1/8/9/12/13
 
 #### BIZ.16 — Naming model: codename «Gaia 2.0» vs trademark «GaiaNexus»
 - **P3** · 👤 · ⚪ · → `08_01 §2`
-- Проєкт всюди вживає codename/версію «Gaia 2.0»; founder обрав ™ «GaiaNexus» (сама trademark-заявка — UNI.3/UNI.15). **Відкрите founder-рішення:** модель найменування — rename project-wide чи codename(Gaia 2.0)+brand(GaiaNexus)-split. Масове перейменування **відкладене до рішення** (інакше One-Home cross-ref sweep довелося б робити двічі). · [ ] 👤 рішення founder про модель → (якщо rename) One-Home sweep `Gaia 2.0`↔`GaiaNexus` по docs+code
+- **Стан:** Відкрите founder-рішення — проєкт всюди вживає codename «Gaia 2.0»; founder обрав ™ «GaiaNexus» (заявка — UNI.3/UNI.15). Модель найменування: rename project-wide чи codename(Gaia 2.0)+brand(GaiaNexus)-split. Масове перейменування відкладене до рішення (інакше One-Home cross-ref sweep довелося б робити двічі). Канон `08_01 §2`.
+- [ ] 👤 рішення founder про модель → (якщо rename) One-Home sweep `Gaia 2.0`↔`GaiaNexus` по docs+code
 
 #### 🌿 BIZ.12 — Horizon Europe CLUSTER 6 заявка (Biodiversity Monitoring, Mongabay pivot)
 - **P1** · 👤 · 🌿 · → `08_01 Стаття 24a`, `03_03 §10`
-- Horizon CL6 Biodiversity Monitoring (2-6 М€, 36-48 міс); SilkenNet = єдиний планетарний D-MRV з micro-acoustic біорізноманіттям. Submission прив'язати до acceptance Статті 24a → "published research". · [ ] 👤 identify call (HORIZON-CL6-*-BIODIV) → consortium (SilkenNet coord + ЧНУ/ЧДТУ/біо-хаб + 1-2 EU: Linköping/CSIC) → submit при acceptance 24a · [ ] 🔗 E.59/FW.4-EXT (5-class TinyML) + UNI.13a (Soundscape Library)
+- **Стан:** Far-horizon — Horizon CL6 Biodiversity Monitoring (2-6 М€, 36-48 міс); SilkenNet = єдиний планетарний D-MRV з micro-acoustic біорізноманіттям. Submission прив'язати до acceptance Статті 24a → «published research». Канон `08_01 Стаття 24a`, `03_03 §10`.
+- [ ] 👤 identify call (HORIZON-CL6-*-BIODIV) → consortium (SilkenNet coord + ЧНУ/ЧДТУ/біо-хаб + 1-2 EU: Linköping/CSIC) → submit при acceptance 24a
+- [ ] 🔗 E.59/FW.4-EXT (5-class TinyML) + UNI.13a (Soundscape Library)
 
 ## 🔀 Cross-cutting · Doc-drift (DOC-T) — tracker doc↔firmware↔backend reconciliation
 
@@ -1027,7 +1091,8 @@
 | DOC-T.15 | **Volatile `*.c:N` line-refs** — drift кампанія уникає (`main.c` росте → ref вказує на ХИБНИЙ зміст; FW.4-трійка цілила в `DEFAULT_TTL` замість Run_Inference). **РЕЗОЛВНУТО 2026-06-10:** усі 30 рефів прибрано — `03_02 §0` const-table (bare `main.c`; попутно −3 мертві FW.53-константи `OTA_OVERHEAD`/`OTA_FULL_CHUNK_THRESH`/`MIN_OTA_ALIGNED`, +2 заміни `OTA_COAP_HEADER_SIZE`/`OTA_COAP_MIN_FRAME`), `02_05` ×5 + `03_03` ×1 → symbol-рефи, `05_02` BLOCKER-01 marked ✅ ЗАКРИТО (FW.1 видалив hardcoded-key), `.github/copilot-instructions.md` blocker-table синхронізовано → дзеркало CLAUDE.md §12. Guard `DocsLinter.source_line_ref_drift` → **HARD** (`00_06 §3`). | `docs/**` + `.github/**` (root CLAUDE.md поза скоупом) | done; guard HARD тримає лінію | ✅ Resolved 2026-06-10 |
 | DOC-T.16 | **bare-§ після whole-doc-лінка** — форма `[NN_NN](Doc) §X` (канон = `[NN_NN §X](Doc)`, `00_06 §1`); **gate-TOLERATED**: ні `bare_section_ref` (лише code-span поза лінком), ні `crossref_label_form` (лише мітка href) його не ловлять. Campaign-wide — 13 лише в Module 01. | `docs/**` | NEW guard `section_ref_after_doclink` + 1-shot all-module normalize sweep (як crossref-кампанія R1–R3), **НЕ** piecemeal per-module | 🟡 Approved (founder 2026-06-13) |
 | DOC-T.17 | **Volatile Ruby `*.rb:N`/`*.rake:N` line-refs** — той самий drift-клас, що DOC-T.15 (`.c/.h`), але регекс `\.[ch]:\d+` його не ловив → накопичувалися нечуто (`*.rb:N` указує на ХИБНИЙ рядок коли файл росте). **РЕЗОЛВНУТО 2026-06-13:** `SOURCE_LINE_REF_RE` розширено на alternation `\.(?:[ch]\|rb\|rake):\d+`; sweep усіх 10 рефів (7 доків: 03_03/04_02/04_04/05_02/06_02×2/06_03×2/07_01×2) → лишено file/class (кожен поряд уже цитує symbol/ENV/worker), усі 10 файлів верифіковано як наявні; +2 спеки. Guard **HARD** (`00_06 §3`). | `docs/**` + `.github/**` | done; guard HARD тримає лінію | ✅ Resolved 2026-06-13 |
-| DOC-T.18 | **Tracker parser не моделює STAGE окремо** (post WHO+STAGE meta-sweep `9625297`): `lib/tracker/dashboard.rb` `EXECUTORS` досі мапить `🟡`→`:blocked` (а 🟡 тепер = in-progress STAGE) і не виділяє STAGE власною віссю. Gate GREEN (conformance вимагає лише WHO-наявність), але `render`/spec/guard STAGE не бачать → нема STAGE-conformance. | `lib/tracker/dashboard.rb`, `spec/lib/tracker/dashboard_spec.rb`, `00_06 §3` | прибрати `🟡` з `EXECUTORS` + `Item.stage` + parse STAGE з meta-line + conformance вимагає `WHO · STAGE` + новий STAGE-token guard | 🟡 Approved (2026-06-14) |
+| DOC-T.18 | **Tracker parser моделює STAGE окремо від WHO** (post WHO+STAGE meta-sweep `9625297`): `EXECUTORS` мапив `🟡`/`🔗` як `:blocked` executor — конфлація who-with-status. | `lib/tracker/dashboard.rb`, `spec/lib/tracker/dashboard_spec.rb`, `00_06 §3` | ✅ done (`df12483`): `EXECUTORS`=WHO-only `{🤖,👤}` · `STAGES`/`Item.stage` · parse STAGE з meta-line · conformance вимагає `WHO·STAGE` (138/138 pass) · render «Заблоковано»=STAGE `🔗`; +specs (45/0), `00_06 §3` | ✅ Resolved 2026-06-14 |
+| DOC-T.19 | **Universal `**Стан:**` form-sweep + run-on guard HARD-flip** (founder AskUser 2026-06-14): кожен 00_07-пункт веде з `**Стан:**` (не «✅ X»-лід — однорідність); NEW guard `inline_residual_runon` (≥2 інлайн `· [ ]`) доданий **ADVISORY** (`df12483`). Named targets + §06 cluster вже swept. | `docs/00_07`, `lib/tracker/dashboard.rb`, `00_06 §3` | sweep решти non-named (§07/§08 UNI/BIZ · HW · OPS · SE050-MIGRATION · TEST.1 — канон UNREAD, читати спершу) → 0 run-on → **flip run-on guard HARD** + add **verdict-lead `**Стан:**` guard** | 🟡 In progress (2026-06-14) |
 
 #### DOC-T.2 — Canon↔canon de-dup (SSOT single-home) [#4, 2026-05-29]
 - **P2** · 🤖 · 🟡 · → `00_00`
