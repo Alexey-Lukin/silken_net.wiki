@@ -501,7 +501,7 @@ STM32WLE5JC
 
    **Результат:** Жодного дроту, клею чи пайки в полі. Робот встановлює piezo + B2B на заводі; pad наклеюється на Power Deck або кладеться в Деталь 3 під час Zero-Touch монтажу. Акустика з Ti-фланця → pad → piezo → MCU EXTI працює як раніше: вібрація бензопили/пожежі генерує сплеск напруги → пробудження зі STOP2 апаратно, без постійного опитування.
 
-   > **Чому НЕ використати Pogo Pin як piezo-канал:** Pogo Pins спеціфіковано (BOM поз. 7 + [`02_02`](02_02_Blind_Mate_Pogo_Pin_Interface)) як DC-канал EBFC → BQ25570 → MCU. Розширення з 2 на 3+ пінів додає механічну складність, ще одну точку відмови IP67 та збільшує contact-resistance budget (`02_02 BLOCKER-2 Cold-Start Fail`). Аcустичний pad через B2B — простіше і безпечніше.
+   > **Чому НЕ використати Pogo Pin як piezo-канал:** Pogo Pins спеціфіковано (BOM поз. 7 + [`02_02`](02_02_Blind_Mate_Pogo_Pin_Interface)) як DC-канал EBFC → BQ25570 → MCU. Розширення з 2 на 3+ пінів додає механічну складність, ще одну точку відмови IP67 та збільшує contact-resistance budget ([`02_02 §5`](02_02_Blind_Mate_Pogo_Pin_Interface) Cold-Start Fail (Rc budget)). Аcустичний pad через B2B — простіше і безпечніше.
 
 3. **MPPT без зовнішнього сенсора:** BQ25570 сам вимірює VOC кожні 16 с (внутрішня логіка). Не потребує зовнішнього датчика напруги → економія BOM і площі плати.
 
@@ -566,7 +566,7 @@ STM32WLE5JC
 
 **Production breadboard wiring** і протокол першого холодного старту з реальним EBFC — [`02_03 §10`](02_03_BQ25570_MPPT_Nano_Power).
 
-**Legacy LTC3108-based educational stand** (44 мВ симулятор + Coilcraft xfmr + Meissner oscillator) для студентських робіт ЧНУ — [`02_06`](02_06_Legacy_Breadboard_Appendix).
+**Legacy LTC3108-based educational stand** (44 мВ симулятор + Coilcraft xfmr + Meissner oscillator) для студентських робіт ЧНУ — [`02_04`](02_04_Legacy_Breadboard_Appendix).
 
 **SWD/UART debug-підключення** ST-LINK-V3MINIE та FT232RL до LoRa-E5 — [`03_01`](03_01_Firmware_Lifecycle_and_DMA) §"Фізичне Підключення Апаратного Відладчика".
 
