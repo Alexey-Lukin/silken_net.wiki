@@ -626,32 +626,11 @@
 - **Стан:** Graceful degradation реалізовано — Redis down → DB-backed nonce (Solid Cache, TTL 10хв), шлюзи не отримують 503 (`m2m_auth_controller` [S6.1] + spec). Канон `04_03` (replay-nonce M2M).
 - [ ] 👤 верифікувати Upstash multi-zone replication у production
 
-#### S6.20 — ClusterEntropy + InsurancePayout: cron-оркестратори (doc-ahead-of-code закрито)
-- **P1** · 🤖+👤 · 🟢 · → [`04_02 §11`](04_02_Business_Logic_and_Services)
-- **Стан:** Розрив doc-ahead-of-code закрито — обидва per-record воркери тепер cron-driven через оркестратори (host-done + RSpec): (1) `ClusterEntropySweepWorker` (`Cluster.find_each` → `ClusterEntropyAnalyzerWorker`, cron `10 * * * *`) оживив EWS-детектор ентропії (`silkennet_cluster_entropy_score` gauge + `entropy_anomaly` алерти більше не мертві); (2) `InsurancePayoutRecoveryWorker` (`ParametricInsurance.status_triggered.find_each` → `InsurancePayoutWorker`, cron `15,45 * * * *`) — страхувальна сітка для застряглих :triggered виплат (первинний тригер лишається подієвим; re-enqueue безпечний — payout ідемпотентний). Канон [`04_02 §11`](04_02_Business_Logic_and_Services).
-- [ ] 👤 deploy-verify: sidekiq-scheduler підхопив обидва cron у проді (Sidekiq dashboard) + перші інкременти entropy-gauge
-
 #### E.41 — Fire-event 48h latency (dClimate obscuration) → immediate-broadcast fallback
 - **P1** · 🤖+👤 · 🟡 · → `04_02`, `05_01`
 - **Стан:** ⚠️ Life-safety — dClimate satellite fire-events можуть запізнюватись ~48h (хмарна обструкція). Первинна мітигація ✅ зашита: edge chainsaw→panic-TX негайний broadcast (`03_03`/`03_01`, `PANIC_TTL=5`, `Trigger_Emergency_LoRa_TX` — urgent шлях НЕ чекає dClimate). Вторинна: Forester Guild fallback-oracle = E.20 (Post-TRL 6). P1 — не відкладати на Post-TRL 6. Канон `04_02` (AlertNotification/EWS), `05_01` (dClimate).
 - [x] 🤖 verified — backend fire-alert dispatch негайний (`AlertDispatchService#create_and_dispatch_alert!` → `EwsAlert` + `EmergencyResponseService`); єдині гейти = Redis silence (5хв debounce) + SEC.10 per-DID rate-limit, **НЕ** satellite. dClimate-clearance гейтить лише ВИПЛАТУ (`InsurancePayoutWorker#satellite_verification_pending?`), не тривогу → fire-response не залежить від 48h супутникового лагу
 - [ ] 🔗 Forester Guild fallback-oracle (E.20, Post-TRL 6)
-
-#### S6.14 — peaq_signing_key: відсутня rotation policy
-- **P2** · 👤 · 🟡 · → `04_02 §S6.14`, `06_04 §5.4`
-- **Стан:** Rotation policy готова — dual-key grace 72h + планова ротація 90д + emergency revocation runbook. Лишається vault-store production-ключа. Канон `04_02 §S6.14`, `06_04 §5.4`.
-- [ ] 👤 vault-store production `peaq_signing_key`
-
-#### TEST.1 — Test coverage: RSpec gate raised; Solidity/firmware tracked
-- **P2** · 🤖 · 🟢 · → `04_06 §B.1`
-- **Стан:** RSpec gate raised — `/lib/tasks/` відфільтровано (логіка в lib-движках 100%), line/branch підняті + per-group tripwire, великий branch+line-push з тріажем (мертві `&.`→`.`, real guard/empty-state/error tests, dead-code прибрано) + 2 dead-branch рефактори + ReDoS-fix `TABLE_ID_RE`; firmware coverage-lane `make -C firmware/test coverage` (gcov, owned `../common`/`../queen`, +`flash_ring` drain-test) живий; seed-флак вполльовано (`scripts/coverage_seed_diff.rb`; справжній інтегріті-дефект `sessions#current_session` `Module#prepend` знято). Пороги — лише `spec/spec_helper.rb`. Канон `04_06 §B.1/§B.3` (gate/scope) · `04_06 §B.4/§B.5` (gap-triage + dead-vs-defensive таксономія + worked-examples).
-- [ ] 🤖 RSpec залишок: branch-хвіст звужується партіями (решта домінована **defensive** — Phlex `&.current_user` / env `defined?` / model-validation-dead / exhaustive-case → leave за §B.4: fragile white-box заради % = анти-§A.16-17)
-- [ ] 🤖 Solidity (`contracts/`): глибший branch-targeting pass (line/func високі, forge-тести зелені; forge branch% низький — переважно forge-артефакт: кожен `require` + OZ-inherited, revert-шляхи покриті `testRevert_*`)
-
-#### E.65 — `piezo_voltage_mv`: фантомний продакшн-шлях (сейсміка)
-- **P3** · 👤 · ⚪ · → [`04_01 §3`](04_01_Data_Models_and_Entities)
-- **Стан:** Не розпочато — `piezo_voltage_mv` фантомна: колонка (всі партиції, `structure.sql`) + btree-індекс `idx_telemetry_logs_piezo_created` + скоуп `seismic_activity(>1500)` (`telemetry_log.rb`) існують, але жоден wire-формат (21B/CCM) не несе piezo і жоден код не пише колонку → скоуп вічно порожній, індекс на NULL-ах. П'єзо в залізі реальне ([`02_01 §3`](02_01_Hardware_Architecture_and_BOM)), але роль — акустичний тригер TinyML, не mV-поле. Канон [`04_01 §3`](04_01_Data_Models_and_Entities).
-- [ ] 👤 рішення: reserved-під-майбутній-сенсорний-фрейм (лишити + чесна примітка) vs прибрати скоуп+індекс+колонку до появи реального wire-поля
 
 #### S6.10 — MaintenanceRecord — лише лог
 - **P3** · 🤖 · 🔗 · → `04_02 §Forester Guild`
@@ -747,6 +726,11 @@
 - **Стан:** DR-постуру задокументовано (`06_06`): Cloud SQL PITR + REGIONAL HA + 30×daily + restore-runbook'и + RTO/RPO.
 - [ ] 👤 quarterly DR-drill (PITR-clone + TF-state rollback на staging, зафіксувати факт. RTO/RPO vs цілі)
 - [ ] 👤 master-ключі (`RAILS_MASTER_KEY`/`PROVISIONING_MASTER_KEY`) → vault + offline-копія (незамінні, поза backup)
+
+#### S6.14 — peaq_signing_key: rotation & revocation
+- **P2** · 👤 · 🟡 · → `06_04 §5.4`, `04_02 §S6.14`
+- **Стан:** Rotation policy готова — dual-key grace 72h + планова ротація 90д + emergency revocation runbook. Лишається vault-store production-ключа. Канон `06_04 §5.4` (revocation runbook) · `04_02 §S6.14` (policy + код-стан).
+- [ ] 👤 vault-store production `peaq_signing_key`
 
 #### S1.5 — Kamal IP placeholders
 - **P2** · 👤 · ⚪ · → `06_01`
@@ -1153,7 +1137,9 @@ _Активних DOC-T наразі немає — усі вирішено/ар
 | DOC-T.20 | DOC-T section гомогенізовано: resolved 15/17/18/19 + DOC-T.2 → §🗄️ (вердикт DOC-T.2 canonized → `00_06 §2`), `#### `-форму знято, section-title оновлено → active DOC-T = лише open (9/10/16) | `00_07` |
 | DOC-T.22 | §01-02 HW під-регіон стандартизовано (form-decision: фасетні під-блокери інлайн HW.8-стилем, standalone-програма → `####`): HW.5 Gen 2.0-блок → pointer `01_03 §1–3`; HW.1.PicoGK + HW.3.IS згорнуто інлайн; HW.5.IS → `####` (CHEM.N + in-silico = `#####` working-backlog діти, kept per no-premature-canon). Drift-fixes по нитці: HW.3.IS creep→stress-relaxation + DFT→MD-permeation + Trek-C heavy-FEA→Гусак; `00_02 §4a` reconcile (аналітичний Lamé-bound легіт, відкладає важку FEA Гусаку); Стаття 28→Стаття 1; `01_03` HW.5a→HW.5 | `00_07`, `01_03 §1–3` |
 | DOC-T.21 | 18 tracker-family `[ID]` cited у коді/доках без 00_07-дому → per-ID verify resolved-in-code + §🗄️ orphan-rows (OBS.1/SEC.5/SEC.8 pattern): S6.4/6/8/9/13/15/16/17/19 · FW.6/10/16/28 · E.46 · HW.10 · INF.5/7 = resolved code-annotations; FW.45 = dup→ARCH.18 (firmware-тег) | `00_07` |
+| TEST.1 | Solidity contract coverage: низький forge `--ir-minimum` branch%/окремі line = артефакт виміру (require-reverts/`pause`/override-делегації тестовані+проходять; гейт на line/func), Governor `_cancel` func-геп закрито `test_cancel_byProposerWhilePending`. RSpec gate + firmware coverage-lane (раніше теж під TEST.1) — done | `04_06 §B.1.2`, §B.3 |
 | E.45 | SCC/SFC subgraph zero-address fail-fast guard (`subgraph/validate_addresses.sh`); real-address swap → S3.5 | `05_03` |
+| E.65 | `piezo_voltage_mv` фантом ВИДАЛЕНО (Ruthless Prune): колонка (всі партиції) + scope `seismic_activity` + btree-індекс — жоден wire-формат не ніс piezo, нічого не писало колонку. П'єзо = пасивний EXTI акустик-тригер ([`02_01 §3`](02_01_Hardware_Architecture_and_BOM)), не mV-датчик; сейсміка через `acoustic_events` | `04_01 §3` |
 | OPS.5 | Projects V2 TRL field schema (1-9 + Readiness Horizon SRL/MRL; `lib/github_bootstrap.rb`); live-board bootstrap-run → OPS.6 | `00_05 §1.1` |
 | E.61 | Solana micro-rewards batch payouts (Kredis-акумуляція → `transferChecked`, годинний cron, поріг-gated) | `05_01 §8`, `04_02 §10` |
 | E.56 | DSP preprocessing для TinyML — RESOLVED: Path B log-mel (НЕ raw/MFCC); front-end `Compute_LogMel` | `03_03 §3.2/§3.4` |
@@ -1167,6 +1153,7 @@ _Активних DOC-T наразі немає — усі вирішено/ар
 | S6.16 | Partition pruning from ISO-8601, single home (`TelemetryLog#partition_pruned`) — resolved code-annotation | `04_01` |
 | S6.17 | Mint rate from `SystemParameter` (governance-aware) (`BlockchainMintingService`) — resolved code-annotation | `05_03` |
 | S6.19 | m2m nonce-fallback counter for Grafana alerting (`m2m_auth_controller`) — resolved code-annotation | `04_03`, `06_03` |
+| S6.20 | ClusterEntropy + InsurancePayout cron-оркестратори (doc-ahead-of-code закрито): `ClusterEntropySweepWorker` (cron `10 * * * *` — оживив `silkennet_cluster_entropy_score` + `entropy_anomaly`) + `InsurancePayoutRecoveryWorker` (cron `15,45 * * * *` — idempotent safety-net); host-done + RSpec + `config/sidekiq.yml`. Scheduler-pickup = той самий механізм, що й решта кронів (не per-cron ризик) | `04_02 §11` |
 | FW.6 | isfinite() RTC Lorenz-state validation (`soldier/main.c`) — resolved code-annotation | `03_04`, `03_01` |
 | FW.10 | Winter-kenosis TX gate (−15°C, ESR) (`soldier/main.c`) — resolved code-annotation | `03_01` |
 | FW.16 | `Restore_ECB_Mode` error-recovery after CoAP-CBC (`queen/main.c`; ↔ SEC.8) — resolved code-annotation | `03_05` |
