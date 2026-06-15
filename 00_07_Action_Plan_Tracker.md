@@ -565,17 +565,17 @@
 
 #### SEC.1 — Multisig Gnosis Safe + PAUSER⊥admin split (production admin role)
 - **P0** · 👤 · 🟢 · → [`05_03` — Admin-Role Split](05_03_Tokenomics_SCC_and_SFC)
-- **Стан:** ✅ **PAUSER⊥DEFAULT_ADMIN split shipped** — SCC+SFC `PAUSER_ROLE`; `pause/unpause`→PAUSER; конструктор `(admin, pauser, minter, slasher)`. `Deploy.s.sol` рознесено: Timelock-first → токени `admin=Timelock` (`grantRole(MINTER)` за 48h = mint-вектор закрито) + `pauser=Safe` (миттєвий pause) + Safe=Timelock PROPOSER(bootstrap)+admin, deployer renounce. `REQUIRE_SAFE_ADMIN` + last-admin guard. forge build/test(195/0)/fmt зелені; нічого не задеплоєно. Канон [`05_03` — Admin-Role Split](05_03_Tokenomics_SCC_and_SFC).
+- **Стан:** ✅ **PAUSER⊥DEFAULT_ADMIN split shipped** — SCC+SFC `PAUSER_ROLE`; `pause/unpause`→PAUSER; конструктор `(admin, pauser, minter, slasher)`. `Deploy.s.sol` рознесено: Timelock-first → токени `admin=Timelock` (`grantRole(MINTER)` за 48h = mint-вектор закрито) + `pauser=Safe` (миттєвий pause) + Safe=Timelock PROPOSER(bootstrap)+admin, deployer renounce. **`ProtocolParameters` DEFAULT_ADMIN→Timelock теж (2026-06-15): Safe не може `grantRole(GOVERNANCE_ROLE,self)` й змінити економічні параметри в обхід 48h ([E.35] правда як написано); `Deploy.t.sol` пінить матрицю ролей + цей bypass. + `StateRootAnchor` DEFAULT_ADMIN→Timelock (2026-06-15c) — завершує єдине правило «admin=Timelock скрізь, окрім pause» (Anchor без `pause()`, видача `ANCHOR_ROLE` = management → governance-gated; low-sev, 6-day interval blunts slower rotation).** `REQUIRE_SAFE_ADMIN` + last-admin guard. forge build/test/fmt зелені; нічого не задеплоєно. Канон [`05_03` — Admin-Role Split](05_03_Tokenomics_SCC_and_SFC).
 - [ ] 👤 створити Gnosis Safe (3/5|2/3) на Polygon + деплой з `ADMIN_ADDRESS=<Safe>` `REQUIRE_SAFE_ADMIN=true`
 - [ ] 👤 реальні зовнішні co-signer'и Safe — solo-founder: усі ключі в однієї особи = театр (HW-wallet'и + social recovery); renounce Timelock-admin + Safe-PROPOSER→`address(0)` post-DAO
 
 #### SEC.3 — Factory Flashing pipeline
 - **P0** · 👤 · 🟡 · → [`03_06 §5`](03_06_Factory_Flashing_and_Key_Provisioning)
-- **Стан:** Гілка A+B Rake-tool канонізовано — `provisioning_sessions` AASM + 2-Person Rule (operator≠supervisor + **supervisor-password-auth на `approve`** via `approve_with_credentials!`/Argon2id, SEC.3 — оператор сам не схвалить) + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run); execute-шлях інтеграційно доведено шимом (fake `STM32_Programmer_CLI` → реальні subprocess'и: stdout/stderr/exit capture, stop-on-fail, AASM failed+transcript). Конвеєр [`03_06 §1`](03_06_Factory_Flashing_and_Key_Provisioning); bench-residual = фізичний SWD-флеш.
+- **Стан:** Гілка A+B Rake-tool канонізовано — `provisioning_sessions` AASM + 2-Person Rule (operator≠supervisor + **supervisor-password-auth на `approve`** via `approve_with_credentials!`/Argon2id, SEC.3 — оператор сам не схвалить) + `factory_flashing/*` + rake `factory:flash|approve|execute` (dry-run); execute-шлях інтеграційно доведено шимом (fake `STM32_Programmer_CLI` → реальні subprocess'и: stdout/stderr/exit capture, stop-on-fail, AASM failed+transcript). Конвеєр [`03_06 §1`](03_06_Factory_Flashing_and_Key_Provisioning); bench-residual = фізичний SWD-флеш. **2026-06-15: console-bypass закрито кодом** — guard `credentials_verified?` на переході `approve` (true лише в `approve_with_credentials!` після Argon2-автентифікації) → сирий `approve!` з Rails-console відмовляється (`AASM::InvalidTransition`); RSpec-покрито.
 - [ ] 👤 real `STM32_Programmer_CLI` на STM32WLE5JC bench (post-FW.2) — runbook `firmware/scripts/bench/`
 - [ ] 👤 Bitwarden Secrets API live (`BitwardenAdapter` зараз `NotImplementedError`)
 - [ ] 🔗 real SE I²C (Гілка B) — SE050 eval-kit; `cryptoauthlib`→SE05x код-міграція → SE050-MIGRATION (legacy ATECC-патерн reusable, [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security))
-- [ ] 👤 operational residual: console/DB-доступ обходить authenticated-approval CLI (`approve!` напряму) → закрити access-control'ом §5.A ([`03_06 §5`](03_06_Factory_Flashing_and_Key_Provisioning); master-key=`super_admin`+MFA+HSM); full crypto-approval (per-user PKI замість пароля) — bench/future
+- [ ] 👤 operational residual (звужено 2026-06-15 — `approve!`-bypass закрито кодом, див. Стан): лишається лише raw-SQL / object-manipulation (`update_column`/`instance_variable_set`) — будь-який in-process guard це обходить = межа §5.A access-control ([`03_06 §5`](03_06_Factory_Flashing_and_Key_Provisioning); master-key=`super_admin`+MFA+HSM); full crypto-approval (per-user PKI замість пароля) — bench/future
 
 #### SEC.9 — Production AES Key містить FIPS-197 Appendix B Test Vector
 - **P0** · 👤 · 🟡 · → [`03_05 §3.1а`](03_05_Hardware_Symmetric_Crypto_and_Security)
@@ -594,6 +594,7 @@
 - [ ] 👤 застосувати на платі при factory flashing
 - [ ] 👤 bench-верифікація: сон 1 год без spurious reset (RUNBOOK §4.4)
 - [ ] 👤 bench-audit CubeMX `MX_RTC_Init` на WUT **auto-reload + IT enabled** + reliable WAKE за багатогодинний сон (не лише no-spurious-reset) — підтверджено: arming = навмисний порожній stub `firmware/hal_glue/soldier_hal_check.c` «календар/WUT FW.49 — bench» (board-freeze, не код); frozen IWDG × SEC.2 RDP-L2 → WUT = ЄДИНИЙ backstop живучості (нема watchdog/SWD recovery). Канон [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA); RTC clock-tree bring-up = FW.49
+- [ ] 👤 (2026-06-15 аналіз) hardening-рішення: винести армінг WUT (`HAL_RTCEx_SetWakeUpTimer_IT`) з регенерованого `MX_RTC_Init` у власну ревʼюйовану функцію — єдиний backstop живучості не має жити лише в .ioc-коді, що мовчки перезапишеться при наступному CubeMX-регені (код-частина 🤖-доступна; верифікація періоду — bench)
 
 #### SE050-MIGRATION — ATECC608B → NXP SE050 + true-DePIN ladder (2026-06-07)
 - **P1** · 🤖+👤 · 🟡 · → [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security)
@@ -612,7 +613,7 @@
 - **P2** · 👤 · ⚪ · → [`03_05 §3.5`](03_05_Hardware_Symmetric_Crypto_and_Security)
 - **Стан:** Не розпочато — дизайн канонізовано, у BOM ще немає: zero-consumption transport (магніт→circuit open, інсталятор знімає→first power-up, ~$0.05/unit; окремий механізм від piezo Zero-Power Wake). ⚠️ continuous power-cut = magnet-DoS вектор на security-сенсорі → дизайн-вимога latching first-boot; self-powered → можливий Ruthless-Prune (§3.5).
 - [ ] 👤 додати Hamlin 59140-1-T-00-A + N52 магніт до BOM + оновити KiCad schematic
-- [ ] 👤 latching first-boot (не continuous power-cut) — magnet-DoS guard; або de-scope/pull-tab при BOM-freeze ([`03_05 §3.5`](03_05_Hardware_Symmetric_Crypto_and_Security))
+- [ ] 👤 BOM-freeze рішення (2026-06-15 аналіз): **pull-tab = security-дефолт** (немає magnet-DoS, дешевший, one-shot за природою → домінує над герконом); геркон лише з latching first-boot, якщо потрібен «перший вдих»-наратив ([`03_05 §3.5`](03_05_Hardware_Symmetric_Crypto_and_Security))
 
 #### SEC.14 — SE role-split re-examination — per-packet AES vs provisioning-only (ARCH.42 honesty)
 - **P2** · 👤 · 🟢 · → [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security)
