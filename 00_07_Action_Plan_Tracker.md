@@ -693,12 +693,12 @@
 
 ## §06 · Deploy / Observability / Secrets / Ops
 
-> Деплой, спостережуваність, секрети, DR — канон `06_xx`. (Частина цих пунктів раніше сиділа під §04 «DevOps»; тепер кожен у власному §06-домі.)
+> Деплой, спостережуваність, секрети, DR — канон `06_xx`.
 
 #### S1.1 — GitHub Secrets заповнення
 - **P0** · 👤 · 🟢 · → `06_04`
-- **Стан:** Checklist + інвентаризація 4 місць секретів ✅. Лишається заповнити GitHub repo secrets. Канон `06_04`.
-- [ ] 👤 заповнити GitHub repository secrets (12 крит.: `GCP_SA_KEY`, `DATABASE_PASSWORD`, `SSH_PRIVATE_KEY`…) → верифікувати CI
+- **Стан:** Checklist + інвентаризація 4 місць секретів готові. Лишається заповнити GitHub repo secrets. Канон `06_04`.
+- [ ] 👤 заповнити GitHub repository secrets (P0-blocking перелік — `06_04 §1.1`) → верифікувати CI
 
 #### S2.1 — Верифікація метрик після deploy
 - **P0** · 👤 · 🟢 · → `06_03`
@@ -713,7 +713,7 @@
 #### S2.3 — Grafana Cloud alerting rules
 - **P0** · 👤 · 🟢 · → `06_03`
 - **Стан:** alert rules IaC готові (`deploy/grafana/alerts/silkennet-alerts.yaml`, P0/P1/P2; зведення `deploy/grafana/README.md`) + counter `silkennet_telemetry_acoustic_overflow_total`.
-- [ ] 👤 замінити `${DATASOURCE_UID}` + notification channel (Slack/Email/PagerDuty)
+- [ ] 👤 замінити `${DATASOURCE_UID}` + notification channel (Email/PagerDuty)
 
 #### INF.6 — CoAP UDP smoke test через Ingress Anchor (post-deploy gate)
 - **P1** · 👤 · 🟢 · → `06_01`, `06_02`, `06_08 §1.2`
@@ -727,7 +727,7 @@
 - [ ] 👤 прийняти рішення (рекоменд. A)
 - [ ] 🤖 якщо Akash hostname — automation у `terraform/`
 
-#### S6.18 — Rails web security hardening (§8 audit)
+#### S6.18 — Rails web security hardening
 - **P1** · 👤 · 🟢 · → `06_04 §2.1`
 - **Стан:** production.rb (force_ssl/HSTS/hosts) + CSP (report-only) + security_headers.rb + session_store.
 - [ ] 👤 `RAILS_ALLOWED_HOSTS` у Kamal/Akash перед prod
@@ -746,7 +746,7 @@
 
 #### S1.5 — Kamal IP placeholders
 - **P2** · 👤 · ⚪ · → `06_01`
-- **Стан:** Не розпочато — `192.168.0.1` / `<CANOPY_SERVER_IP>` плейсхолдери в Kamal config; підставити реальні IP після `terraform apply`. Канон `06_01`.
+- **Стан:** Не розпочато — `192.168.0.1` (`config/deploy.yml`) / `<INGRESS_ANCHOR_IP>` (`config/deploy.canopy.yml`) плейсхолдери; підставити реальну Ingress Anchor IP після `terraform apply` (canopy = той самий IP, диференціюється Akash SDL env). Канон `06_01`.
 - [ ] 👤 підставити реальні IP після `terraform apply` → верифікувати deploy
 
 #### S2.4 — Observability industrial-grade hardening
@@ -755,33 +755,33 @@
 - [ ] 👤 `up`-scrape alert + SLO/error-budget (§2.9 #6 — ingest availability, mint/slash success) — Grafana Cloud
 
 #### INF.3 — TLS termination
-- **P2** · 👤 · ⚪ · → `06_02 §TLS термінація`
-- **Стан:** Не розпочато — SDL відкриває 80/443/CoAP-UDP 5683, але TLS termination не налаштовано (browsers block WS HTTPS→HTTP). Канон `06_02 §TLS термінація`.
+- **P2** · 👤 · 🔗 · → `06_02 §TLS термінація`
+- **Стан:** Заблоковано на INF.4 (рішення стратегії TLS — Cloudflare vs Akash hostname). SDL відкриває 80/443/CoAP-UDP 5683, але TLS termination не налаштовано (browsers block WS HTTPS→HTTP); конфігурація залежить від обраного шляху. Канон `06_02 §TLS термінація`.
 - [ ] 👤 налаштувати TLS (Akash ingress або Cloudflare)
 
 #### S5.2 — RELEASE_VERSION ENV для Sentry
 - **P2** · 👤 · 🟢 · → `06_03`
-- **Стан:** `RELEASE_VERSION` у deploy configs ✅. Лишається verify Sentry release tracking. Канон `06_03`.
+- **Стан:** `RELEASE_VERSION` заведено у deploy configs. Лишається verify Sentry release tracking. Канон `06_03`.
 - [ ] 👤 верифікувати Sentry release tracking
 
 #### PUMA-IPV6-1 — Верифікація IPv6 bind після першого Kamal-деплою
-- **P2** · 👤 · ⚪ · → `06_05`
-- **Стан:** Не розпочато — Puma 8 bind `[::]:3000` dual-stack, Thruster → `127.0.0.1:3000`; верифікувати IPv6 bind після першого Kamal-деплою. Канон `06_05`.
+- **P2** · 👤 · 🟢 · → `06_05`
+- **Стан:** Конфіг готовий — Puma 8 bind `[::]:3000` dual-stack (default), Thruster → `127.0.0.1:3000`; лишається верифікувати IPv6 bind після першого Kamal-деплою. Канон `06_05`.
 - [ ] 👤 після canopy deploy: `ss -tlnp\|grep 3000` (`tcp6 [::]:3000`) + `curl` v4/v6 `/up` → задокументувати у `06_05`
 
 #### ARCH.35 — Queen Flash Ring Buffer (W25Q32 overflow tier)
 - **P2** · 👤 · 🟢 · → `06_08 §1.2`, `02_05 §2.1`
-- **Стан:** CIFO 50-slot RAM cache переповнюється ~30 хв @100 Soldiers/Queen → SPI NOR W25Q32JV (4 МБ, ~$0.50) overflow tier: sector-ring (~197k слотів) з in-band заголовками + used/consumed бітмапи (mount-scan recovery, 0 RTC DR), at-least-once power-cut-safe. Драйвер `firmware/common/flash_ring.{h,c}` host-tested ✅; Queen-глю зашито gated `ARCH35_RING_ENABLED 0`; residual = board-freeze + bench. Канон `02_05 §2.1` (дизайн) / `06_08 §1.2` L1.
-- [ ] 🔗 W25Q32 розводка (SPI + CS-пін, board-freeze `.ioc`) + bench SPI-глю → фліп `ARCH35_RING_ENABLED 1`
+- **Стан:** CIFO RAM-cache overflow tier → SPI NOR W25Q32 sector-ring (дизайн — capacity-math, in-band headers vs RTC, mount-scan recovery, power-cut-safe — `02_05 §2.1`; failover-роль L1 `06_08 §1.2`). Драйвер `firmware/common/flash_ring.{h,c}` host-tested; Queen-глю gated `ARCH35_RING_ENABLED 0`.
+- [ ] 👤 W25Q32 розводка (SPI + CS-пін, board-freeze `.ioc`) + bench SPI-глю → фліп `ARCH35_RING_ENABLED 1`
 
 #### ARCH.34 — Queen-side LoRaWAN Helium SOS fallback
 - **P2** · 🤖 · ⚪ · → `06_08 §1.2`, `02_05 §6.1`
 - **Стан:** Не розпочато — Helium SOS fallback перенесено Soldier→Queen (STM32WLE5JC flash/RAM/topology несумісний): Queen LoRaMac-node + OTAA join + FCntUp persist; SOS-маяк ~12 байт (НЕ телеметрія — SF12 EU868 ~51B cap) → Helium hotspot → LNS → Rails `POST /telemetry/helium`; Soldier лишається raw LoRa P2P AES-128. Implementation Anchor L3. Канон `02_05 §6.1` / `06_08 §1.2`.
-- [ ] 🔗 Queen `queen_helium_lorawan_uplink()`
+- [ ] 🤖 Queen `queen_helium_lorawan_uplink()`
 
 #### S4.3 — Akash SDL secrets
 - **P3** · 👤 · ⚪ · → `06_02`
-- **Стан:** Не розпочато — `REQUIRED_SECRET_NOT_SET` для 4 крит. змінних Akash SDL. Канон `06_02`.
+- **Стан:** Не розпочато — SDL (`deploy/akash/deploy.yaml`) тримає `REQUIRED_SECRET_NOT_SET` плейсхолдери для **повного дзеркала** Kamal `env.secret` (обидва сервіси web+job). Канон `06_02 §2` (категорії A/B/C — boot-critical / web3 / observability).
 - [ ] 👤 заповнити в `deploy/akash/deploy.yaml` → верифікувати startup
 
 #### S5.6 — GCS bucket для Terraform state (chicken-and-egg)
@@ -1021,7 +1021,7 @@ DOC-T трекає SSOT doc-drift (узгодження docs↔код) **та** 
 
 | ID | Пункт | Канон |
 |----|-------|-------|
-| DOC-T.27 | 🤖 🟡 **Deep-audit §05/§06/§07/§08** — той самий deep-archival метод, що застосовано до §04: per-item verify-canon ЧИТАННЯМ дому → cement (Стан-вердикт, без done-`[x]`) → re-examine priority/WHO/STAGE → archive resolved + promote misclassified backlog-блокери → fix drift по нитці. **§05 ✅ 2026-06-16:** 7 items code↔canon-verified (всі real, 0 phantom); drift swept по нитці — 00_01 §6.x→05_05 code-sweep · batchMint cap 200→100 · blackout-SLA row · dangling E.7 · SLASH-1 cause-routing honesty-gap. Далі §06/§07/§08 | `00_06 §4` |
+| DOC-T.27 | 🤖 🟡 **Deep-audit §05/§06/§07/§08** — той самий deep-archival метод, що застосовано до §04: per-item verify-canon ЧИТАННЯМ дому → cement (Стан-вердикт, без done-`[x]`) → re-examine priority/WHO/STAGE → archive resolved + promote misclassified backlog-блокери → fix drift по нитці. **§05 ✅ 2026-06-16:** 7 items code↔canon-verified (всі real, 0 phantom); drift swept по нитці — 00_01 §6.x→05_05 code-sweep · batchMint cap 200→100 · blackout-SLA row · dangling E.7 · SLASH-1 cause-routing honesty-gap. **§06 ✅ 2026-06-16:** 18 items claim-verified проти реального коду (всі real, 0 phantom); drift swept по нитці — DOC-T.29 line-ref kill (`ClassName:NNN`+укр-проза, 06_02/03/04/07_01 + guard розширено) · 06_01 max_conn «2×5»→4×3/pool-5 (database.yml SSOT) · 06_05 threads ENV-form · 06_08 stale `04_02 §13b`-характеристика→реальні доми (`RPC_FALLBACK_ENV_KEYS`/`Web3::ChainlinkRouterVersion`) · S1.5 `<INGRESS_ANCHOR_IP>` · S4.3 volatile-count. Далі §07/§08 | `00_06 §4` |
 | DOC-T.28 | 🤖 🟡 **code→doc §-ref audit** — `scripts/code_doc_section_refs.rb` (report-only, manual; reuse `Tracker::Dashboard.file_section_dangling_refs` над app/spec/lib; FP-exempt doc-tooling-движок + spec/lib). Закриває guard-сліпий клас, що ховав 00_01-§6.x тижнями (docs-гейти не бачать код-коментарі). ✅ скрипт; 🟡 **backlog 15 stale code-§-рефи**: §14 у 04_02 (×6 insight-воркери) · §5/§7/§2.x у 04_05 (Codex-restructure) · §5.A у 03_06 · §4.4 у 03_02 · §7 у 00_03 — окремий fix-пас | `00_06 §3` |
 
 _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tooling знахідки → додавати рядком сюди._
@@ -1182,4 +1182,5 @@ _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tool
 | DOC-T.10 | 05/07 Фаза 3 (misplacement): Investor Q&A (колишня §11-секція `07_01`) = pitch/diligence presentation-шар (переказ канону) → Ruthless-Pruned; унікальний Q8-rationale (навіщо SCC, не USDC → Slashing = trustless accountability) мігровано в `05_03` (Dual Token System). Field Assembly + Virtual Prototyping у `07_03` = легіт grant-deliverables (реферять `01_04`/`02_01`/`06_04`) — no-move | `05_03`, `07_03` |
 | DOC-T.26 | docs/protocols/ canon-ref blind spot — субдерево реферить top-level канон relative-path (`../../NN_NN`), поза top-level гейтами → майбутній rename/§-collapse тихо гнив би 84 рефи (клас §1.3→§5 у protocols/). Аналіз: protocols/ ЧИСТИЙ зараз (0 dangling/stale/value-drift, 84 well-formed relative-лінки) → фікс превентивний. NEW HARD `scripts/protocols_ref_check.rb` (CI docs.yml): resolution-only (target/§/anchor/bare-prefix), reuse `file_section_dangling_refs` + `DocsGraph.anchor_set`. Option A — форму не форсимо (14 bare-mentions лишені) | `00_06 §3`, `scripts/protocols_ref_check.rb` |
 | DOC-T.9 | LoRa TX energy у 02_03: стара «15mA/50ms» → datasheet-correct «118mA × 0.1s = 38.94 мДж» — **doc-drift вже виправлено** + «тривалості = оцінки-стелі, консервативно (завищені vs виміряних)»-caveat inline `02_03 §9.4` (§9.5–9.7 = нижня межа запасу). Живий залишок «лаб-вимір TX» = **НЕ doc-drift** (mis-placed у DOC-T) → bench-вимір active-cycle енергії канонічно у `firmware/scripts/bench/RUNBOOK.md §3.2` (`03_power_profile.py --mode cycle` → E.63). Resolved + redundant + 0 inbound → archived | `02_03 §9.4` (+ RUNBOOK §3.2) |
+| DOC-T.29 | doc→code volatile line-ref — **2 guard-сліпі діалекти** (path-form `source_line_ref_drift` бачив лише `*.c/.rb:N`): (1) Ruby-symbol `ClassName:NNN`, (2) укр-проза `(р.162)`/`(рядок 31)`. §06-аудит знайшов 18 `ClassName:NNN` (06_02/06_04) + prose (06_03 File Map + 07_01 `.sol`) — частина дуже stale (`BlockchainMintingService:107`→120, `(рядок 31)`→41, `slash()` рядок 148→155; частина випадково ще точна — мікс = доказ дрейфу). Sweep → symbol-only ref + `source_line_ref_drift` розширено (3-й/4-й діалект + `.sol`-ext; `Payload:16` wire-field НЕ FP; 02_04 breadboard «рядок 10» exempt) + 2 specs. Те саме лікування, що DOC-T.15/17 | `00_06 §3`, `lib/docs_linter.rb` |
 
