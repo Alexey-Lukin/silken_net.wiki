@@ -628,34 +628,35 @@
 
 #### E.41 — Fire-event 48h latency (dClimate obscuration) → immediate-broadcast fallback
 - **P1** · 🤖 · 🔗 · → `04_02 §11`, `05_01`
-- **Стан:** ⚠️ Life-safety — dClimate satellite fire-events можуть запізнюватись ~48h (хмарна обструкція). Ціль (immediate-broadcast) ✅ досягнута двома негайними шляхами, **НЕ** satellite-gated: edge chainsaw→panic-TX (`03_03`/`03_01`, `PANIC_TTL=5`) + backend temp/anomaly alert (`AlertDispatchService`; гейти = Redis silence + SEC.10 rate-limit, dClimate гейтить лише ВИПЛАТУ через `InsurancePayoutWorker`, не тривогу). Відкрите — лише вторинна belt-and-suspenders: Forester Guild fallback-oracle для satellite-obscured wildfire, 🔗 на E.20 (design `04_02 §11`/§953 — `[PLANNED — blocked by ForestBountyService]`). Канон `04_02 §11` (Dclimate/EWS), `05_01` (dClimate).
+- **Стан:** ⚠️ Life-safety — dClimate satellite fire-events можуть запізнюватись ~48h (хмарна обструкція). Ціль (immediate-broadcast) ✅ досягнута двома негайними шляхами, **НЕ** satellite-gated: edge chainsaw→panic-TX (`03_03`/`03_01`, `PANIC_TTL=5`) + backend temp/anomaly alert (`AlertDispatchService`; гейти = Redis silence + SEC.10 rate-limit, dClimate гейтить лише ВИПЛАТУ через `InsurancePayoutWorker`, не тривогу). Відкрите — лише вторинна belt-and-suspenders: Forester Guild fallback-oracle для satellite-obscured wildfire, 🔗 на E.20 (design `04_02 §Forester Guild` — `[PLANNED — blocked by ForestBountyService]`). Канон `04_02 §11` (Dclimate/EWS), `05_01` (dClimate).
 - [ ] 🔗 Forester Guild fallback-oracle (E.20)
 
 #### E.20 — Forester Guild: ForestBountyService (PoPhW fallback oracle + ranger economy)
 - **P2** · 🤖+👤 · ⚪ · → `04_02 §Forester Guild`
-- **Стан:** Резервний Оракул через фізичний PoPhW (рейнджер+дрон) + ranger bounty-економіка (GPS/EXIF/IPFS→USDC, anti-Sybil). **Блокер** для S6.10 (task-assignment) + E.41 (satellite-obscured fire fallback, = E.34). Гейт — `ForestBountyService` ще не збудовано (bounty matching ranger↔alert) + реальна ranger-мережа. Канон `04_02 §Forester Guild` (Dclimate-hook `04_02 §11`/§953).
+- **Стан:** Резервний Оракул через фізичний PoPhW (рейнджер+дрон) + ranger bounty-економіка (GPS/EXIF/IPFS→USDC, anti-Sybil). **Блокер** для S6.10 (task-assignment) + E.41 (satellite-obscured fire fallback, = E.34). Гейт — `ForestBountyService` ще не збудовано (bounty matching ranger↔alert) + реальна ranger-мережа. Канон `04_02 §Forester Guild` (Dclimate-hook `04_02 §11`). **Enabler BIZ.13:** PoPhW→earned operator-bond + `ForesterGuild`-реєстр→guild-sponsor ([`05_05 §3.1`](05_05_Slashing_and_Risk_Policy)).
 - [ ] 🤖 `ForestBountyService` — bounty matching ranger↔alert + USDC payout
 - [ ] 👤 онбординг рейнджерів Forester Guild
 
 #### ARCH.31 — SOP-в-Phlex inline UI для EwsAlert
 - **P2** · 🤖+👤 · 🔗 · → `04_02`, `08_02 §3`
-- **Стан:** 7 SOP-runbook'ів (drought/epidemic/vandalism/fire/seismic/fault/entropy) як inline-інструкції при кліку на EwsAlert у дашборді — forester отримує немедіане runbook замість пошуку в документах. 🔗 на E.54 (самі SOP-документи UA+EN, joint ChIPB-NUTSU UNI.12). Канон `04_02` (EwsAlert/EWS), `08_02 §3` (SOP-джерело).
+- **Стан:** 7 SOP-runbook'ів (drought/epidemic/vandalism/fire/seismic/fault/entropy) як inline-інструкції при кліку на EwsAlert у дашборді — forester отримує немедіане runbook замість пошуку в документах. 🔗 на E.54 (самі SOP-документи UA+EN, joint ChIPB-NUTSU UNI.12). Канон `04_02` (EwsAlert/EWS), `08_02 §3` (SOP-джерело). SOP-compliance = зворотний бік Кат-A negligence-evidence (no-firebreak-after-alert = недотримання fire-SOP — SLASH-1/BIZ.13 міряють саме його відсутність).
 - [ ] 🔗 E.54 — 7 SOP-документів (UNI.12)
 - [ ] 🤖 Phlex inline-SOP компонент на EwsAlert dashboard
 
 #### S6.10 — MaintenanceRecord — лише лог
 - **P3** · 🤖 · 🔗 · → `04_02 §Forester Guild`
-- **Стан:** Архітектурний дизайн готовий — task-assignment matching ranger↔bounty (scoring, `FOR UPDATE NOWAIT`, GPS/EXIF/IPFS→USDC, anti-Sybil). Заблоковано на Forester Guild PoPhW (E.20). Канон `04_02 §Forester Guild`.
+- **Стан:** Архітектурний дизайн готовий — task-assignment matching ranger↔bounty (scoring, `FOR UPDATE NOWAIT`, GPS/EXIF/IPFS→USDC, anti-Sybil). Заблоковано на Forester Guild PoPhW (E.20). Канон `04_02 §Forester Guild`. Ranger-scoring живить reputation-scaling operator-bond (BIZ.13 [`05_05 §3.1`](05_05_Slashing_and_Risk_Policy)).
 - [ ] 🔗 зв'язати з Forester Guild PoPhW (E.20)
 
 ## §05 · Web3 / Економіка / Slashing
 
 > Мультичейн, oracle/chain-конфіг та slashing-механіка — канон `05_xx`.
 
-#### SLASH-1 — Slashing cause_classification gate (financial-safety) 🔴
-- **P0** · 🤖+👤 · 🟡 · → `05_05 §3/§6` (divergence `04_02 §11`)
-- **Стан:** Supporting-механіка coded + RSpec, але **INERT** (gate `SystemParameter :slash_cause_uplift_enabled` off → жива поведінка baseline-лінійна): convex §3 slash-крива `#calculate_slash_ratio` · blackout→Field-Audit no-burn `#flag_data_blackout!` · comms-loss de-correlation `#combine_penalty_factor` (`max()`-не-сума). 🔴 формальний A/B/C `cause_classification`-gate (namesake) ще НЕ в коді + uplift не активований. Канон [`05_05 §3/§6`](05_05_Slashing_and_Risk_Policy).
-- [ ] 👤 DAO/founder перед mainnet: A/B/C cause_classification + активація uplift + tree-side `streamr_undelivered` сигнал (guarded→0) + repeat-offence вага (BIZ.13 operator-bond, `05_05 §3.1`)
+#### SLASH-1 — Slashing cause-gate (positive-A-evidence) 🔴
+- **P0** · 🤖+👤 · 🟡 · → `05_05 §3.2/§6` (divergence `04_02 §11`)
+- **Стан:** Deep-audit (2026-06-16): **4 ЖИВІ тригери burn** (daily-health stress>20% · dClimate clear_sky · tree-death bulk `after_update_commit` · contract-termination) — усі через чокпоінт `BlockchainBurningService`, але **лише `flag_data_blackout!` перевіряє причину**; решта 3 палять БЕЗ верифікації Кат-A → 3 false-slash діри (природна пожежа / хвороба-посуха як «фрод» / природна смерть). Код **інвертує власний C-дефолт §2** (палить-поки-не-відведено замість freeze-поки-не-A). Supporting-механіка coded+INERT (convex §3 · blackout no-burn · de-correlation uplift за `slash_cause_uplift_enabled`-off). Рекомендація (founder-схвалено): **positive-A-evidence guard** на чокпоінті (burn лише за доведеної A — tamper/chainsaw/`critical_unmaintained?`, сигнали вже в коді; інакше freeze), **потрібен ЗАРАЗ** (фаза 1; bond §3.1 — пізніше з guild). Канон [`05_05 §3.2`](05_05_Slashing_and_Risk_Policy).
+- [ ] 👤 DAO/founder перед mainnet: ратифікувати positive-A-guard (які сигнали = доказ A) + активувати uplift
+- [ ] 🤖 positive-A-guard у `BlockchainBurningService` (reuse tamper/`critical_unmaintained?`/chainsaw як ворота, default→freeze) + tree-side `streamr_undelivered` (guarded→0) + repeat-offence вага
 
 #### S3.2 — dClimate Real API verification
 - **P1** · 👤 · 🟢 · → `05_01`
@@ -668,17 +669,17 @@
 - [ ] 👤 замінити `0x0000…` на реальну SFC-адресу у `subgraph.yaml` (після контракт-деплою)
 
 #### E.63 — метаболічний сигнал: розв'язано від хаосу (Option A) [2026-06-08]
-- **P1** · 🤖+👤 · 🟡 · → `05_02`
+- **P1** · 🤖+👤 · 🟢 · → `05_02`
 - **Стан:** Option A (founder) — здоров'я **розв'язано від хаосу**: Лоренц = лише status-гейт (β=`BASE_BETA` фікс), `growth_points` у гомеостазі = `metabolic_health(delta_t)` напряму (FW.5 β-перт реверсована — β не рухає z-нерухому точку z_eq=ρ−1, тому delta_t→β-сигнал виходив економічно нульовий). Код (`bio_contract.rb` + backend `attractor.rb`, byte-identical DCI) + тести + guard `growth_points_clamp_drift` + backend GP-conformance (`check_metabolic_divergence!`, observational); wire незмінний. Формула + присуд — [`03_04 §4.3`](03_04_mruby_Lorenz_Attractor); фізична шкала delta_t — [`01_03`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell) L4 / [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет.
 - [ ] 👤 bench: реальна P_ebfc (`HW.13`) + E_cycle + recharge-крива (`03_power_profile.py`, RUNBOOK §3.2-3.3)
 - [ ] 🤖 калібрування `DELTA_T_FAST_S`/`DELTA_T_SLOW_S` (placeholder 600/7200с) під зміряну recharge-криву — per-deployment/species
 - [ ] 🔗 B (на FW.2) — точний stateless GP↔delta_t recompute (wire=raw delta_t, GP=EMA device-RTC; wire-rev2 28B не додав EMA-delta_t → rev3-кандидат у wire-budget ledger [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)) — механіка [`03_01 §13.6`](03_01_Firmware_Lifecycle_and_DMA)
 
 #### BIZ.13 — Slashing principal-agent: investor capital vs operator-bond
-- **P2** · 🤖+👤 · 🟡 · → `05_05 §3.1`, `05_03 §Slashing`, `04_02`
-- **Стан:** Кат-A slash зрізає інвесторський `locked_balance`, хоча недбалість — провина оператора (principal-agent проблема); decision memo → рекомендація **hybrid operator-bond**. Канон `05_05 §3.1`, `05_03 §Slashing`, `04_02`.
-- [ ] 👤 DAO confirm: hybrid vs investor-slash vs pure operator-bond
-- [ ] 🤖 якщо operator-bond — `OperatorBond` + `ProtocolParameters` + контракт + синх `05_05 §3`/`05_03`/`04_02`
+- **P2** · 🤖+👤 · 🔗 · → `05_05 §3.1`, `05_03 §Slashing`, `04_02`
+- **Стан:** Principal-agent (slash інвестора за провину оператора, `00_01 §6` «не карати жертву») **ЛАТЕНТНИЙ у поточній Моделі A** (ERD: `Cluster`+`NaasContract` belongs_to ОДНІЄЇ org, forester ∈ org → org інтерналізує ризик власного оператора; `forester_share` 95% обчислюється-**не**-диспенситься, doc-ahead-of-code). Зʼявляється з **guild-маркетплейсом** (Модель B: незалежні foresters ≠ інвестори — E.20). Рекомендація (deep-audit 2026-06-16, founder-схвалено): **hybrid + guild-sponsor** waterfall (holdback→operator-bond→sponsor-bond→investor-excess); guild-sponsor = соціальна застава новачка. **Фаза 2** — будувати РАЗОМ з forester-payout (greenfield) + з guild (E.20); фаза 1 = positive-A-guard (SLASH-1 §3.2, зараз). Канон [`05_05 §3.1`](05_05_Slashing_and_Risk_Policy); service-зв'язок `04_02 §Forester Guild`.
+- [ ] 👤 DAO ratify (на Модель-B перехід): hybrid+guild-sponsor + параметри (bond-sizing / holdback-% / sponsor-cap / reputation-scaling)
+- [ ] 🤖 після DAO + guild-маркетплейс E.20 — `OperatorBond` + `GuildSponsorship` + `ProtocolParameters` + `BlockchainBurningService` waterfall + escrow (reuse `Wallet#lock_funds!`) + синх `05_05 §3`/`05_03`/`04_02`
 
 #### E.60 — Merkle CID-witness: Polygon ↔ Filecoin integrity bridge
 - **P2** · 🤖 · 🟢 · → `05_02 §E.60`
@@ -1026,6 +1027,7 @@ DOC-T трекає SSOT doc-drift (узгодження docs↔код) **та** 
 | ID | Пункт | Канон |
 |----|-------|-------|
 | DOC-T.27 | 🤖 🟡 **Deep-audit §05/§06/§07/§08** — той самий deep-archival метод, що застосовано до §04: per-item verify-canon ЧИТАННЯМ дому → cement (Стан-вердикт, без done-`[x]`) → re-examine priority/WHO/STAGE → archive resolved + promote misclassified backlog-блокери → fix drift по нитці. **§05 ✅ 2026-06-16:** 7 items code↔canon-verified (всі real, 0 phantom); drift swept по нитці — 00_01 §6.x→05_05 code-sweep · batchMint cap 200→100 · blackout-SLA row · dangling E.7 · SLASH-1 cause-routing honesty-gap. Далі §06/§07/§08 | `00_06 §4` |
+| DOC-T.28 | 🤖 🟡 **code→doc §-ref audit** — `scripts/code_doc_section_refs.rb` (report-only, manual; reuse `Tracker::Dashboard.file_section_dangling_refs` над app/spec/lib; FP-exempt doc-tooling-движок + spec/lib). Закриває guard-сліпий клас, що ховав 00_01-§6.x тижнями (docs-гейти не бачать код-коментарі). ✅ скрипт; 🟡 **backlog 15 stale code-§-рефи**: §14 у 04_02 (×6 insight-воркери) · §5/§7/§2.x у 04_05 (Codex-restructure) · §5.A у 03_06 · §4.4 у 03_02 · §7 у 00_03 — окремий fix-пас | `00_06 §3` |
 
 _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tooling знахідки → додавати рядком сюди._
 

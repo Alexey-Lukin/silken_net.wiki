@@ -84,28 +84,43 @@ PENALTY_FACTOR_MAX = 2.0   # стеля застосовується до МНО
 
 Монотонність гарантована: більше шкоди → завжди більший slash, аж до 100%. **Логістична крива тут гірша** за опуклу степеневу — логіста сатурує нижче 1.0 (асимптота), тобто повертає м'яку стелю, і має зайві параметри (k, d₀). Точне калібрування `GAMMA` / `PENALTY_FACTOR_MAX` — DAO-governed через `ProtocolParameters` ([`05_03 §Slashing`](05_03_Tokenomics_SCC_and_SFC)).
 
-> **Реалізація cause-routing (поточний стан).** Формального централізованого `cause_classification` A/B/C-gate у коді **ще немає** (SLASH-1): `BlockchainBurningService#calculate_slash_ratio` ([`04_02`](04_02_Business_Logic_and_Services)) рахує лише **розмір** slash (convex §3), причину не перевіряє, і `cause_classification`/`freeze_balance!` поки не існують. Натомість причина зараз **відводиться upstream, ще до виклику burn**: **C** (cluster-wide blackout) → `ContractHealthCheckService#flag_data_blackout!` (EwsAlert + Field Audit, burn не запускається; §6); **B** (пожежа/стихія) → `Dclimate::VerificationService` (`fire_confirmed` → `InsurancePayoutWorker`; §4); **A** (negligence, default) → лишається шлях `slash()`. Цільовий дизайн: явний `cause_classification`-чек у `BlockchainBurningService` перед `slash()` (не-A → no-burn/freeze) — tracked [`00_07` SLASH-1](00_07_Action_Plan_Tracker).
+> **Реалізація cause-routing (поточний стан).** Формального централізованого `cause_classification` A/B/C-gate у коді **ще немає** (SLASH-1): `BlockchainBurningService#calculate_slash_ratio` ([`04_02`](04_02_Business_Logic_and_Services)) рахує лише **розмір** slash (convex §3), причину не перевіряє, і `cause_classification`/`freeze_balance!` поки не існують. Натомість причина зараз **відводиться upstream, ще до виклику burn**: **C** (cluster-wide blackout) → `ContractHealthCheckService#flag_data_blackout!` (EwsAlert + Field Audit, burn не запускається; §6); **B** (пожежа/стихія) → `Dclimate::VerificationService` (`fire_confirmed` → `InsurancePayoutWorker`; §4); **A** (negligence, default) → лишається шлях `slash()`. Цільовий дизайн — **positive-A-evidence guard (§3.2)**: burn лише за доведеної Категорії A, інакше freeze (відновлює C-дефолт §2).
 
 > **De-correlation [SLASH-SAFETY §6].** `no_ack` і `streamr_gap` **корельовані** (спільний root-cause «вузол offline») → комбінуються через **`max()`, не суму** (інакше один gateway-outage карається багаторазово); `no_maintenance` — незалежний фізичний сигнал → **additive**. Комбінатор — `BlockchainBurningService#calculate_penalty_factor`, **INERT** за `SystemParameter :slash_cause_uplift_enabled` (default off) доки DAO/founder не активує перед mainnet — структурно готовий, живу фінансову поведінку не змінює (як inert sap/acoustic у §7).
 
-### 3.1 Principal-Agent resolution [BIZ.13] — рекомендація: hybrid operator-bond
+### 3.1 Principal-Agent resolution [BIZ.13] — рекомендація: hybrid operator-bond + guild-sponsor
 
-Категорія A **за визначенням** operator-attributable (chainsaw, відсутність firebreak після алерту, Forester не приєднався до SLA, tamper). Тож зрізати **інвесторський** `locked_balance` за провину **оператора** — principal-agent помилка: (1) moral hazard — оператор без skin-in-the-game; (2) інвестор тікає від гео-ризику.
+Категорія A **за визначенням** operator-attributable (chainsaw, відсутність firebreak після алерту, Forester не приєднався до SLA, tamper). Принцип: зрізати **інвесторський** `locked_balance` за провину **оператора** порушує філософію §1 / [`00_01 §6`](00_01_Vision_Mission_and_Roadmap) «не карати жертву» (інвестор не контролює денний догляд). **⚠️ Але це presupposes розділення інвестор≠оператор, якого СЬОГОДНІ немає:** ERD — `Cluster`+`NaasContract` belongs_to **ОДНІЄЇ** `Organization`, `User`(forester) теж у складі org (вертикально-інтегрована **Модель A**: org фінансує + її ж foresters доглядають) → org **інтерналізує** ризик власного оператора, principal-agent **латентний**. Проблема **зʼявляється з guild-маркетплейсом** (**Модель B**: незалежні foresters ≠ інвестори — E.20). **Forester-економіка greenfield:** `forester_share_amount` (95%) **обчислюється, але НЕ диспенситься** ([`07_01`](07_01_Nature_as_a_Service_Contracts) «надходить форестеру» = doc-ahead-of-code), operator-bond та operator↔cluster-link не існують. Тож operator-bond — конструкт **Моделі-B**, будувати **разом з payout** (greenfield, без legacy-ретрофіту), **gated на E.20** (сама умова появи проблеми).
 
 | Модель | + | − |
 |--------|---|---|
-| **Investor-slash (статус-кво)** | проста; нуль нової механіки | principal-agent порушено; оператор без stake; інвестор демотивований |
-| **Pure operator-bond** | оператор має skin-in-game; інвестор захищений | капітальний барʼєр для Forester (особливо post-war UA); sizing; Sybil |
-| **Hybrid (рекомендовано)** | bond-first вирівнює оператора + інвестор захищений від рутинної недбалості, експонований лише до катастрофічного excess | трохи складніша механіка |
+| **Investor-slash (статус-кво)** | проста; нуль нової механіки | порушує «не карати жертву»; оператор без stake; інвестор тікає від гео-ризику |
+| **Pure operator-bond** | оператор має skin-in-game; інвестор захищений | провалює катастрофу (шкода > bond → діра); капітал-барʼєр; Sybil |
+| **Hybrid + guild-sponsor (рекомендовано)** | bond-first вирівнює оператора; інвестор лише до катастрофічного excess (функція його єдиної агенції — вибору кластера); bootstrap новачків | складніша механіка |
 
-**Рекомендація: hybrid, attribution-driven.** Для категорії A спершу слешиться **operator-bond** (до розміру bond), і лише надлишок (катастрофа > bond) ескалює на інвесторський `locked_balance`. Категорія B — без змін (insurance). Формула §3 застосовується послідовно: **bond first, then locked_balance**.
+**Рекомендований waterfall** (категорія A, б'ється згори донизу до вичерпання; B без змін — insurance; формула §3 рахує лише РОЗМІР, waterfall — ЧИЙ капітал):
+1. **Per-contract holdback** — частка `forester_share` в escrow до виконання контракту (retention-патерн).
+2. **Operator portfolio-bond** — earned з PoPhW-винагород (E.20 Forester Guild), reputation-scaled; не upfront → знімає капітал-барʼєр post-war UA.
+3. **Sponsor-bond** (bootstrap, нижче).
+4. **Investor `locked_balance`** — лише катастрофічний надлишок понад усе вище.
 
-**Операційні застереження:**
-- **Bond sizing** — DAO-параметр у `ProtocolParameters` (напр. `bond = max(BOND_FLOOR, k × expected_cluster_reward)`).
-- **Капітальний барʼєр (post-war UA foresters):** bond фінансується з накопичених PoPhW-винагород (E.20 Forester Guild) — *earned-bond*, не upfront; добра історія → менший bond (reputation-scaled).
-- **Sybil:** KYC-gated (Hadron) + per-operator + geo-staking.
+Разом зі SLASH-1 (positive-A-guard = КОЛИ слешити) це повний механізм: **SLASH-1 — ворота, BIZ.13 — водоспад**, обидва на чокпоінті `BlockchainBurningService`. **⚠️ Фазування:** positive-A-guard (§3.2) — **фаза 1, зараз** (захищає інвестора однаково в Моделі A і B); operator-bond — **фаза 2, з guild-маркетплейсом** (Модель B).
 
-**🤖 Реалізація після DAO-confirm:** `OperatorBond` модель + `ProtocolParameters` (bond_size, bond_first) + `BlockchainBurningService` (слеш bond перед `locked_balance` для A) + контракт-escrow. Tracked → [`00_07` BIZ.13/SLASH-1](00_07_Action_Plan_Tracker).
+**Guild-sponsor (bootstrap нових операторів):** новачок = 0 earned-bond → перші кластери інакше падають на інвестора саме там, де ризик max. Established guild-member ручається власним bond як **соціальна застава** до graduation новачка. Це trust-**minimized** (web-of-trust, не центральний гарант), self-policing (спонсор не поручиться за безбашенного — ризикує bond), знімає капітал-барʼєр (mutual-aid, пасує post-war UA + структурі E.20), anti-Sybil поверх KYC. **Failure-modes в дизайн:** sponsor-collusion (bond > можливий фрод; sponsor-bond реально слешиться) · liability-cascade (cap поручительств/bond) · genesis-cohort (перші форестери — пряма DAO-верифікація, «genesis trust») · **детекція незмінна** (DCI/anti-fraud детектить недбалість незалежно — sponsorship міняє лише ХТО платить, не ЧИ виявлено).
+
+**Параметри — DAO-governed (`ProtocolParameters`), НЕ baseline-канон до ратифікації:** bond-sizing `max(BOND_FLOOR, k × expected_cluster_reward)`; holdback-%; sponsorship-cap; reputation-scaling. Sybil: KYC (Hadron) + per-operator + geo-staking.
+
+**🤖 Реалізація після DAO-confirm (разом зі SLASH-1):** `OperatorBond` + `GuildSponsorship` моделі + `ProtocolParameters` + `BlockchainBurningService` waterfall (holdback→bond→sponsor→`locked_balance` для A) + контракт-escrow. Tracked → [`00_07` BIZ.13/SLASH-1](00_07_Action_Plan_Tracker).
+
+### 3.2 Positive-A-evidence guard [SLASH-1] — рекомендований cause-gate (потрібен ЗАРАЗ)
+
+**Проблема (verified у коді).** 4 ЖИВІ тригери burn — daily `ContractHealthCheckService` (stress>20%) · `Dclimate#handle_clear_sky_no_fire` (no-fire→`rejected_fraud`) · `Tree#trigger_slashing_protocol` (`after_update_commit` deceased/removed → bulk) · `ContractTerminationService` (`burn_accrued_points`-flag) — усі через чокпоінт `BlockchainBurningService`. **Лише `flag_data_blackout!` перевіряє причину** (blackout-кейс daily-шляху); решта 3 палять БЕЗ верифікації Категорії A → конкретні false-slash діри: природна **пожежа** як >20% стресу · **хвороба/посуха** як «фрод» (clear_sky) · природна **смерть** дерева → bulk-slash. Це **інвертує власний дефолт §2** («C = default safety = freeze»): код палить, поки не відведено, а має freeze, поки причину не визначено як A.
+
+**Рекомендація — positive-A-evidence guard на чокпоінті `BlockchainBurningService`.** Перед `slash()` вимагати **≥1 прямий доказ A**: `HardwareKey.tamper_detected_at` · chainsaw-acoustic · `critical_unmaintained?` (no firebreak/maintenance після P0-алерту). Немає → **freeze + Field Audit (C), НЕ burn** (як `flag_data_blackout!`). Ці сигнали **вже в коді** (`comms_no_ack?`/`critical_unmaintained?`/tamper) — годують лише інертний `penalty_factor`-uplift (§3); рекомендація: перевикористати їх як **ворота** burn. Один guard на чокпоінті накриває всі 4 тригери.
+
+**Чесний trade-off:** Кат-A без прямого сигналу (незаконний випас) → freeze замість auto-slash, але **Field Audit ловить** (людина апгрейдить C→A). Guard **консервативний** — ніколи не false-slash B/C незворотно (burn незворотний, freeze — ні; асиметрія). **Бонус — де-ризик §8:** хибний-stress стає freeze-recoverable замість burn-irreversible → частково розв'язує slashing від недоведеної Z↔health.
+
+**Проти монолітного `cause_classification`-поля:** single point of failure + новий drift-стейт; розподілені діверсії (blackout→C §6, fire→B §4) + один positive-A-guard = defense-in-depth, що відновлює канонічний C-дефолт. **Фазування:** guard потрібен **зараз** (захищає поточні investor-org'и незалежно від моделі оператора); operator-bond (§3.1) — **пізніше, з guild-маркетплейсом**. Tracked → [`00_07` SLASH-1](00_07_Action_Plan_Tracker).
 
 ## 4. Insurance Payout (тільки для категорії B)
 
