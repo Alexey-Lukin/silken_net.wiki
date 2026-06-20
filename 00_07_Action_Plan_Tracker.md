@@ -102,7 +102,7 @@
 
 > ⚠️ Потребують фізичної роботи в лабораторії та/або з підрядниками.
 
-> 🧭 **Анкерний кущ — synergy map (dependency-DAG, NEW 2026-06-20).** Анкер-айтеми зшиті в один граф — виконувати **пакетами, не поштучно**. **[A] Дим-фриз** (HW.33 orient✓/Ø11✓ · HW.8 Ø фланця+пад · HW.26 barb/ring/hex · +PEEK/hole-chain) **→ [B] PicoGK CAD-родина** coin/anode/radome (`tools/cad` — **ЛІНЧПІН**, живить кожну стадію валідації) **→ [D] Staged validation** (HW.24 SLA→coin→anchor→100 · HW.3 aging). **[C] Завод-пакет** (HW.23 HIP · HW.27 bake · HW.2 EAAE · coating-map `01_02 §3.6`) ∥ B. **[E] Збірка** (HW.17 radome · HW.25 PTFE-GDL · HW.28 shield · HW.8 pogo · HW.6 install · HW.22 steril) — після фіз-деталей. Хімія HW.5 → coin/anchor. Аудит-знахідки + founder-рішення → **HW.33**.
+> 🧭 **Анкерний кущ — synergy map (dependency-DAG, 2026-06-20; v2 graded 2026-06-21).** Анкер-айтеми зшиті в один граф — виконувати **пакетами, не поштучно**. **[A] Дим-фриз** (HW.33 orient✓/Ø11✓ · HW.8 Ø фланця+пад · HW.26 barb/ring/hex · +PEEK/hole-chain) **→ [B] PicoGK CAD-родина** coin✅/anode-v2✅/radome+barbs-pending (`tools/cad` — **ЛІНЧПІН**, живить кожну стадію валідації; coin+v1+v2-graded shipped, radome+barbs наступні) **→ [D] Staged validation** (HW.24 SLA→coin→anchor→100 · HW.3 aging). **[C] Завод-пакет** (HW.23 HIP · HW.27 bake · HW.2 EAAE · coating-map `01_02 §3.6`) ∥ B. **[E] Збірка** (HW.17 radome · HW.25 PTFE-GDL · HW.28 shield · HW.8 pogo · HW.6 install · HW.22 steril) — після фіз-деталей. Хімія HW.5 → coin/anchor. Аудит-знахідки + founder-рішення → **HW.33**.
 
 #### HW.1 — nTop model → SLM+HIP factory (Anode Zone 1)
 - **P0** · 👤 · ⚪ · → `01_01`, `01_02 §1.7`
@@ -119,7 +119,8 @@
 - [x] 🤖 HW.1.PicoGK: enterprise scaffold `tools/cad/` (.NET 9, PicoGK 2.2 NuGet + ShapeKernel/LatticeLibrary submodules, CPM-пінінг, `.editorconfig`, xUnit) — solution builds 0W/0E
 - [x] 🤖 HW.1.PicoGK: headless `Library.Go(…, bEndAppWithTask:true)` (v1.6 `new Library()` застарів у v2.2) + Ti-coin генератор з «вушком» → валідний binary STL
 - [x] 🤖 HW.1.PicoGK: voxel-калібровка ✅ — «стеля ~0.4мм» виявилась **методом рендеру** (`voxIntersectImplicit` дає malformed level-set), фікс = `new Voxels(IImplicit, BBox3)` + `BoolIntersect` → рендериться при 0.1мм
-- [ ] 🤖 HW.1.PicoGK: **анкер v1 (константний картезіанський гіроїд) ✅ 2026-06-20** (Ø11, порозність 67.6%≈65%); **v2 градієнтний** — `ImplicitModular` + `FunctionalScaleTrafo` (300→100µm) + `IBeamThickness` + barbs h=0.3мм (`01_01 §4.3`) — pending
+- [x] 🤖 HW.1.PicoGK: **анкер v1** ✅ 2026-06-20 (Ø11, 67.6%) + **v2 градієнтний ✅ 2026-06-21** — 3 осі (continuous cell-size / `wallParam`-пористість / stepped-зони), **власний SDF** (НЕ LEAP `ImplicitModular`: `FunctionalScaleTrafo` = хардкодед Z-demo, submodule ~1р застарів), per-shell-порозність, 8 xUnit + 7-SKU green (branch `feat/cad-anchor-v2-graded`); phase-distortion/DMLS-floor/sheet-network → HW.33
+- [ ] 🤖 HW.1.PicoGK: **barbs PicoGK (v2b, окрема сесія)** — annular h=0.25–0.4мм (`01_01 §4.3` A), реле HW.26; катод-фланець/PEEK-Radome — після HW.33 dim-freeze
 - [x] 🤖 HW.1.PicoGK: validation-as-code ✅ (порозність/bbox/manifold → `metrics.json`, exit-code) + per-species 5-SKU sweep ✅ (`00_08 §1.3`)
 - [x] 🤖 HW.1.PicoGK: `tools/cad` README ✅ + skill `.claude/skills/picogk` ✅ + CI `cad_smoke.yml` ✅ (macOS-runner) + Noyron-методологія в canon ✅
 - [x] 🤖 HW.1.PicoGK: canon honesty-fix `01_02 §6` ✅ (.NET 9, PicoGK v2.2, real API, дати, nTop→PicoGK primary)
@@ -147,12 +148,24 @@
 
 #### HW.33 — Anchor geometry spec audit (PicoGK-gating, NEW 2026-06-20)
 - **P1** · 🤖+👤 · 🟡 · → `01_01 §5.5`, `01_04 §3.2`, `02_02 §1.3`
-- **Стан:** Аудит-у-роботі — founder-рішення 2026-06-20 розблокували орієнтацію+Ø; лишилися дим-ланцюг (PEEK/hole) + порозність (FEA). **Анкерний кущ — синергія (dependency-DAG):** критичний шлях **[A] дим-фриз** (HW.33+HW.8+barbs+PEEK-chain) → **[B] PicoGK CAD-родина** coin/anode/radome (лінчпін — живить КОЖНУ стадію) → **[D] staged validation** (HW.24: SLA→coin→anchor→100); **[C] завод-пакет** (HW.23+HW.27+HW.2+coating-map) ∥ B; **[E] збірка** (HW.17/25/28/8/6/22) після фіз-деталей; хімія HW.5 → coin/anchor. **Пов'язані:** HW.8 (Ø фланця+пад), HW.24 (coin A=2см²+вушко), HW.26 (barbs), HW.17 (Radome — теж PicoGK).
+- **Стан:** Аудит-у-роботі. **v2 PicoGK graded landed 2026-06-21** (`tools/cad`, 3 осі градації) → виявив геометрія-аномалії (checkboxes нижче, кожна = founder-рішення): DMLS-floor (100µm@65% недрукований) · §5.5 cell-conflict (fixed) · sheet/network вісь · 65%-placeholder. founder-рішення 2026-06-20 розблокували орієнтацію+Ø; лишилися дим-ланцюг (PEEK/hole) + порозність/E (FEA). **Анкерний кущ — синергія (dependency-DAG):** критичний шлях **[A] дим-фриз** (HW.33+HW.8+barbs+PEEK-chain) → **[B] PicoGK CAD-родина** coin/anode/radome (лінчпін — живить КОЖНУ стадію) → **[D] staged validation** (HW.24: SLA→coin→anchor→100); **[C] завод-пакет** (HW.23+HW.27+HW.2+coating-map) ∥ B; **[E] збірка** (HW.17/25/28/8/6/22) після фіз-деталей; хімія HW.5 → coin/anchor. **Пов'язані:** HW.8 (Ø фланця+пад), HW.24 (coin A=2см²+вушко), HW.26 (barbs), HW.17 (Radome — теж PicoGK).
 - [x] 👤 **Орієнтація гіроїда — ✅ РІШЕННЯ (б) + canon-fixed 2026-06-20:** вертикальність знято, гіроїд бінеперервний (орієнтація-агностичний). CAD = **картезіанський** гіроїд (`ImplicitRadialGyroid` виявився вироджений біля осі стрижня → cartesian, `tools/cad`). **Canon-fix `01_01 §1/§5.5` + `01_04 §3.2` DONE** (хибну «±30° вертикальність» знято).
 - [x] 👤 **Ø стрижня Zone 1 — ✅ Ø11 мм** (founder 2026-06-20) + Ø центр-отвору під шину ~Ø1.3 мм (1–2 мм²) + hex — pending
 - [ ] 👤 **(нове) Повний радіальний дим-ланцюг НЕ закритий** — Ø11 не вирішує отвір у дереві. Ланцюг: шина Ø1.3 → вал/гіроїд Ø11 → **PEEK bore/wall/OD — НЕ задано** → **канал свердління Ø (=OD PEEK) — НЕ задано** → фланець Ø20–30. Травма = невизначений наслідок (вал Ø11+стінка PEEK ~3мм → канал ~Ø17 ≈ 4% Ø сосни, верхня межа CODIT). Trade-off: тонший PEEK/вал → менша рана vs терморозрив+міцність. **Заморозити PEEK+hole Ø разом з HW.8**
-- [ ] 🤖 **Gibson-Ashby n=2 — порозність-бік ✅ (2026-06-20):** PicoGK-анкер при voxel 0.1 виміряв **67.6% ≈ 65% ціль** (груба роздільність недо-резолвить void → false-high 21–28%) — геометричний порозність-бік знятий. **Лишається FEA-жорсткість:** 65% за n=2 → E≈13.5 ГПа, але sheet-гіроїд жорсткіший (n≈1.3–1.5 → E~22–28 ГПа > сосна 9–16 ГПа → stress-shielding); FEA-gated, можливо ↑70–75%. Реле `01_01 §5.6` deferred-FEA
+- [ ] 🤖 **Gibson-Ashby / E-match — 65% = груба placeholder (founder 2026-06-21, canon-fixed `01_01 §5.2`):** порозність-бік знятий (PicoGK voxel 0.1 → 67.6%≈65%; груба роздільність false-high 21–28%). **Відкрита FEA-жорсткість:** n=2 (network) → E≈13.5 ГПа, але sheet-гіроїд stretch → n≈1.3 → E~22–28 ГПа > сосна; **+ анізотропія** — канон брав лише поздовжню E_L 9–16, але поперечна E_R/E_T ~0.5–1.5 ГПа (анкер горизонтальний). FEA+нанотвердомір-gated, можливо ↑70–75% або network-топологія. Реле `01_01 §5.6`
+- [x] 🤖 **DMLS-floor аномалія ✅ canon-fixed (`01_01 §5.5`):** 100µm@65% **фізично недрукований** (SLM стінка ~200µm / µ-LPBF ~100µm; при 65% стінка≈0.10·період → мін друкована пора ≈1.2мм SLM / ~0.6мм µ-LPBF; периферія 100µm → стінка ~26µm subresolution). Канонічні 300→100µm = анатомія ксилеми, не DMLS; v1 (2.5мм) фактично коректний
+- [x] 🤖 **§5.5 cell-conflict ✅ fixed:** «cell size 120→40µm» суперечив «pore 300–500µm» + «wall≥0.3мм» — переписано на 3 осі градації + DMLS-floor
+- [ ] 👤 **sheet vs network — нова FEA-вісь (`01_01 §5.5/§5.2`):** наш SDF = sheet (stretch, жорсткіший + більша площа EBFC); network = bending (нижча E, ізоеластичність). 2026-SOTA stress-shield implant = network. Trade-off EBFC-площа ↔ ізоеластичність — FEA-рішення
+- [ ] 👤 **стала vs градієнтна пористість — відкрито (founder 2026-06-21, `01_01 §5.5`):** «відхиляємо градієнт пористості» було передчасним; для біо-інтерфейсу м'якша периферія можлива. CAD підтримує обидві (`wallParam(r)`) — FEA-рішення
+- [ ] 🤖 **LatticeLibrary submodule stale** (2025-07 vs ShapeKernel 2026-06) → `dependency-update` прохід (не блокер — власний SDF не залежить)
 - [ ] 🤖 **Ti-coin площа (CAD-реалізація спеки HW.24):** канон A_electrode=2 см² (`01_03`/HW.24); диск Ø10мм=0.79 см²/грань → CEM до Ø16мм (1 грань) або 10×10 мм (обидві = 2 см²)
+
+#### ARCH.25 — Gyroid geometric validation scripts (per-slice / topology / BFS connectivity)
+- **P2** · 🤖 · 🟡 · → `01_02 §6`, `08_02 §1B`
+- **Стан:** Промотовано з Backlog (2026-06-21 — PicoGK validation-as-code зробив це актуальним). Основу закрито: `tools/cad` міряє per-shell порозність + manifold + bbox → `metrics.json` (exit-code gate). Лишається поглиблення: per-slice (axial) порозність-профіль, capillary-channel connectivity via BFS (наскрізна проникність гіроїда), C++ topological-integrity mesh. Gating DMLS factory order (важкий CFD — Онищенко ЧНУ, cross-ref ARCH.30 Akash GPU). Канон `01_02 §6`.
+- [ ] 🤖 BFS capillary-channel connectivity (наскрізна проникність) у `tools/cad` validation
+- [ ] 🤖 per-slice axial порозність-профіль — доповнити radial per-shell
+- [ ] 🔗 C++/CFD topological-integrity mesh + Akash GPU (ARCH.30, Онищенко)
 
 #### HW.32 — BME280 environmental sensing + VPD confounder [ADR `02_01 §3.4`]
 - **P1** · 👤 · 🟢 · → `02_01 §3.4`, `07_02 §1.3`
@@ -332,6 +345,7 @@
 - **P1** · 👤 · ⚪ · → `02_01 §5.2`, `01_04 §5.5`
 - **Стан:** Не розпочато — PEEK Radome (Деталь 4) ∅20–30мм на різьбі Zone 3 катод-фланця (НЕ анод): радіопрозорий купол + O-ring EPDM → IP68; керамічна антена ≥8мм Z-clearance + overhang за Ti-периметр (`02_01 §5.3`); anti-overgrowth shield виступ ≥3мм + R≥5мм + super-hydrophobic Fluoropel (`01_04 §5.5`). Блокує antenna protection, RF validation, Zero-Touch, cathode O₂-access. Канон `02_01 §5.2` / `01_04 §5.5`.
 - [ ] 👤 KiCad PCB layout (HW.9) → PEEK radome dimensions
+- [ ] 🤖 PicoGK CAD radome-генератор (`tools/cad`, v2c — третя PicoGK-частина після HW.33 dim-freeze; реле HW.1.PicoGK)
 - [ ] 👤 Визначити тип кріплення: різьба на **Деталь 3 = Катод** (НЕ Анод!) vs байонет
 - [ ] 👤 Визначити матеріал O-ring (EPDM vs FKM) для ксилемного середовища
 - [ ] 👤 **HFSS-симуляція** з 3D-моделями Ti-фланця + PEEK-радома + чіп-антени (нова вимога 02_01 §5.3 revised) — VSWR < 1.8, gain ≥ −2 dBi
@@ -427,7 +441,7 @@
 #### HW.26 — PEEK Cold-Flow Creep: Mechanical Lock (NEW 2026-05-16)
 - **P2** · 👤 · ⚪ · → `01_01 §4.3`
 - **Стан:** Не розпочато — mechanical lock проти PEEK cold-flow creep (barbs h=0.25–0.4mm α30°/β70° + DIN 471 Ti retaining ring ∅0.8×0.6mm + hex ≤0.05mm; press-fit 150°C >T_g); без нього −60% contact pressure за 10р → втрата O-ring seal / вирив Zone 3. ~$0.30/анкер, комплементарний до §4.2 ΔCTE. Блокує 20+ річну надійність (TRL 7→8). Канон `01_01 §4.3`.
-- [ ] 👤 Update nTop CAD-моделі: додати annular barbs на циліндричних частинах Zone 1 та Zone 3
+- [ ] 🤖 PicoGK CAD: додати annular barbs (`ZonedGyroid`-стиль, `tools/cad`) на циліндричних частинах Zone 1 та Zone 3 — v2b, реле HW.1.PicoGK (nTop = опційний escape-hatch)
 - [ ] 👤 Update CNC-чертежі: retaining ring grooves на anchor end Zone 1 + flange end Zone 3
 - [ ] 👤 Закупка DIN 471 internal retaining rings Ti grade 2 (або 316SS) у відповідних розмірах
 - [ ] 👤 Update press-fit процедуру: temp 150°C (>T_g PEEK 143°C для Victrex 450G) + контрольована сила 800–1200 N
@@ -1132,7 +1146,6 @@ _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tool
 | ARCH.13 | EigenLayer AVS як альтернатива direct L1 write (~$0.01/week vs $5-15/week) | `05_04` | Research |
 | ARCH.20 | Petri Net PN-модель Rails моноліту: формальна верифікація відсутності deadlock при 10,000 concurrent IoT connections. Sidekiq + Puma + PostgreSQL modeling. Конволюційний метод для зменшення state space explosion у 10-100 разів | `08_02` | R&D (Супруненко, ЧНУ) |
 | ARCH.24 | CE/FCC/RoHS/EMC/IP68 compliance roadmap для EU/NA ринків: CE-RED (868 МГц LoRa), FCC Part 15/90, RoHS-2, IP68 (IEC 60529), REACH. Кожна сертифікація потребує 3-6 місяців та спеціалізованої лабораторії | `08_02` | Pre-mass production (Косенюк, ЧНУ) |
-| ARCH.25 | Gyroid geometric validation scripts: Python/C++ верифікація 65% пористості per-slice, topological integrity mesh, capillary channel connectivity via BFS (breadth-first search). Запускається після кожного nTop build для запобігання помилкам DMLS | `08_02` | Before DMLS factory order |
 | ARCH.33 | **ECDH P-256 key exchange як альтернатива HKDF-only provisioning** — мерехтливий розгляд: замість per-device HKDF (FW.1) використати ECDH у factory або field provisioning. Plus: Perfect Forward Secrecy без shared master key. Minus: Curve25519/P-256 потребує ~512 байт SRAM + 50 мс CPU на handshake | `08_02` §1B (Ярмілко), `03_05` | Research alternative (узгодити з FW.17 Hash Ratchet) |
 
 ## 🗄️ Архів закритих пунктів (мігровано в канон)
