@@ -296,6 +296,28 @@ Ti (анкер) → Copper (пін)          ← різниця > 0.5 В → к�
 
 > ✅ **Затверджено (Z-stack-driven, 2026-06-20):** **байонет** (НЕ різьба) — bayonet hard-stop дає *детерміновану* Z, що вдвічі знижує CNC-residual у Z-stack (§3.5) і єдиний тримає O-ring у вікні (різьба = continuous engagement → недетермінована Z, FAIL). Залишок 👤: CAD + SLA-прототип фіксації (→ [`00_07` — HW.8](00_07_Action_Plan_Tracker)).
 
+### 4.4. In-silico Mate-Audit (Capsule-End Assembly) — Деталь 3 ↔ Деталь 4
+
+Перша **інтеграційна** верифікація байонетного стику: PicoGK-збірка (`tools/cad`, `anchor_assembly` CEM → `Assembly.cs`, 2026-06-20) зводить катод-фланець (Деталь 3) і радом (Деталь 4) в одну систему координат за **bayonet-замкненим datum** (lock-groove радома ↔ lugs фланця) і МІРЯЄ залишковий mismatch. Кожна деталь до цього верифікувалась **окремо** — збірка перша доводить (чи спростовує) що вони стикуються. Це **аудит-стіл**, не pass/fail виробу: знайдене = реальний стан незведеного Z-stack (→ §3.5, HW.8), а не баг генератора.
+
+**Знахідки (baseline `asis`, voxel 0.15 мм):**
+
+| Вісь | Значення | Причина |
+|---|---|---|
+| MATE-Ø radial | lugs Ø29 (flangeR + protrusion) vs dome Ø25; cavity Ø21 < disc Ø25 → **gap −2.0 мм** (disc fouls) | lug-protrusion 2.0 мм за периметр Ø25 |
+| Bayonet-Z | rim сідає на **6.42 мм** нижче O-ring цілі | Деталь3 lug-Z 15.5 ↔ Деталь4 lock-groove-Z 3.5 **незведені** |
+| RF clearance | antenna↔Ti **8.0 < 12 мм** floor | при datum cavity провалюється на фланець ([`02_01 §5.3`](02_01_Hardware_Architecture_and_BOM)) |
+
+**MATE-Ø кандидати** (Δ для bench-вибору, HW.17):
+
+| Кандидат | bbox | interference | Стан |
+|---|---|---|---|
+| `asis` (baseline) | 27×26.5 | 45 мм³ | foul: lugs Ø29 + disc Ø25 в Ø21-cavity |
+| **`skirt`** | 30×30 | **0 мм³** | L-slot спідниця Ø30 (lock-groove + axial slots) охоплює lugs **ТА** відкриває cavity → **повна radial-посадка**; купол Ø25 (RF); габарит/PEEK ↑ |
+| `inboard` | 25×25 | 45 мм³ | lugs flush у Ø25, але disc досі fouls Ø21-cavity → **НЕ самодостатній** + втрата radial bayonet-grip |
+
+**Інженерна рекомендація — `skirt`:** retention несуча (вітер 5 Гц / вандалізм, §4.1) → потрібен повний bayonet-grip, а inboard у 2 мм PEEK-стінці дає слабкий internal-замок; skirt = промисловий стандарт (male-lugs зовні + female-socket охоплює); **Ø25-frozen стосується КУПОЛА (RF-антена), не основи** — спідниця Ø30 внизу (PCB/lugs) RF не чіпає. Обидва кандидати — лише **radial**; bayonet-Z + RF (8<12) = глибший Z-reconcile (§3.5). 👤 bench: skirt-напрямок + **цілісний lug/Z redesign** (lug-protrusion + lock-groove-Z + lug-Z разом — placeholder/незведені, HW.8) + HFSS на Ø30-overhang. Регресія чисел — pure xUnit (`AssemblyTests`); рендер-аудит — `verify anchor_assembly` (→ [`00_07` — HW.17 / HW.8](00_07_Action_Plan_Tracker)).
+
 ---
 
 ## 🧩 5. Шлях Струму
