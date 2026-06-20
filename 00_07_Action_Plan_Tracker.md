@@ -90,6 +90,14 @@
 - [ ] 🤖 парсер 00_07 → draft-issues (idempotent за ID; pri/executor/module → поля)
 - [ ] 👤 прогін проти живого Projects V2
 
+#### OPS.10 — Supply-chain CI hardening residuals (long tail; CI ~90% done)
+- **P3** · 🤖+👤 · ⚪ · → `00_05`
+- **Стан:** Не почато (свідомо відкладено — CI/supply-chain зрілий, це довгий хвіст). Аудит 2026-06-19: GitHub secret-scanning вимкнено (API 404), commits не підписані, екшени на `@vN` тегах (не SHA-pin — найбільший supply-chain вектор, але per-action SHA-resolve = окремий 🤖-прохід), немає harden-runner/Scorecard. Не блокери — settings-тумблери + дрібні workflow-додатки. Канон `06_07 §1` (workflows) + `00_05 §2` (Actions IaC).
+- [ ] 👤 (settings) GitHub secret-scanning + push-protection
+- [ ] 👤 (settings) require signed commits (branch-protection `required_signatures`)
+- [ ] 🤖 `step-security/harden-runner` (egress-audit) на CI-джобах
+- [ ] 🤖 OpenSSF Scorecard workflow
+
 ## §01–§02 · Hardware & Lab
 
 > ⚠️ Потребують фізичної роботи в лабораторії та/або з підрядниками.
@@ -641,6 +649,12 @@
 - **Стан:** Graceful degradation реалізовано — Redis down → DB-backed nonce (Solid Cache, TTL 10хв), шлюзи не отримують 503 (`m2m_auth_controller` [S6.1] + spec). Канон `04_03 §1.4` (M2M replay-nonce + graceful degradation).
 - [ ] 👤 верифікувати Upstash multi-zone replication у production
 
+#### S6.21 — MFA: TOTP second factor (claimed, not implemented)
+- **P2** · 🤖+👤 · ⚪ · → `04_03 §1`
+- **Стан:** Не розпочато — honesty-gap: CLAUDE.md §9 раніше заявляв «MFA: TOTP» (виправлено 2026-06-19). Реальність (`04_01` User): лише recovery-codes (10 шт., `consume_recovery_code!`) + `otp_required_for_login` булевий флаг + step-up (`current_password`) на disable — **справжнього TOTP-другого-фактора нема** (нема `rotp` gem / `otp_secret` / provisioning_uri). Білд: `rotp` + `otp_secret` (AR-encrypted) + `MfaSetupsController` (provisioning_uri/QR) + verify-on-login + recovery-rotation. Канон `04_03 §1` (Автентифікація) / `04_01` (User).
+- [ ] 🤖 `rotp` + `otp_secret` (encrypted) + `MfaSetupsController` (QR/provisioning_uri) + verify-on-login
+- [ ] 👤 (опц.) WebAuthn / hardware-key як сильніша альтернатива TOTP
+
 #### E.41 — Fire-event 48h latency (dClimate obscuration) → immediate-broadcast fallback
 - **P1** · 🤖 · 🔗 · → `04_02 §11`, `05_01`
 - **Стан:** ⚠️ Life-safety — dClimate satellite fire-events можуть запізнюватись ~48h (хмарна обструкція). Ціль (immediate-broadcast) ✅ досягнута двома негайними шляхами, **НЕ** satellite-gated: edge chainsaw→panic-TX (`03_03`/`03_01`, `PANIC_TTL=5`) + backend temp/anomaly alert (`AlertDispatchService`; гейти = Redis silence + SEC.10 rate-limit, dClimate гейтить лише ВИПЛАТУ через `InsurancePayoutWorker`, не тривогу). Відкрите — лише вторинна belt-and-suspenders: Forester Guild fallback-oracle для satellite-obscured wildfire, 🔗 на E.20 (design `04_02 §Forester Guild` — `[PLANNED — blocked by ForestBountyService]`). Канон `04_02 §11` (Dclimate/EWS), `05_01` (dClimate).
@@ -763,6 +777,11 @@
 - **P2** · 👤 · ⚪ · → `06_01`
 - **Стан:** Не розпочато — `192.168.0.1` (`config/deploy.yml`) / `<INGRESS_ANCHOR_IP>` (`config/deploy.canopy.yml`) плейсхолдери; підставити реальну Ingress Anchor IP після `terraform apply` (canopy = той самий IP, диференціюється Akash SDL env). Канон `06_01`.
 - [ ] 👤 підставити реальні IP після `terraform apply` → верифікувати deploy
+
+#### INF.10 — Kamal-proxy healthcheck → `/ready` (readiness-gated cutover)
+- **P3** · 👤 · ⚪ · → `06_01`
+- **Стан:** Не розпочато — `/ready` readiness-проба існує (DB+Redis round-trip, [`06_05`](06_05_Puma_Configuration)), але kamal-proxy за замовчуванням healthcheck'ає `/up` (liveness). Для zero-downtime: додати `proxy: healthcheck: { path: /ready }` у `config/deploy.yml` — kamal не перемикає трафік на новий контейнер, поки DB+Redis не готові. Свідомо НЕ забетоновано зараз (deploy pre-first-run; змінює cutover-поведінку → застосувати+верифікувати на першому деплої, не тихо). Канон `06_01`.
+- [ ] 👤 додати `proxy.healthcheck.path: /ready` у `config/deploy.yml` на першому деплої + верифікувати cutover
 
 #### S2.4 — Observability industrial-grade hardening
 - **P2** · 👤 · 🟡 · → [`06_03 §2.9`](06_03_Prometheus_Observability)
