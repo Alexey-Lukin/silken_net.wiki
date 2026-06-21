@@ -51,7 +51,7 @@
 
 - **Перед польовим деплоєм** (life-safety + security): `SEC.9` · `SEC.3` · `SEC.1`
 - **Перед Web3 mainnet:** `S1.1` (GitHub CI secrets) · prod deploy-ENV → [`06_04`](06_04_Secrets_Checklist) (вкл. `SOLANA_RPC_URL` — інакше USDC на Devnet; guard ✅ E.47) · `S2.1`+`S2.2`+`S2.3` (Grafana після першого `/metrics`)
-- **Hardware-гейт** (TRL 4→6): `HW.31` (BOM Королеви) · `HW.24` (100 DMLS) · `HW.23` (SLM-замовлення)
+- **Hardware-гейт** (TRL 4→6): `HW.1` (анкер-генерація — CAD machine-half ✅, фіз-друк → завод) · `HW.24` (staged validation SLA→coin→anchor→100) · `HW.23` (HIP postprocess) · `HW.31` (BOM Королеви)
 - **Academic:** `UNI.1` (лаб + публікації) · `UNI.8` (MSA / B2B legal)
 
 ## §00 · Process / IaC / SSOT-tooling
@@ -102,36 +102,31 @@
 
 > ⚠️ Потребують фізичної роботи в лабораторії та/або з підрядниками.
 
-> 🧭 **Анкерний кущ — synergy map (dependency-DAG; оновлено 2026-06-20: дим-фриз + CAD-родина ЗАКРИТІ).** Анкер-айтеми зшиті в граф — пакетами, не поштучно. **[A] Дим-фриз ✅ DONE** (радіальний: вал Ø11 · PEEK стінка 2 · рана Ø15; осьовий: Zone 2 = 50 · фланець Ø25 · Z-stack spacer+bayonet · O-ring 15–30 %; HW.33 + HW.8 + HW.26 — Lamé/CODIT/3-spring data-grounded; анти-дрейф guard `00_06 §3`). **[B] PicoGK CAD-родина ✅ COMPLETE** (`tools/cad` — **ЛІНЧПІН**: coin✅/anode-v2✅/ARCH.25✅/barbs✅/Деталь3✅/Деталь4-radome✅/**Zone2-втулка✅/осьовий-стек✅** — in-silico прокси Архімед/µCT/AM-island/EAAE/**press-fit**; **machine-half анкера закрита**). **→ фокус зміщується на ФІЗИЧНЕ:** **[C] Завод-пакет** (HW.23 HIP · HW.27 bake · HW.2 EAAE · coating-map `01_02 §3.6`) · **[D] Staged validation** (HW.24 SLA→coin→anchor→100 · HW.3 aging — bench/потенціостат) · **[E] Збірка** (HW.17 radome HFSS/друк · HW.25 PTFE-GDL · HW.28 shield · HW.8 pogo bench · HW.6 install · HW.22 steril). Хімія HW.5 → coin/anchor. Залишок machine: MATE-Ø + press-fit axial **виміряно** (capsule-end `Assembly.cs` + `AxialStack.cs`, `02_02 §4.4/§4.5`) → 👤 skirt/inboard + Z-reconcile (HW.8.8) + shank-Ø reconcile (HW.8.9) · script 50-sync (HW.3.IS). Аудит-знахідки + founder-рішення → **HW.33**.
+> 🧭 **Анкерний кущ — synergy map (dependency-DAG).** Анкер — система зшитих залежностями деталей; закриваємо **пакетами**, не поштучно. Обидві machine-осі зведені, критичний шлях перейшов на фізику:
+>
+> **✅ Machine-фундамент ЗАКРИТО** (CAD + in-silico, self-owned):
+> - **Дим-фриз** — геометрія frozen (вал Ø11 · PEEK стінка 2 мм · рана Ø15 · Zone 2 50 мм · фланець Ø25 · Z-stack spacer+bayonet · O-ring 15–30 %), data-grounded Lamé+CODIT+3-spring, анти-дрейф guard `00_06 §3` (HW.33 · HW.8 · HW.26).
+> - **PicoGK CAD-родина** (`tools/cad` — **лінчпін**, живить кожну стадію): 6/6 генераторів (coin → anode-v2 → barbs → Деталь 3 → Деталь 4 → Zone-2 втулка) + 2 інтеграційні assembly (capsule-end · осьовий стек) + drawing-program (HW.1).
+> - **In-silico прокси фіз-тестів:** двофазна connectivity ↔ Архімед/µCT/AM-island (ARCH.25) · thermal-stress + press-fit Lamé ↔ aging (HW.3.IS) · Z-stack RSS ↔ tolerance QA (HW.8.7).
+>
+> **→ Фізичний критичний шлях** (👤 завод/bench):
+> - **[C] Завод-пакет:** HW.1 (фінальна STL → SLM-завод) · HW.23 (HIP) · HW.27 (dehydrogenation bake) · HW.2 (dual-roughness EAAE) · coating-map `01_02 §3.6`.
+> - **[D] Staged validation:** HW.24 (SLA → Ti-coin → anchor → 100) · HW.3 (Arrhenius aging, потенціостат).
+> - **[E] Збірка:** HW.17 (radome HFSS/друк) · HW.25 (PTFE-GDL) · HW.28 (shield) · HW.8 (pogo bench) · HW.6 (install) · HW.22 (steril). Хімія HW.5 → coin/anchor.
+>
+> **🔧 Bench-reconcile перед фіз-друком** — assembly mate-audit виявив незведений Z-stack (`02_02 §4.4/§4.5`): MATE-Ø skirt-vs-inboard + Z (HW.8.8) · shank-Ø press-fit (HW.8.9), цілісно в одному заході. Геом-аудит + founder-рішення → **HW.33**.
 
 #### HW.1 — nTop model → SLM+HIP factory (Anode Zone 1)
-- **P0** · 👤 · ⚪ · → `01_01`, `01_02 §1.7`
-- **Стан:** Фабрична генерація тризонного анкера НЕ розпочата (Zone 1 SLM+HIP, Zone 3 SLM/EBM, Zone 2 CNC+annealing 200–250°C). Канон `01_01 §1/§5.5`, `01_02 §1.6/§1.7/§3.6`. **Code-as-CAD трек PicoGK** (`tools/cad/`, .NET 9, PicoGK 2.2 — primary; nTop-ліцензія є, але в nTop ~нуль): scaffold + Ti-coin + **анкер v1/v2-graded** + **ARCH.25 двофазна connectivity-валідація** SHIPPED 2026-06-20/21 (пайплайн end-to-end; код `60723a8`+`a5ed3d9`, усе в main); **barbs v2b + Деталь 3 катод-фланець + Деталь 4 radome v2c SHIPPED** (`207d104`/`404edfe` — §4.3 lock + `CathodeFlange.cs`/`Radome.cs`); **🏁 PicoGK анкер-CAD-родина ПОВНА — machine-half анкера закрита** (coin→anode-v2→ARCH.25→barbs→Деталь3→Деталь4→**Zone2-втулка→осьовий-стек**; 6/6 генераторів + 2 інтеграційні assembly). 👤-residual: фіз-друк/HIP + shank-Ø/lug-Z reconcile (HW.8.8/8.9). Геометрія-аудит + sheet→network → **HW.33**.
-- [ ] 👤 Генерація TPMS gyroid geometry (65% porosity, **тільки для Zone 1**)
-- [x] 👤 **Орієнтація пор — ✅ ВИРІШЕНО (б) + canon-fixed 2026-06-20** (`01_01 §5.5`): орієнтація-агностична (гіроїд бінеперервний); `01_01 §1/§5.5` + `01_04 §3.2` оновлено. Деталі → HW.33
-- [ ] 👤 **Градієнт розміру пор** (`01_01 §5.5`): центр 300–500 µm → периферія 100–150 µm при сталій пористості 65% — cell size як функція радіуса
-- [ ] 👤 Окреме креслення Zone 3 (катодний фланець ∅25 мм frozen) — машинна половина = Phase 2 `draw cathode_flange` (DXF/SVG з CEM tolerances/notes; central-pad Ø4-5 gap форсить HW.8); deferred до заводського контракту
-- [ ] 👤 **STL + DXF-креслення** → передати на SLM завод (Київ/Дніпро) з вимогою HIP (`01_02 §1.7` + HW.23). **БЕЗ STEP** (drawing-decisions нижче: AM-бюро друкують зі STL; DXF = GD&T/CMM-приймання; STEP = deferred path B)
-- [ ] 👤 **Build orientation specification** (`01_02 §1.6`): BD ∥ довгій осі анкера, кут до build plate 0° ± 5°, externally only support
-- [ ] 👤 **Карта обмежень покриттів** (`01_02 §3.6`): передати заводу інструкцію — ZnO-Ta НЕ наносити на гіроїдні стінки Zone 1
+- **P0** · 🤖+👤 · 🟡 · → `01_01`, `01_02 §1.7`
+- **Стан:** Фабрична генерація тризонного анкера НЕ розпочата (Zone 1 SLM+HIP, Zone 3 SLM/EBM, Zone 2 CNC+annealing 200–250°C; канон `01_01 §1/§5.5`, `01_02 §1.6/§1.7/§3.6`). **🏁 Code-as-CAD machine-half ЗАКРИТА** — PicoGK трек (`tools/cad/`, .NET 9, primary; nTop-ліцензія є, але робота ~нуль): повна анкер-родина (coin→anode-v2-graded→ARCH.25→barbs→Деталь3→Деталь4→Zone2-втулка→осьовий-стек; 6/6 генераторів + capsule-end/axial assembly) + engineering-drawing program (DXF/CEM-tolerances Phase 0/1, `tools/cad/docs/drawings_program.md`; Phase 2 креслення → заводський контракт). Канон-методологія [`01_02 §6`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS); геометрія-аудит + sheet→network + DMLS-floor → **HW.33**; assembly-mismatch → HW.8.8/8.9. 👤-residual: фіз-друк/HIP + factory-deliverable нижче.
+- [ ] 👤 Фінальна factory-ready Zone-1 gyroid STL (65% porosity; CAD-demo ✅, геом-рішення sheet/network + DMLS-floor → HW.33)
+- [ ] 👤 **Градієнт розміру пор** (`01_01 §5.5`): центр 300–500 µm → периферія 100–150 µm при сталій 65% (DMLS-floor → HW.33)
+- [ ] 👤 Окреме креслення Zone 3 (∅25 frozen) — Phase 2 `draw cathode_flange` (DXF/SVG + CEM tolerances), deferred до заводського контракту
+- [ ] 👤 **STL + DXF-креслення** → SLM завод (Київ/Дніпро) з вимогою HIP (`01_02 §1.7` + HW.23); БЕЗ STEP (AM-бюро друкують зі STL; DXF = GD&T/приймання)
+- [ ] 👤 **Build orientation spec** (`01_02 §1.6`): BD ∥ довгій осі, кут 0°±5°, externally only support
+- [ ] 👤 **Карта обмежень покриттів** (`01_02 §3.6`): ZnO-Ta НЕ на гіроїдні стінки Zone 1
 - [ ] 👤 SEM criteria для приймання партії
-- [ ] 👤 µCT-сканування для верифікації градієнту розміру пор (центр 300–500 → периферія 100–150 µm) при пористості 65 ± 2%
-- [x] 🤖 HW.1.PicoGK: enterprise scaffold `tools/cad/` (.NET 9, PicoGK 2.2 NuGet + ShapeKernel/LatticeLibrary submodules, CPM-пінінг, `.editorconfig`, xUnit) — solution builds 0W/0E
-- [x] 🤖 HW.1.PicoGK: headless `Library.Go(…, bEndAppWithTask:true)` (v1.6 `new Library()` застарів у v2.2) + Ti-coin генератор з «вушком» → валідний binary STL
-- [x] 🤖 HW.1.PicoGK: voxel-калібровка ✅ — «стеля ~0.4мм» виявилась **методом рендеру** (`voxIntersectImplicit` дає malformed level-set), фікс = `new Voxels(IImplicit, BBox3)` + `BoolIntersect` → рендериться при 0.1мм
-- [x] 🤖 HW.1.PicoGK: **анкер v1** ✅ 2026-06-20 (Ø11, 67.6%) + **v2 градієнтний ✅ 2026-06-21** — 3 осі (continuous cell-size / `wallParam`-пористість / stepped-зони), **власний SDF** (НЕ LEAP `ImplicitModular`: `FunctionalScaleTrafo` = хардкодед Z-demo, submodule ~1р застарів), per-shell-порозність, 8 xUnit + 7-SKU green (merged → main); phase-distortion/DMLS-floor/sheet-network → HW.33
-- [x] 🤖 HW.1.PicoGK: **barbs PicoGK (v2b) ✅** (`207d104`, main) — `MechanicalLock.cs` asymmetric ratchet R(z) + DIN-471 groove на hollow shank (Zone-1 Ø11 + Zone-3 placeholder Ø, реле HW.8); self-support метрика (orientation-conditional, `01_02 §1.6`); grounded-fixes над §4.3 → деталі **HW.26**
-- [x] 🤖 HW.1.PicoGK: **Деталь 3 (Zone 3 катод-фланець) ✅ 2026-06-20** (`CathodeFlange.cs`, main) — solid Ti фланець **Ø25** (frozen) + reuse §4.3 barbs+DIN-471 shank (Ø9 placeholder, ShankCem-mapping) + 3 **bayonet-lugs** (radial) + bus-bore Ø1.3 + O-ring groove; verify OK (solid 2266мм³ · barbs 3 · lugs 3 · cathode-side 2.36см²) + 3 xUnit (28 total)
-- [x] 🤖 HW.1.PicoGK: **Деталь 4 radome v2c ✅ 2026-06-20** (`Radome.cs`, main) — hollow PEEK купол Ø25 + shield-дзвін ≥3/R≥5 + bayonet-socket (L-slot, mate Деталь-3 lugs) + PCB cavity (antenna↔Ti≥12) + rim O-ring groove; verify OK (hollow 71% · bell-rise 12.5 · cavity 13 · mate-fit) + 3 xUnit (**31 total**). **🏁 PicoGK анкер-CAD-родина ПОВНА** (coin→anode-v2→ARCH.25→barbs→Деталь3→Деталь4); machine-half анкера закрита. MATE-Ø → **виміряно** capsule-end assembly (рядок нижче)
-- [x] 🤖 HW.1.PicoGK: **capsule-end assembly ✅ 2026-06-20** (`Assembly.cs` + `anchor_assembly` CEM) — перша **інтеграційна** верифікація: зводить Деталь 3↔4 за bayonet-datum (lock-groove↔lugs) і МІРЯЄ mismatch (radial −2.0 / bayonet-Z 6.42 / RF 8<12 мм) + skirt Ø30 vs inboard Ø25 Δ-кандидати. **Аудит-стіл** (mismatch = незведений Z-stack → HW.17/HW.8, не виробничий gate); 6 mate-math xUnit. Канон `02_02 §4.4`
-- [x] 🤖 HW.1.PicoGK: **Zone-2 PEEK-втулка (Деталь 2) + повний осьовий стек ✅ 2026-06-20** (`Zone2Sleeve.cs` + `AxialStack.cs` + 2 CEM) — родина тепер **6/6 генераторів**; стек = **другий інтеграційний артефакт** (press-fit Zone 1↔2↔3, дзеркало capsule-end): **F1** shank Ø9 placeholder ≠ bore Ø11 = 1 мм зазор → НЕ press-fit · **F2** insertion budget 6 мм · **F3** span 63 мм + bus continuous → **HW.8.9**. AUDIT-стіл (render-sanity gate); +9 pure xUnit (Zone2Sleeve 3 + AxialStack 6 → 55 total). Канон `02_02 §4.5`. Grounding (web+source): BasePipe Z-origin verified (LEAP `Frames.cs`) · Noyron Boolean multi-part = наш `BoolAdd`+lift · H7/s6 press-fit = десятки µm (ISO 286) → F1 промах ~50×
-- [x] 🤖 HW.1.PicoGK: validation-as-code ✅ (порозність/bbox/manifold → `metrics.json`, exit-code) + per-species 5-SKU sweep ✅ (`00_08 §1.3`)
-- [x] 🤖 HW.1.PicoGK: **ARCH.25 двофазна connectivity** ✅ 2026-06-21 (`a5ed3d9` — open-pore/percolation/solid-island/specific-surface, display-less xUnit; adaptive-resolution gotcha; деталі → секція **ARCH.25**)
-- [x] 🤖 HW.1.PicoGK: `tools/cad` README ✅ + skill `.claude/skills/picogk` ✅ + Noyron-методологія в canon ✅; CI `cad_smoke.yml` ✅ **enterprise 2-job 2026-06-20** (logic = Linux pure-xUnit hard-gate [PicoGK-runtime-free] + render = macOS build-hard + verify best-effort [Library.Go SIGSEGV 139 headless, CI-confirmed] + CycloneDX SBOM/artifacts)
-- [x] 🤖 HW.1.PicoGK: canon honesty-fix `01_02 §6` ✅ (.NET 9, PicoGK v2.2, real API, дати, nTop→PicoGK primary)
-- [x] 🤖 HW.1.PicoGK: **CEM-native engineering-drawing program + Ti-coin SVG PoC ✅ 2026-06-20** (`26c298e` — `Drawing.cs` + `draw <cem>` verb = чистий аналітичний SVG, без mesh/Library.Go; research `tools/cad/docs/drawings_program.md`: STL→STEP=lossy → креслення з CEM як metrics.json [Noyron]; гіроїд = envelope + spec-callout, не поточково [ISO/ASTM 52900]; креслення несе fits H7/s6 + GD&T datums + post-process нотатки + lattice-spec). Roadmap §7: sleeve/flange/radome → title-block+GD&T+tolerance-CEM-block → Zone-1 envelope+section → assembly-креслення
-- [x] 🤖 HW.1.PicoGK: **CEM tolerances/notes-блок + DXF Ti-coin deliverable ✅ Phase 0+1 2026-06-21** — `Cem.cs` `ToleranceSpec`/`NotesSpec` (Noyron-native PMI: fits Lamé-µm · GD&T datums · surface-finish Sa/Sv · coating-restriction · lattice-spec · inspection) заповнено для ti_coin/zone2_sleeve/cathode_flange (+central-pad Ø4-5/PEEK-ring gap → форсить HW.8); `Drawing.cs` consume-CEM (нуль hardcoded notes) + **DXF через netDxf (MIT, CPM-пін)** = CAD-нативний factory-deliverable (AutoCAD/Fusion) + SVG/PDF human; `DrawingStandard` ISO/ASME параметр (drift: прибрано hardcoded first-angle); +2 xUnit, build 0E. **Заземлення (web) виправило 4 аномалії:** ASME Y14.5 = GD&T-мова ≠ проекція (Y14.3) · H7/s6 = ISO 286 метал-таблиця ≠ PEEK-bore (Lamé-µm E_PEEK-aware) · Ti-coin 10×10→Ø16 (§6) · STL/STEP→STL+DXF. Решта §7 (sleeve/flange/radome/gyroid-inspection-card/assembly) = Phase 2 deferred до заводського контракту
-- [x] 🤖 HW.1.PicoGK drawing-decisions ✅ ВИРІШЕНО 2026-06-21 (`drawings_program.md §8`): (1) формат = **DXF (netDxf, MIT) + SVG/PDF + STL**, БЕЗ STEP (AM-бюро друкують зі STL; креслення = GD&T/CMM-приймання; STEP = deferred path B `IxMilia.Step` недостатній + voxel-STEP = tessellation-loss); (2) стандарт = **ISO**, CEM-параметр — це ДВА ортогональні вибори (conflation fixed): проекція **1-й кут** (ISO 128-30/5456 vs ASME Y14.3 3-й) + GD&T **ISO 1101** (ASME Y14.5 = GD&T-мова, **НЕ** проекція); (3) tolerances → **CEM-блок** (Noyron-native SSOT → креслення + HW.8 central-pad Ø4-5 + HW.8.9). Phase 0+1 active; Phase 2 (решта §7) deferred до заводського контракту
+- [ ] 👤 µCT-сканування верифікації градієнту пор (центр 300–500 → периферія 100–150 µm @ 65±2%)
 
 #### HW.23 — HIP postprocess specification for SLM anode
 - **P0** · 👤 · ⚪ · → `01_02 §1.7`
@@ -170,12 +165,9 @@
 
 #### ARCH.25 — Gyroid geometric validation scripts (per-slice / topology / BFS connectivity)
 - **P2** · 🤖 · 🟢 · → `01_02 §6`, `08_02 §1B`
-- **Стан:** Машинну половину закрито (2026-06-21, commit `a5ed3d9` — `tools/cad/Connectivity.cs`; self-owned, не чекаючи Онищенко/Порубльова). Двофазний топологічний аудит = SDF-семпл власного гіроїда + flood-fill (6-зв'язність, Hoshen-Kopelman-стиль) → один обчислювальний прокси **чотирьох** фіз-гейтів: open-pore↔Архімед ([`01_02 §1.2`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS)), pore-percolation↔µCT + EAAE flow-through ([`01_02 §1.3`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS), FM-B gas-lock), solid-disconnected↔AM floating-island + електро-цілісність аноду ([`01_01 §1`](01_01_Coaxial_Gyroid_Topology_and_PEEK)), closed-pore↔trapped-powder. Pure-managed → display-less xUnit. 7-SKU sweep + 12 тестів green: open=100%, closed=0%, percolate=XYZ скрізь. **Adaptive-resolution знахідка:** solid-зв'язність вимагає кроку ≤ стінка/2 (≈період/16) — груба сітка рве тонку стінку у фальшиві «острівці» (24–61% @ 0.3мм → ~0% adaptive); pore-фаза стабільна за будь-якого кроку. Лишається важка C++/CFD topological-integrity нога. Канон [`01_02 §6`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS).
-- [x] 🤖 BFS capillary-channel connectivity (наскрізна проникність) у `tools/cad` validation ✅ 2026-06-21 (`a5ed3d9`)
-- [x] 🤖 per-slice axial порозність-профіль — доповнити radial per-shell ✅ 2026-06-21 (bin ≥2 періоди → axial-тренд, не фаза)
+- **Стан:** Машинну половину закрито self-owned (не чекаючи Порубльова/Онищенка) — двофазний топологічний аудит гіроїда (`tools/cad/Connectivity.cs`, pure-managed display-less xUnit): один flood-fill = обчислювальний прокси чотирьох лаб-тестів (open-pore/percolation/solid-island/closed-pore) + adaptive-resolution застереження + робоче вікно `wallParam` — повний design-justification у каноні [`01_02 §6`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS). Topology measured, not assumed. Партнерська CFD/польова нога pending — [`08_02 §1B`](08_02_Academic_Institutions_Registry) (Порубльов).
 - [ ] 🔗 C++/CFD topological-integrity mesh + Akash GPU (ARCH.30, Онищенко) — self-own за потреби, партнер pending
-- [x] 🤖 **`wallParam` критичний-поріг скан ✅ 2026-06-20** (`tools/cad` `scan` + `WallScan.cs`): свіп wall-band → робоче вікно CEM (pine: `wallParam ∈ [0.80, 1.30]` @ porosity 55–75% / open≥95% / solid-disc≤2% / percolating; default 1.0 → 67.6% по центру). Pure-managed (без `Library.Go`) + 3 xUnit
-- [ ] 🤖 deferred (nice-to-have, не пріоритет): Euler-χ крос-чек (`V−F/2` з PicoGK mesh `nVertex`+`nTriangleCount`) · tortuosity (random-walk на percolated cluster) · voxel-cross-check на as-printed grid (0.1мм rendered, не лише SDF-intent)
+- [ ] 🤖 deferred (nice-to-have): Euler-χ крос-чек · tortuosity (random-walk на percolated cluster) · voxel-cross-check на as-printed grid (не лише SDF-intent)
 
 #### HW.32 — BME280 environmental sensing + VPD confounder [ADR `02_01 §3.4`]
 - **P1** · 👤 · 🟢 · → `02_01 §3.4`, `07_02 §1.3`
@@ -190,19 +182,17 @@
 - [ ] 👤 Отримати SEM images ×500/×5,000/×50,000
 
 #### HW.3 — Accelerated aging test (Arrhenius)
-- **P1** · 🤖+👤 · ⚪ · → `01_02`
-- **Стан:** Не розпочато — 12-тиж. Arrhenius-старіння у синтетичному ксилемі (ICP-MS Ti<0.1/Al<0.05/V<0.02 µg/cm², EIS<50%); відкритий конфлікт V-release Zone 1 (1.12 µg/cm²/yr, 56× over) — мітигація a/b/c. Блокує seed-раунд, whitepaper (TRL 5→6). Канон `01_02 §2/§2.5`. **In-silico precursor (HW.3.IS):** аналітичний Lamé + stress-relaxation → Ti↔PEEK press-fit виживає 20+ р ✅ та ±5% strain-cycling MD ✅ ([`SUMMARY`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/SUMMARY.md) §HW.3.IS; strain → `01_03 §2.1`). Важка FEA/Prony → Гусак (`08_01` Стаття 2, `00_02 §4a`).
+- **P1** · 🤖+👤 · 🟡 · → `01_02`
+- **Стан:** Фіз-тест НЕ розпочато — 12-тиж Arrhenius-старіння у синтет. ксилемі (ICP-MS Ti<0.1/V<0.02 µg/cm², EIS<50%); відкритий конфлікт V-release Zone 1 (1.12 µg/cm²/yr, 56× over) — мітигація a/b/c. Блокує seed-раунд, whitepaper (TRL 5→6). Канон `01_02 §2/§2.5`. **In-silico precursor (HW.3.IS) ✅:** аналітичний Lamé + stress-relaxation → Ti↔PEEK press-fit виживає 20+ р (thermal SF 3.4×) + ±5% strain-cycling MD; contact-pressure bug-fixed (R_INNER→R_INTERFACE) → P_c relaxed ≤ соку → **O-ring обов'язковий**. Числа frozen → [`THERMAL_STRESS_REPORT`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/anchor/fea_aging/THERMAL_STRESS_REPORT.md) + `01_01 §4.2` (guard `00_06 §3`); strain → `01_03 §2.1`. Важка FEA/Prony → Гусак (`08_01` Стаття 2, `00_02 §4a`).
 - [ ] 👤 Синтез штучного ксилемного соку (потрібен ботанік)
 - [ ] 👤 Запуск 12-тижневого тесту
 - [ ] 👤 ICP-MS аналіз: Ti < 0.1 µg/cm², V < 0.02 µg/cm²
 - [ ] 👤 EIS degradation < 50%
 - [ ] 👤 **V-release Zone 1 mitigation** (відкритий конфлікт, `01_02 §2.5`): голий Ti-6Al-4V ≈ 1.12 µg/cm²/yr V (56× over target), ZnO не можна на Zone 1 → in-vitro тест chitosan-matrix бар'єру (b) ± опція V-free сплав Ti-6Al-7Nb / Ti-5Al-2.5Fe (a)
-- [x] 🤖 HW.3.IS: **script 50/51 frozen sync ✅ 2026-06-21 — НЕ просто геом, 3 аномалії**: (1) геом 5.0→5.5/8.0→7.5 (Ø11/2мм) + D_SHAFT 10→11; (2) **contact_pressure-баг** — P_c рахувався на хибному радіусі `R_INNER` (бор-гіроїда) замість `R_INTERFACE` (поверхня вала), ~2.6× over (Shigley/RoyMech web-confirmed); (3) натяг 50µm→**H7/s6-band Ø11** (5-34µm ISO 286, консистентно зі script 51); E_PEEK 3.6→4.0 (Victrex). Результат: σ_t 10.1/9.9×→**29.7/3.4×**; P_c **34.7→22.6 (баговий) → 0.49-3.32→0.32-2.16 MPa** (чесний) → при MIN-натягу relaxed P_c ≤ соку → **O-ring ОБОВ'ЯЗКОВИЙ**. Winter outer-leak = baseline-артефакт (рана=дерево, не Ti-shell). Канон-sweep: REPORT/SUMMARY/PIPELINE/`01_01 §4.2/§1/§5.6`/HW.33
-- [x] 🤖 HW.3.IS: **interim literature-Prony ✅** (2-term структура валідована — MDPI Polymers 2021 ISV 2-компоненти; коефіцієнти консервативні: при <Tg 143°C релаксація повільна → retention >0.65, under-states P_c). НЕ Гусак-authoritative
-- [ ] 👤 HW.3.IS: **Prony-series authoritative fit** PEEK 450G (Maxwell-Wiechert, measured creep) → Гусак (`08_01` Стаття 2) — замінює interim 2-term; двері відкриті
-- [ ] 👤🤖 HW.3.IS: **barb-tip stress-concentration FEA** → Гусак (важка mesh-FEA, ANSYS, `00_02 §4a`). **Self-own-кандидат якщо Гусак мовчить** (light analytical bound; in-silico вже дав Lamé-bound) — DEFERRED, зберегти
-- [ ] 🤖 HW.3.IS: **MD ion-permeation Ti²⁺/V³⁺ через PEEK** (MSD, класична MD як script 13) — підтвердити «корозія не отруїть ферменти 20р»; **НЕ DFT** (DFT лише single-jump NEB). DEFERRED — окремий важкий milestone (~2-3 тижні GPU), не частина geom-sync; зберегти
-- [ ] 🤖 HW.3.IS: (nice-to-have) **unified thick-wall Lamé** — об'єднати interference-hoop (script 51) + thermal-mismatch (script 50) в ОДНУ модель (зараз окремо: thermal SF 3.4× ∥ press-fit hoop SF 2.5× @ max-fit; комбінований @ −30°C+max-fit може впасти ~1.4× — варто звірити). Light analytical, не mesh. Деталі → `THERMAL_STRESS_REPORT.md` Remaining Tasks
+- [ ] 👤 HW.3.IS: **Prony-series authoritative fit** PEEK 450G (Maxwell-Wiechert, measured creep) → Гусак (`08_01` Стаття 2) — замінює interim literature-2-term; двері відкриті
+- [ ] 👤🤖 HW.3.IS: **barb-tip stress-concentration FEA** → Гусак (mesh-FEA ANSYS, `00_02 §4a`); self-own якщо Гусак мовчить (light analytical bound, Lamé вже є) — DEFERRED
+- [ ] 🤖 HW.3.IS: **MD ion-permeation Ti²⁺/V³⁺ через PEEK** (класична MD) — «корозія не отруїть ферменти 20р»; НЕ DFT (лише single-jump NEB) — DEFERRED (~2-3 тиж GPU milestone)
+- [ ] 🤖 HW.3.IS: (nice-to-have) **unified thick-wall Lamé** — interference-hoop (51) + thermal-mismatch (50) в ОДНУ модель; комбінований @ −30°C+max-fit може впасти ~1.4× → `THERMAL_STRESS_REPORT.md` Remaining Tasks
 
 #### HW.5 — Enzyme lifespan + Gen 2.0 chemistry stack
 - **P1** · 👤 · 🟡 · → `01_03 §1–3`
@@ -311,18 +301,18 @@
 - [ ] 👤 Замінити SMD резистори якщо мисматч
 - [ ] 👤 Задокументувати фінальні номінали
 
-#### HW.8 — Pogo pin specification (8 блокерів)
-- **P1** · 👤 · ⚪ · → `02_02`
-- **Стан:** Не розпочато — фіналізація сліпого pogo-інтерфейсу, 7 суб-блокерів: напилення пінів Au + Hard-Gold ENIG на центральній площадці анкера (проти Ti↔Au гальванопари), spring force ~100г, байонет ✅, O-ring/IP-клас, соосність, Z-stack tolerance ✅ (3-spring: Pogo 50–70% ∧ O-ring 15–30% ∧ Sil-Pad 30–40%; spacer+bayonet, HW.8.7). **Capsule-end assembly (`02_02 §4.4`) додав ГЕОМ. Z-нитку** (поза spring-tolerance HW.8.7): Деталь3 lug-Z 15.5 ↔ Деталь4 lock-groove-Z 3.5 **незведені** → при bayonet-datum bayonet-Z 6.42 + RF 8<12 мм → reconcile lock-groove-Z/lug-Z на bench. Канон `02_02` (§Підсумок audit + §1.2 CRITICAL центральна площадка / §3.5 Z-stack / §4.4 mate-audit).
-- [ ] 👤 HW.8.1: Матеріал напилення piн → Gold (Hard Gold, Au 0.76 µm)
-- [ ] 👤 **HW.8.2 (NEW 2026-05-16): Hard Gold ENIG на центральній площадці анкера** (торець виводу шини Zone 1, ø 4–5 мм) — **обов'язково**, інакше золотий pogo притискається до голого Ti → гальванічна пара Ti↔Au → Rc drift > 500 мОм за 18–36 міс → cold-start fail. Передати specмапу селективного gold-plating заводу (~$0.05/анкер). Деталі — `02_02 §1.2` ⚠️ блок.
+#### HW.8 — Pogo pin specification (sub-blockers 8.1–8.9)
+- **P1** · 🤖+👤 · 🟡 · → `02_02`
+- **Стан:** Pogo-інтерфейс — фіналізація; **machine-вирішено:** bayonet-фіксація ✅ (детермінована Z, різьба=FAIL — `02_02 §4.3`) + Z-stack ✅ обчислено (3-spring RSS, min mitigation spacer 0.1мм + bayonet hard-stop тримає всі вікна — `02_02 §3.5`; freeze розблокував Radome/B2B/PCBA). Решта 👤-bench (нижче): Au-напилення + Hard-Gold central-pad (Ti↔Au гальванопара, `02_02 §1.2`), spring force, O-ring/IP (`02_02 §3.2`), соосність, + 2 MATE-Ø нитки (lug/Z 8.8, shank-Ø 8.9 — mate-audit `02_02 §4.4/§4.5`). Канон `02_02`.
+- [ ] 👤 HW.8.1: Матеріал напилення pin → Gold (Hard Gold, Au 0.76 µm)
+- [ ] 👤 **HW.8.2: Hard Gold ENIG на центральній площадці** (торець шини Zone 1, ø 4–5 мм) — обов'язково (інакше Ti↔Au гальванопара → Rc drift → cold-start fail); передати specмапу selective gold-plating заводу. `02_02 §1.2`
 - [ ] 👤 HW.8.3: Сила пружини → ~100 г/пін, Travel ≥ 1.5 мм
-- [x] 👤 HW.8.4: Механізм фіксації → **Quarter-turn bayonet ✅ ЗАТВЕРДЖЕНО 2026-06-20** (Z-stack-driven: детермінована Z халвить CNC-residual ±0.11→±0.07 → O-ring тримається; різьба = continuous engagement = FAIL). Залишок 👤: CAD + SLA-прототип. `02_02 §4.3`
-- [ ] 👤 HW.8.5: O-ring → EPDM, **CS 1.78 мм, 15-30% compression** (Parker static; reconcile drift → home `02_02 §3.2`); цільовий IP (IP67/IP68) — затвердити
-- [ ] 👤 HW.8.6: Допуски соосності (XY-площина) → Lead-in chamfer
-- [x] 🤖+👤 **HW.8.7 Z-stack ✅ обчислено 2026-06-20** (`tools/in_silico/scripts/52_z_stack_tolerance.py`): **3-spring** (Pogo ∥ acoustic Sil-Pad на спільному Power↔Zone3 gap + O-ring окремо) 1D RSS+worst-case. Сирий stack FAIL (RSS ±0.45 ≫ найвужче вікно); **spacer сам теж FAIL** (O-ring→13.7%); **min mitigation = spacer 0.1мм + bayonet hard-stop** → всі 3 вікна тримаються (pogo 55-65% · O-ring 16-24% · pad 28-42%, incl 20-р creep). Канон `02_02 §3.5` (Sil-Pad-gap закрито). **Залишок 👤:** фіз-bench QA-вимір D3+D4 + robot spacer-selection. **P0** freeze → ✅ розблокував Radome/B2B/PCBA.
-- [ ] 👤 **HW.8.8 (NEW 2026-06-20): lug/Z mate reconcile** — capsule-end assembly (`02_02 §4.4`) виявив, що bayonet-геометрія Деталь3↔Деталь4 НЕ зведена (поза spring-tolerance HW.8.7): lug-Z 15.5 ↔ lock-groove-Z 3.5 → bayonet-Z **6.42 мм** off + RF antenna↔Ti **8<12 мм** при bayonet-datum. Bench: переглянути `lug_protrusion` + `lock_groove_z` + `lug_z` **ЦІЛІСНО** (placeholder; HW.8.4 bayonet вже ✅) так, щоб і radial (skirt-напрямок — `02_02 §4.4` рекомендація, → HW.17/HW.33), і Z зійшлися в одному заході; + HFSS на Ø30-overhang. `02_02 §4.4` + §3.5
-- [ ] 👤 **HW.8.9 (NEW 2026-06-20): press-fit shank-Ø reconcile (осьовий стек)** — `AxialStack.cs` (`02_02 §4.5`) виявив, що Zone 2↔Zone 3 НЕ press-fit'иться: shank Ø9 (placeholder, `cathode_flange` / HW.26) у bore Ø11 = **1 мм зазор/сторону** (interference −1.0; промах ~50× від мікронного H7/s6, ISO 286). Bench: підібрати shank-Ø під bore Ø11 з реальним **H7/s6** tolerance-band (+десятки µm interference) — **разом** із lug/Z (HW.8.8), щоб осьова + bayonet геометрія зійшлися в одному заході. Дотичне: занурення Zone-1 у втулку (зараз 30 мм, budget 6 мм до зустрічі shank'ів) vs довжина шини; осьову опору зараз тримає Zone-3 фланець Ø25 на торець втулки (shoulder-rest), не shank-натяг. `02_02 §4.5`
+- [ ] 👤 HW.8.4: bayonet CAD + SLA-прототип (механізм фіксації ✅ затверджено → `02_02 §4.3`)
+- [ ] 👤 HW.8.5: O-ring → EPDM, CS 1.78 мм, 15-30% compression (`02_02 §3.2`); цільовий IP (IP67/IP68) затвердити
+- [ ] 👤 HW.8.6: Допуски соосності (XY) → Lead-in chamfer
+- [ ] 👤 HW.8.7: фіз-bench QA-вимір D3+D4 + robot spacer-selection (Z-stack ✅ обчислено → `02_02 §3.5`)
+- [ ] 👤 **HW.8.8: lug/Z mate reconcile** — bayonet Деталь3↔4 НЕ зведена (lug-Z 15.5 ↔ lock-groove-Z 3.5 → bayonet-Z 6.42 + RF 8<12мм); bench: lug_protrusion/lock_groove_z/lug_z цілісно + radial skirt (→ HW.17/HW.33) + HFSS Ø30. `02_02 §4.4`
+- [ ] 👤 **HW.8.9: press-fit shank-Ø reconcile** — Zone 2↔3 НЕ press-fit (shank Ø9 placeholder у bore Ø11 = 1мм зазор, ~50× промах H7/s6); bench: shank-Ø під bore Ø11 H7/s6 — разом із 8.8. `02_02 §4.5`
 
 #### HW.9 — PCB KiCad layouts
 - **P1** · 👤 · ⚪ · → `02_01`
@@ -357,19 +347,14 @@
 - [ ] 🔗 Firmware: додати `AT+CPSMS` + `AT+CEDRXS` (PSM/eDRX, idle ~3 µA) у Queen flush-цикл — `03_02`
 
 #### HW.17 — PEEK radome prototype (Деталь 4)
-- **P1** · 👤 · ⚪ · → `02_01 §5.2`, `01_04 §5.5`
-- **Стан:** Осьова вісь розблокована (freeze 2026-06-20) — PEEK Radome (Деталь 4) **Ø25 на байонеті** Zone 3 катод-фланця (НЕ анод; bayonet, НЕ різьба — §3.5 Z-stack): радіопрозорий купол + O-ring EPDM → IP68; керамічна антена ≥8мм Z-clearance (антена↔Ti ~12мм) + overhang за Ti-периметр (`02_01 §5.3`); anti-overgrowth shield виступ ≥3мм + R≥5мм + super-hydrophobic Fluoropel (`01_04 §5.5`). **PicoGK машинна половина ✅ DONE** (Деталь 3 `CathodeFlange.cs` + Деталь 4 `Radome.cs` + **capsule-end `Assembly.cs`** 2026-06-20). **MATE-Ø кількісно виміряно** (assembly mate-audit, `02_02 §4.4`): radial −2.0 / bayonet-Z 6.42 / RF 8<12 мм; skirt Ø30 ↔ inboard Ø25 Δ-кандидати. 👤-residual: HFSS/VNA (Гончаров, мовчить), фіз-друк, **вибір skirt/inboard + Z-reconcile** (lock-groove-Z↔lug-Z, bench, HW.8). Канон `02_01 §5.2` / `01_04 §5.5` / `02_02 §4.4`.
+- **P1** · 🤖+👤 · 🟡 · → `02_01 §5.2`, `01_04 §5.5`
+- **Стан:** Осьова вісь розблокована (freeze 2026-06-20) — PEEK Radome (Деталь 4) **Ø25 на байонеті** Zone 3 катод-фланця (НЕ анод, НЕ різьба — §3.5 Z-stack): радіопрозорий купол + O-ring EPDM → IP68; керамічна SMD-антена з Z-clearance + overhang (`02_01 §5.2/§5.3`); інтегрований anti-overgrowth shield (`01_04 §5.5`, residual → HW.28). **PicoGK машинна половина ✅ DONE** (`CathodeFlange.cs` + `Radome.cs` + capsule-end `Assembly.cs`; числа/верифи — `tools/cad` + HW.1). **MATE-Ø кількісно виміряно** (`02_02 §4.4`): radial −2.0 / bayonet-Z 6.42 / RF 8<12 мм; skirt Ø30 ↔ inboard Ø25 Δ-кандидати — bench-вибір. Тип кріплення байонет ✅ (HW.8.4). Канон `02_01 §5.2` / `01_04 §5.5` / `02_02 §4.4`.
 - [ ] 👤 KiCad PCB layout (HW.9) → PEEK radome dimensions
-- [x] 🤖 **Деталь 3 катод-фланець PicoGK ✅ 2026-06-20** (`CathodeFlange.cs` — фланець Ø25 + barbs + bayonet-lugs + bore + O-ring groove, HW.1.PicoGK)
-- [x] 🤖 **Деталь 4 radome v2c PicoGK ✅ 2026-06-20** (`Radome.cs`) — hollow PEEK купол Ø25 + shield-дзвін (≥3/R≥5) + bayonet-socket (L-slot) + PCB cavity + rim O-ring groove; verify OK (hollow 71% · bell 12.5 · cavity 13 · mate-fit) + 3 xUnit (31 total). catode-O₂ = **периметр** (canon-fix `01_04 §5.5` ✅). MATE-Ø → **виміряно** capsule-end assembly (нижче)
-- [x] 🤖 **capsule-end assembly mate-audit ✅ 2026-06-20** (`Assembly.cs` + `anchor_assembly` CEM, `02_02 §4.4`) — зводить Деталь 3↔4 за bayonet-datum і МІРЯЄ: radial −2.0 / bayonet-Z 6.42 / RF 8<12 мм; skirt Ø30 ↔ inboard Ø25 Δ-кандидати. CI зелений (logic Linux hard + render macOS build-hard). 👤-residual: вибір skirt/inboard + Z-reconcile (lock-groove-Z↔lug-Z, HW.8)
-- [x] 👤 Тип кріплення: **байонет ✅** (НЕ різьба — детермінована Z, Z-stack §3.5 / HW.8.4) на **Деталь 3 = Катод** (НЕ Анод!)
 - [ ] 👤 Визначити матеріал O-ring (EPDM vs FKM) для ксилемного середовища
-- [ ] 👤 **HFSS-симуляція** з 3D-моделями Ti-фланця + PEEK-радома + чіп-антени (нова вимога 02_01 §5.3 revised) — VSWR < 1.8, gain ≥ −2 dBi
-- [ ] 👤 Замовити PEEK прототип з виступаючим конусом ≥ 3 мм над корою + R заокруглення ≥ 5 мм (anti-overgrowth shield, `01_04 §5.5`)
-- [ ] 👤 Super-hydrophobic coating: контакт із постачальником Fluoropel PFC-1601V або еквівалент, технологія nano-texturing
-- [ ] 👤 Верифікувати RF performance (VSWR, КСВ) з антеною під радомом + з Ti-фланцем нижче (overhang тест)
-- [ ] 👤 12-місячний польовий тест anti-overgrowth shield на тестовому дереві — фотодокументація щоквартально
+- [ ] 👤 **HFSS-симуляція** Ti-фланець + PEEK-радом + чіп-антена (`02_01 §5.3` revised; VNA → Гончаров E.53) — VSWR < 1.8, gain ≥ −2 dBi
+- [ ] 👤 Замовити PEEK прототип (radome + shield-конус ≥3мм/R≥5, `01_04 §5.5`)
+- [ ] 👤 Верифікувати RF performance (VSWR/КСВ) з антеною під радомом + Ti-фланцем (overhang тест)
+- [ ] 👤 MATE-Ø skirt/inboard вибір (radial) + Z-reconcile (lock-groove-Z↔lug-Z) — bench разом (HW.8.8)
 
 #### HW.22 — Sterilization protocol (No EtO, split-cycle, botanical-level)
 - **P1** · 👤 · ⚪ · → `01_04 §6`
@@ -457,22 +442,21 @@
 
 #### HW.26 — PEEK Cold-Flow Creep: Mechanical Lock (NEW 2026-05-16)
 - **P2** · 🤖+👤 · 🟡 · → `01_01 §4.3`
-- **Стан:** 🤖 PicoGK-геометрія SHIPPED (`207d104` — barbs+groove `tools/cad`); 👤 bench-residual (press-fit, FEA, закупка). Mechanical lock проти PEEK cold-flow creep: barbs h=0.28 α30°/β70° (base похідна ≈0.59) + DIN-471 retaining ring (реальні розміри під Ø shank, напр. Ø11→1.1×0.25 — НЕ умовні 0.8×0.6) + hex ≤0.05mm; press-fit 150°C >T_g. Без нього −60% contact pressure за 10р → втрата O-ring seal / вирив Zone 3. Барби = осьове утримання + anti-rotation, **НЕ ущільнення** (герметизує O-ring, `01_01 §4.2`). ~$0.30/анкер, комплементарний до §4.2 ΔCTE. Блокує 20+ річну надійність (TRL 7→8). Канон `01_01 §4.3`.
-- [x] 🤖 PicoGK CAD: annular barbs + DIN-471 groove ✅ (`207d104`, `MechanicalLock.cs`) — власний ratchet-SDF на hollow shank Zone 1 (Ø11) + Zone 3 (placeholder Ø). **Grounded-fixes над §4.3:** over-spec зуба (h=0.28 узгоджує 4 числа) · self-support orientation-conditional (`01_02 §1.6` tip-down/leading-down → 60° downface, Ti64 Sa≈15µm) · DIN-471 = реальні розміри під Ø · hollow-shell render-gotcha. **Альтернатива (нотатка, не зроблено):** helical barb — одна гвинтова фіча = pull-out + torque-out, замінила б §4.3 C hex
+- **Стан:** 🤖 PicoGK-геометрія SHIPPED (`MechanicalLock.cs` — asymmetric ratchet barbs + DIN-471 groove на hollow shank); 👤 bench-residual (press-fit/FEA/закупка). Mechanical lock проти PEEK cold-flow creep — три комплементарні фічі (barbs осьове утримання + DIN-471 retaining ring + hex anti-rotation; числа/геометрія/creep-таблиця — канон [`01_01 §4.3`](01_01_Coaxial_Gyroid_Topology_and_PEEK)). Барби = утримання, **НЕ ущільнення** (герметизує O-ring, `01_01 §4.2`). Без замка contact pressure падає −60% за 10р (§4.3) → втрата O-ring seal / вирив Zone 3. **Design-альтернатива (не зроблено):** helical barb = pull-out + torque-out в одній фічі, замінила б hex (§4.3 C). Блокує 20+ річну надійність.
 - [ ] 👤 Update CNC-чертежі: retaining ring grooves на anchor end Zone 1 + flange end Zone 3
-- [ ] 👤 Закупка DIN 471 **external** retaining rings Ti grade 2 (або 316SS) під обраний Ø shank (DIN 471 = зовнішнє, на вал; «internal» було помилкою — внутрішнє це DIN 472)
-- [ ] 👤 Update press-fit процедуру: temp 150°C (>T_g PEEK 143°C для Victrex 450G) + контрольована сила 800–1200 N
-- [ ] 👤 **FEA-валідація** ANSYS LS-DYNA з visco-elastic PEEK Prony model — simulation 10y creep, residual pull-out > 200 N
-- [ ] 👤 Stage 1 SLA-mock (HW.24): включити barb-detail у фотополімерну збірку для перевірки клацання
+- [ ] 👤 Закупка DIN 471 **external** retaining rings Ti grade 2 (або 316SS) під обраний Ø shank (DIN 471 = зовнішнє, на вал; внутрішнє = DIN 472)
+- [ ] 👤 Update press-fit процедуру: temp 150°C (>T_g PEEK 143°C Victrex 450G) + контрольована сила 800–1200 N
+- [ ] 👤 **FEA-валідація** ANSYS LS-DYNA visco-elastic PEEK Prony — 10y creep, residual pull-out > 200 N
+- [ ] 👤 Stage 1 SLA-mock (HW.24): barb-detail у фотополімерну збірку для перевірки клацання
+- [ ] 👤 **Belleville/disc-spring preload** (deferred chem-note triage → tracked тут): тримає clamp force анкер↔ксилема проти 20-річного Ti creep + thermal cycle — комплементарний до barbs+DIN-471; ≠ pogo contact-spring / ≠ capsule Z-stack [`02_02 §3.5`](02_02_Blind_Mate_Pogo_Pin_Interface)
 
 #### HW.28 — Anti-Overgrowth Shield для Zone 3 (NEW 2026-05-16)
-- **P2** · 👤 · ⚪ · → `01_04 §5.5`
-- **Стан:** Захист **(A) виступ-дзвін ✅ machine** (Деталь 4 `Radome.cs`: ≥3 мм/R≥5, verify bell-rise gate); (B) coating + (C) maintenance — pending. Anti-overgrowth shield тримає Zone 3 катод відкритим атмосфері (ORR Laccase+ZIF-nanozyme): без нього за 3–5р кора накриває PTFE-GDL → O₂-дифузія стоп → EBFC мертва. Три захисти: (A) виступ PEEK Radome ≥3мм + R≥5мм, (B) super-hydrophobic coating (CA>150°, Fluoropel) або Cu-сплав, (C) forester maintenance 5–7р. Інтегровано у HW.17; OPEX → `07_02`. Канон `01_04 §5.5`.
-- [x] 🤖 PEEK Radome CAD виступ-конус ✅ 2026-06-20 (Деталь 4 `Radome.cs`: shield-дзвін ≥3/R≥5, HW.17)
-- [ ] 👤 Закупка/тест super-hydrophobic coating (Fluoropel PFC-1601V або аналог)
-- [ ] 👤 Field protocol для forester visit: процедура зачистки приростаючої тканини без traumatic surgery
+- **P2** · 🤖+👤 · 🟡 · → `01_04 §5.5`
+- **Стан:** Захист **(A) виступ-дзвін ✅ machine** (Деталь 4 `Radome.cs`, bell-rise verify-gate; HW.17); (B) coating + (C) maintenance — 👤 pending. Anti-overgrowth shield тримає Zone 3 катод відкритим атмосфері: без нього за 3–5р кора накриває PTFE-GDL → O₂-дифузія стоп → EBFC мертва. Три комплементарні захисти (A виступ-дзвін PEEK Radome + B super-hydrophobic coating / Cu-сплав + C forester maintenance; числа/матеріали/Cu-фітотокс-caveat — канон [`01_04 §5.5`](01_04_CODIT_and_Xylemointegration)). OPEX → `07_02 §6`.
+- [ ] 👤 Закупка/тест super-hydrophobic coating (Fluoropel PFC-1601V або аналог; UV-деградація → Cu-сплав альтернатива, §5.5 B)
+- [ ] 👤 Field protocol для forester visit: зачистка приростаючої тканини без traumatic surgery
 - [ ] 👤 12-місячний польовий тест на тестовому дереві (Черкаський бір)
-- [ ] 👤 Update `07_02` OPEX: 1 visit / 5–7 років × $20/visit = ~$3–4/рік/анкер (форестер у Черкаському борі)
+- [ ] 👤 Update `07_02 §6` OPEX: forester visit раз на 5–7 років (Черкаський бір)
 
 #### HW.30 — SMD Piezo + Acoustic Pad (Zero-Touch Wake) (NEW 2026-05-16)
 - **P2** · 👤 · ⚪ · → `02_01 §6`

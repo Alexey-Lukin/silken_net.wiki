@@ -517,7 +517,7 @@ Arrhenius scaling: t_lab = t_field × exp(−Ea/k × (1/T_field − 1/T_lab))
 - ✅ Self-healing концепт визначено (§3)
 - ✅ **nTop ліцензія отримана** — параметрична CAD-модель гіроїда
 - **[Stage 1]** 5 SLA-макетів для перевірки form & fit (див. [`01_01 §6.1`](01_01_Coaxial_Gyroid_Topology_and_PEEK))
-- **[Stage 2]** 10 Ti-«монет» 10×10 мм для in vitro біохімії Gen 2.0 — циклічна вольтамперометрія, EIS, перевірка dgrFAD-GDH + Os у Genipin-Chitosan-CNC матриці з Nafion-g-PSBMA + Laccase/ZIF-nanozyme в синтетичному ксилемному соку
+- **[Stage 2]** 10 Ti-«монет» **Ø16×1 мм диск** ([`01_01 §6.1`](01_01_Coaxial_Gyroid_Topology_and_PEEK): 2.01 см²/грань ≈ A_electrode, frozen — диск, не квадрат) для in vitro біохімії Gen 2.0 — циклічна вольтамперометрія, EIS, перевірка dgrFAD-GDH + Os у Genipin-Chitosan-CNC матриці з Nafion-g-PSBMA + Laccase/ZIF-nanozyme в синтетичному ксилемному соку
 - **[Factory]** Передати специфікацію дворівневої шорсткості заводу (Sa 0.5–5 µm, Sv 50–500 nm)
 - **[Factory]** Передати специфікацію HIP-постпроцесу (920°C / 100–150 МПа / 2–4 год)
 - **[Factory]** Передати протокол EAAE з §1.3 (Крок 4) + блок виключень §1.3a — заборона Al₂O₃ blasting та static-tank etching для Zone 1
@@ -564,6 +564,7 @@ nTop — провідний інструмент для генерації мі�
 - **Intent-first:** правило рахує геометрію (CEM-параметр + `wallParam(r)` тримають порозність при градієнті розміру пори; **вимірюється per-shell**, не хардкод), а не ручні числа.
 - **Одна модель → родина:** per-species 7-SKU (5 видів + porosity-gradient + stepped demo) = один CEM × N спеків ([`00_08 §1.3`](00_08_Beyond_TRL9_Planetary_Roadmap)) — як Noyron робить різні двигуни з одного CEM.
 - **Design↔sim злиті:** validation-as-code (порозність/градієнт/wall/manifold + **двофазна зв'язність** — open-pore/percolation/solid-island/specific-surface, ARCH.25, [`00_07`](00_07_Action_Plan_Tracker) → `metrics.json`) = Noyron-івський «predicted-performance» output генератора (геометрія емітить власні передбачені фіз-властивості).
+  - **ARCH.25 двофазний аудит = прокси чотирьох лаб-тестів** (один flood-fill замість окремих стендів): open-pore↔Архімедова порозність, pore-percolation↔µCT + EAAE flow-through (закритий канал ⇒ H₂ gas-lock), solid-island↔AM floating-island + анод-електро-цілісність, closed-pore↔trapped-powder. Pore-фаза стабільна до огрубіння сітки, але **solid-зв'язність вимагає кроку ≈період/16** — грубіша сітка фрагментує тонку гіроїдну стінку у хибні «острівці» (метод-застереження). Робоче вікно стінки CEM (сосна) — `wallParam ∈ [0.80, 1.30]` @ порозності 55–75% (default 1.0 → ~67%). Деталі реалізації — `tools/cad` + skill `picogk`.
 
 **Реальний стек (підтверджено в `tools/cad`, НЕ псевдокод):**
 
