@@ -76,7 +76,7 @@
 | **RF Deck (PCBA)** | STM32WLE5JC (LoRa SoC) + Ceramic SMD Antenna 868 МГц + TCXO (±1 ppm) + **SE050 DNP footprint** (SEC.6 / SE050-MIGRATION, mass-only post-FW.2 — [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security); +$2.40–3.25 коли populated). | $5.80 |
 | **Біоелектрохімічна функціоналізація (Gen 2.0)** | fMWCNT + Os redox polymer + **dgrFAD-GDH** (Zone 1); fMWCNT + **Laccase/nCoCuCeZIF nanozyme** гібрид (Zone 3); **Genipin-Chitosan-CNC** захисна матриця; **Nafion-g-PSBMA** цвітеріонна мембрана (SI-ATRP). Деталі — [`01_03 §5`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell). | $15.00–$24.50 (1K шт) / $5–$8 (50K+ шт) |
 | **Стерилізація (no EtO)** | Гамма-опромінення Co-60 25 кГр в запакованому стані, або UV-C + 70% EtOH. Деталі — [`01_04 §6`](01_04_CODIT_and_Xylemointegration). | $0.50–$1.00 |
-| **Герметизація / IP68** | O-Rings EPDM, Sylgard 184 потинг (радом), машинна збірка тризонного анкера. | $1.50 |
+| **Герметизація / IP68** | O-Rings EPDM, Parylene C conformal coating PCBA (Sylgard 184 full-potting відхилено — глушить TinyML акустику, [`02_02 §3.4`](02_02_Blind_Mate_Pogo_Pin_Interface)), машинна збірка тризонного анкера. | $1.50 |
 | **Разом за 1 Soldier (Gen 2.0, партія 1K):** | **Повністю автономний вузол з тризонним анкером (Gen 2.0 хімія)** | **~$54.65–$69.65** |
 | **Разом за 1 Soldier (Gen 2.0, партія 50K+):** | Після scale-up: in-house ферментація + batch coating | **~$44.65–$52.65** |
 
@@ -92,7 +92,7 @@
 | 6 | PCB | FR4, 4 шари, 1.6 мм (Power Deck + RF Deck) | ~$0.65 |
 | 7 | Пасивні | 0402/0603 резистори, конденсатори X5R/C0G | ~$0.20 |
 | 8 | Pogo Pins | Mill-Max 0906 Series (2 шт, spring-loaded) | ~$0.40 |
-| 9 | Buffer cap VOUT | 47 µF / **25V X7R 1210** (Murata GRM32E70J476ME20), **НЕ 6.3V** — [`02_03 §6.1`](02_03_BQ25570_MPPT_Nano_Power) | ~$0.18 |
+| 9 | Buffer cap VOUT | 47 µF / **25V X7R 1210** (Murata GRM32ER71E476ME20), **НЕ 6.3V** — [`02_03 §6.1`](02_03_BQ25570_MPPT_Nano_Power) | ~$0.18 |
 | — | **Electronics TOTAL** | | **~$11.48** |
 | — | _LTC3108 + Coilcraft xfmr 1:100 (DNP footprint)_ | _Cold-start fallback, не populated за замовчуванням — [`02_03 §1.5`](02_03_BQ25570_MPPT_Nano_Power). PCB pads ~$0._ | _$0 / +$1.20 якщо populated після lab R_int test_ |
 | — | _BME280 + TPS22860 gate + PTFE vent (climate add-on)_ | _t°/RH/тиск → VPD confounder (False-Slashing kill, [`05_05 §6/§7`](05_05_Slashing_and_Risk_Policy)) + клімат-оракул NaaS ([`07_01`](07_01_Nature_as_a_Service_Contracts)); ADR [`02_01 §3.4`](02_01_Hardware_Architecture_and_BOM), pending bench._ | _+$2.60 якщо populated_ |
@@ -106,7 +106,7 @@
 Для забезпечення біосумісності та стерильності монтажу використовуються:
 
 - **Асептика:** 2% хлоргексидину біглюконат у 70% ізопропіловому спирті (стерилізація бурового каналу та інструментів) — ~5 мл / вузол.
-- **Герметизація:** Силіконізований акриловий герметик (Remmers Dispertec M-6) для ізоляції точки входу + Sylgard 184 (Dow Corning) для потингу PCBA — ~2 г / вузол.
+- **Герметизація:** Силіконізований акриловий герметик (Remmers Dispertec M-6) для ізоляції точки входу (~2 г / вузол) + Parylene C conformal coating PCBA (CVD-production; Sylgard 184 full-potting відхилено — глушить TinyML акустику, [`02_02 §3.4`](02_02_Blind_Mate_Pogo_Pin_Interface)).
 - **Камуфляж:** Екологічні фарби Zero-VOC на основі органічних олій — ~1 г / вузол.
 
 ---
@@ -315,7 +315,7 @@ Month 44:   +$92   (чиста ліквідність для DAO та власн
 
 1. **Київ (3D Metal Tech):** Основний підрядник. Досвід з медичними імплантами (ISO 13485), обладнання Concept Laser M2. Здатні друкувати партії гіроїдів із заданою пористістю.
 2. **Дніпро (ALT Ukraine):** Власне виробництво принтерів Alfa-280 та лабораторія матеріалознавства. Резервний хаб.
-3. **Черкаси (SVS-ARTA / Місцеві PCBA):** SMD-пайка (роботом), заливка компаундом Sylgard 184, фінальна збірка (**«Marriage»**) плат із титановими анкерами та PEEK-радомами.
+3. **Черкаси (SVS-ARTA / Місцеві PCBA):** SMD-пайка (роботом), conformal coating Parylene C (CVD; Sylgard 184 повне заливання відхилено — глушить TinyML акустику, [`02_02 §3.4`](02_02_Blind_Mate_Pogo_Pin_Interface)), фінальна збірка (**«Marriage»**) плат із титановими анкерами та PEEK-радомами.
 
 ### 8.1.1. Contingency Plan: EU Backup DMLS Hubs (BIZ.6)
 
