@@ -95,12 +95,10 @@
 - [ ] 👤 прогін проти живого Projects V2
 
 #### OPS.10 — Supply-chain CI hardening residuals (long tail; CI ~90% done)
-- **P3** · 🤖+👤 · ⚪ · → `00_05`
-- **Стан:** Не почато (свідомо відкладено — CI/supply-chain зрілий, це довгий хвіст). Аудит 2026-06-19: GitHub secret-scanning вимкнено (API 404), commits не підписані, екшени на `@vN` тегах (не SHA-pin — найбільший supply-chain вектор, але per-action SHA-resolve = окремий 🤖-прохід), немає harden-runner/Scorecard. Не блокери — settings-тумблери + дрібні workflow-додатки. Канон `06_07 §1` (workflows) + `00_05 §2` (Actions IaC).
-- [ ] 👤 (settings) GitHub secret-scanning + push-protection
-- [ ] 👤 (settings) require signed commits (branch-protection `required_signatures`)
-- [ ] 🤖 `step-security/harden-runner` (egress-audit) на CI-джобах
-- [ ] 🤖 OpenSSF Scorecard workflow
+- **P3** · 🤖+👤 · 🟡 · → `00_05`
+- **Стан:** Машинна частина зацементована — SHA-pin усіх Actions + `harden-runner` (egress-audit) + `Sec · Scorecard` (Node-24-pined); GitHub-side звірено (secret-scanning + push-protection + CodeQL ON; стале «вимкнено/404» виправлено). Політика+стан → [`00_05 §2.7`](00_05_GitHub_Projects_and_IaC_Automation); інвентар workflow → [`06_07 §1`](06_07_CICD_and_Runbook_Index). Лишилися 👤-налаштування:
+- [ ] 👤 require signed commits (`required_signatures`) — runbook [`06_07 §2`](06_07_CICD_and_Runbook_Index)
+- [ ] 👤 (опц.) secret-scanning validity-checks + non-provider toggles · `SCORECARD_TOKEN` ([`06_04 §1.3`](06_04_Secrets_Checklist))
 
 ## §01a · Anchor — Geometry & Metallurgy
 
@@ -868,9 +866,9 @@
 - [ ] 🤖 Queen `queen_helium_lorawan_uplink()`
 
 #### INF.10 — Kamal-proxy healthcheck → `/ready` (readiness-gated cutover)
-- **P3** · 👤 · ⚪ · → `06_01`
-- **Стан:** Не розпочато — `/ready` readiness-проба існує (DB+Redis round-trip, [`06_05`](06_05_Puma_Configuration)), але kamal-proxy за замовчуванням healthcheck'ає `/up` (liveness). Для zero-downtime: додати `proxy: healthcheck: { path: /ready }` у `config/deploy.yml` — kamal не перемикає трафік на новий контейнер, поки DB+Redis не готові. Свідомо НЕ забетоновано зараз (deploy pre-first-run; змінює cutover-поведінку → застосувати+верифікувати на першому деплої, не тихо). Канон `06_01`.
-- [ ] 👤 додати `proxy.healthcheck.path: /ready` у `config/deploy.yml` на першому деплої + верифікувати cutover
+- **P3** · 👤 · 🟡 · → `06_01`
+- **Стан:** Підготовка зацементована — schema-correct inert stub (`proxy.healthcheck.path: /ready`, звірено з kamal 2.12) у `config/deploy.yml`+canopy; first-deploy cutover-runbook → [`06_01 §Чеклист`](06_01_Deployment_Kamal_Terraform) (крок 18); проба `/ready` (DB+Redis) → [`06_05`](06_05_Puma_Configuration). Свідомо deferred (design): на холодному старті `/ready` 503→deploy_timeout→rollback, тож bring-up на дефолтному `/up`, фліп на `/ready` коли `/ready→200`. Лишається 👤-фліп:
+- [ ] 👤 розкоментувати `proxy.healthcheck.path: /ready` на першому деплої (після `/ready→200`) + верифікувати cutover
 
 #### INF.9 — deploy.yml path-gate (infra-relevant changes only)
 - **P3** · 🤖 · ⚪ · → `06_07`
