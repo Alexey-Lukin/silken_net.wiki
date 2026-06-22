@@ -56,7 +56,7 @@
 - **Перед Web3 mainnet:** `S1.1` (GitHub CI secrets) · prod deploy-ENV → [`06_04`](06_04_Secrets_Checklist) (вкл. `SOLANA_RPC_URL` — інакше USDC на Devnet; guard ✅ E.47) · `S2.1`+`S2.2`+`S2.3` (Grafana після першого `/metrics`)
 - **Найближчий фіз-мілстоун — TRL 3→4 = Ti-coin in-vitro** (founder 2026-06-21; гроші є → блок не фінанси): вузький шлях, що **ОБХОДИТЬ** гіроїд/PEEK/press-fit/mate — `HW.24` Stage 2 (**6-alloy coin bake-off** Ø16 → EAAE → Gen 2.0 функціоналізація → CV/EIS у соку) + `HW.5` (хімія-стек) + V-release ICP-MS (`HW.3`). Канал = **гібрид commercial-lab + ЧНУ** (не чекати MoU). Канон [`01_01 §6.1`](01_01_Coaxial_Gyroid_Topology_and_PEEK)
 - **Hardware-гейт** (TRL 4→6, повний анкер — після coin): `HW.1` (анкер-генерація — CAD machine-half ✅, фіз-друк → завод) · `HW.24` (staged validation SLA→coin→anchor→100) · `HW.23` (HIP postprocess) · `HW.31` (BOM Королеви)
-- **Academic:** `UNI.1` (лаб + публікації) · `UNI.8` (MSA / B2B legal)
+- **Academic:** `UNI.1` (лаб + публікації) · `UNI.14` (MSA / B2B legal)
 
 ## §00 · Process / IaC / SSOT-tooling
 
@@ -76,7 +76,7 @@
 #### OPS.3 — R&D Portfolio Management: Shape Up + cluster routing
 - **P1** · 👤 · 🟡 · → `00_04 §5`, `00_05 §6`
 - **Стан:** Shape Up template + Projects V2 kanban-mapping реалізовано (R&D Cluster/Stage/Cycle + auto-routing; 4 кластери A/B/C/D) — `00_04 §5`, `00_05 §6`.
-- [ ] 👤 перший betting cycle після UNI.1/UNI.8
+- [ ] 👤 перший betting cycle після UNI.1/UNI.14
 
 #### OPS.4 — GitHub Projects V2: семестрова синхронізація з ChNU/ChDTU
 - **P2** · 👤 · 🟡 · → `00_05 §5`
@@ -148,20 +148,14 @@
 - [ ] 👤 **Stage 3 — Full anchor (3–5 шт):** SLM+HIP анодних секцій, CNC PEEK-втулок, SLM/EBM катодних фланців, повний press-fit + EBFC у синтетичному соку
 - [ ] 👤 **Stage 4 — Партія 100 шт:** після підтвердження Stage 3 — оптове замовлення для польових випробувань
 
-#### HW.33 — Anchor geometry spec audit (PicoGK-gating, NEW 2026-06-20)
+#### HW.33 — Anchor geometry spec audit (PicoGK-gating)
 - **P1** · 🤖+👤 · 🟡 · → `01_01 §5.5`, `01_04 §3.2`, `02_02 §1.3`
-- **Стан:** Аудит-у-роботі. **v2 PicoGK graded landed 2026-06-21** (`tools/cad`, 3 осі градації) → виявив геометрія-аномалії (checkboxes нижче, кожна = founder-рішення): DMLS-floor (100µm@65% недрукований) · §5.5 cell-conflict (fixed) · sheet/network вісь · 65%-placeholder. **ARCH.25 connectivity-аудит (2026-06-21, `a5ed3d9`)** уточнив термін (sheet=триконтинуальний — 2 pore-лабіринти; network=біконтинуальний) і дав **topology-agnostic вимірювальний стіл** (open-pore/percolation/solid-island/specific-surface) → sheet→network схиляння по 4 осях = **трек, не рішення** (нижче). **Дим-фриз ✅ DONE 2026-06-20** (радіальний: рана Ø15 · осьовий: Zone 2 50 / фланець Ø25 / Z-stack spacer+bayonet / O-ring 15–30 % — Lamé/CODIT/3-spring data-grounded; анти-дрейф guard `00_06 §3`); **PicoGK CAD-родина ✅ COMPLETE** (Деталь 3/4 + **capsule-end assembly mate-audit** `02_02 §4.4`). Залишок: **порозність/E (FEA sheet-vs-network — Гусак)** + фіз-валідація + **MATE-Ø skirt/inboard геом-вибір** (founder, HW.17). **Анкерний кущ — синергія (dependency-DAG):** критичний шлях **[A] дим-фриз** (HW.33+HW.8+barbs+PEEK-chain) → **[B] PicoGK CAD-родина** coin/anode/radome (лінчпін — живить КОЖНУ стадію) → **[D] staged validation** (HW.24: SLA→coin→anchor→100); **[C] завод-пакет** (HW.23+HW.27+HW.2+coating-map) ∥ B; **[E] збірка** (HW.17/25/28/8/6/22) після фіз-деталей; хімія HW.5 → coin/anchor. **Пов'язані:** HW.8 (Ø фланця+пад), HW.24 (coin A=2см²+вушко), HW.26 (barbs), HW.17 (Radome — теж PicoGK).
-- [x] 👤 **Орієнтація гіроїда — ✅ РІШЕННЯ (б) + canon-fixed 2026-06-20:** вертикальність знято, гіроїд бінеперервний (орієнтація-агностичний). CAD = **картезіанський** гіроїд (`ImplicitRadialGyroid` виявився вироджений біля осі стрижня → cartesian, `tools/cad`). **Canon-fix `01_01 §1/§5.5` + `01_04 §3.2` DONE** (хибну «±30° вертикальність» знято).
-- [x] 👤 **Ø стрижня Zone 1 — ✅ Ø11 мм** (founder 2026-06-20) + центр-**стрижень** шини ~Ø1.3 мм (монолітний, `01_01 §1.4`/HW.34) + hex — pending
-- [x] 👤 **Радіальний дим-ланцюг — ✅ frozen 2026-06-20 (data-grounded Lamé+CODIT):** вал Ø11 → PEEK стінка **2.0 мм** → **OD = рана Ø15 мм**. 2 мм = **робастний дефолт** (ізоляція + демпфер), **НЕ stress-мінімум** — ні CTE-mismatch, ні press-fit hoop не несучі (unified thick-wall Lamé: combined −30°C+s6-max **SF 5.6× / vM 4.7×**, script 56; старий «3.4× CTE-limited» = завищений (k²−1)-thermal-знаменник, fixed 2026-06-22 HW.3.IS); рана Ø15 < 25мм (не уповільнює ріст — CODIT) → дерева **DBH ≥ 38 см**. Рівномірний профіль (телескоп «жива-рана Ø11» відхилено як складніший вал). Канон [`01_01 §4.2`](01_01_Coaxial_Gyroid_Topology_and_PEEK) + §Zone 2. **Осьова вісь ✅ frozen 2026-06-20:** Zone 2 = **50 мм**, фланець **Ø25**, Z-stack (HW.8.7: spacer+bayonet) — деталі HW.8
-- [ ] 🔭 **Future-revision lever — стінка термічно надлишкова (HW.3.IS 2026-06-22):** unified Lamé → combined SF **5.6× ≫ 3** → 2 мм НЕ stress-обмежені; тонша PEEK-стінка = менший OD = **менша рана** (нижчий DBH-поріг, менший CODIT) — латентний важіль для майбутньої ревізії. Геометрія лишається frozen (HW.33); перегляд FEA/структурно/bench-gated, не зараз. Канон [`01_01 §4.2`](01_01_Coaxial_Gyroid_Topology_and_PEEK)
-- [ ] 🤖 **Gibson-Ashby / E-match — 65% = груба placeholder (founder 2026-06-21, canon-fixed `01_01 §5.2`):** порозність-бік знятий (PicoGK voxel 0.1 → 67.6%≈65%; груба роздільність false-high 21–28%). **Відкрита FEA-жорсткість:** n=2 (network) → E≈13.5 ГПа, але sheet-гіроїд stretch → n≈1.3 → E~22–28 ГПа > сосна; **+ анізотропія** — канон брав лише поздовжню E_L 9–16, але поперечна E_R/E_T ~0.5–1.5 ГПа (анкер горизонтальний). FEA+нанотвердомір-gated, можливо ↑70–75% або network-топологія. Реле `01_01 §5.6`
-- [x] 🤖 **DMLS-floor аномалія ✅ canon-fixed (`01_01 §5.5`):** 100µm@65% **фізично недрукований** (SLM стінка ~200µm / µ-LPBF ~100µm; при 65% стінка≈0.10·період → мін друкована пора ≈1.2мм SLM / ~0.6мм µ-LPBF; периферія 100µm → стінка ~26µm subresolution). Канонічні 300→100µm = анатомія ксилеми, не DMLS; v1 (2.5мм) фактично коректний
-- [x] 🤖 **§5.5 cell-conflict ✅ fixed:** «cell size 120→40µm» суперечив «pore 300–500µm» + «wall≥0.3мм» — переписано на 3 осі градації + DMLS-floor
-- [ ] 👤 **sheet vs network — FEA-вісь, дані схиляють до network (`01_01 §5.5/§5.2`; ARCH.25 2026-06-21):** наш default SDF = sheet (**триконтинуальний** — 2 pore-лабіринти + стінка); network = **біконтинуальний** (1 pore + 1 solid). ARCH.25-аудит + літ схиляють до **network** по 4 осях: (1) топологія — network 1+1 чисто vs sheet 2 лабіринти + крайова фрагментація; (2) транспорт — 1 зв'язна мережа vs 2 розділені; (3) **механіка — sheet@65% stretch (n≈0.89–1.0) → E ~20–30+ ГПа ≫ деревина 9–16 → stress-shield повертається; network@65% bending n=2 → E≈13.5 = САМЕ цільова §5.2**; (4) друк — менше floating-island. Контр-аргумент sheet — ~2× specific-surface для EBFC, але EAAE-шорсткість r=10–50× (`01_02 §1.4`) домінує над макроплощею. **НЕ рішення** (Gibson-Ashby = наближення; точна E = FEA-homogenization — self-own-кандидат, Гусак pending); `tools/cad` ARCH.25 + specific-surface = topology-agnostic вимірювальний стіл. Trade-off EBFC-площа ↔ ізоеластичність — FEA-рішення. 💡 **β-Ti coupling (HW.24 bake-off):** низько-E сплав (β-Ti-13Nb-13Zr ~80 ГПа vs 4V 110) знижує gyroid-E незалежно від топології → може зняти гостроту sheet-vs-network (вибір сплаву ↔ топології зв'язані; in-silico `50` alloy_comparative)
-- [ ] 👤 **стала vs градієнтна пористість — відкрито (founder 2026-06-21, `01_01 §5.5`):** «відхиляємо градієнт пористості» було передчасним; для біо-інтерфейсу м'якша периферія можлива. CAD підтримує обидві (`wallParam(r)`) — FEA-рішення
+- **Стан:** Гео-рішення founder + дим-фриз + машинна половина зацементовані в канон: орієнтація знята (рішення (б) — гіроїд бінеперервний, [`01_01 §5.5`](01_01_Coaxial_Gyroid_Topology_and_PEEK)) · вал **Ø11** + монолітний центр-стрижень шини ([`01_01 §1.4`](01_01_Coaxial_Gyroid_Topology_and_PEEK)/HW.34) · радіальний дим-ланцюг frozen (PEEK 2 мм → рана Ø15; осьовий Zone 2 50 / фланець Ø25; unified Lamé combined SF 5.6×, [`01_01 §4.2`](01_01_Coaxial_Gyroid_Topology_and_PEEK)). PicoGK CAD-родина ✅ COMPLETE (v2 graded 3-осі + Деталь 3/4 + capsule-end/axial-stack mate-audit; ARCH.25 connectivity-стіл topology-agnostic) → sheet→network схиляння = трек, не рішення. Анкерний-кущ synergy-DAG живе у §01a intro. Залишок (нижче) — FEA · фіз-валідація · MATE-Ø.
+- [ ] 🤖+👤 **FEA пружності гіроїда — sheet-vs-network E (THE відкрита вісь)**: порозність-бік знятий (PicoGK voxel 0.1 → 67.6%≈65%; груба роздільність false-high 21–28%). Відкрита жорсткість — network@65% bending n=2 → E≈13.5 ГПа (= цільова §5.2) vs sheet stretch n≈1.3 → ~22–30 ГПа ≫ деревина → stress-shield повертається; ARCH.25 + літ по 4 осях (топологія / транспорт / механіка / друк) **схиляють до network**; + анізотропія (поперечна E_R/E_T ~0.5–1.5 ≪ поздовжня E_L, анкер горизонтальний); + стала-vs-градієнт порозність відкрита (CAD `wallParam(r)` тримає обидві). 💡 β-Ti coupling (HW.24 bake-off): низько-E сплав ~80 ГПа знижує gyroid-E → може зняти гостроту (in-silico `50`). Exact E = FEA-homogenization — **self-own-кандидат** (поверх ARCH.25-стола) АБО школа Гусака. Канон [`01_01 §5.2/§5.5/§5.6`](01_01_Coaxial_Gyroid_Topology_and_PEEK)
+- [ ] 👤 фіз-валідація — µCT порозність + нанотвердомір E на купоні (post-перша-партія, HW.24)
+- [ ] 👤 **MATE-Ø skirt/inboard геом-вибір** (founder, з HW.17 Radome) — capsule-end/axial-stack mate-audit лишив незведеним ([`02_02 §4.4/§4.5`](02_02_Blind_Mate_Pogo_Pin_Interface))
+- [ ] 🔭 Future-lever: PEEK-стінка термічно надлишкова (combined SF 5.6× ≫ 3 → 2 мм не stress-обмежені) → тонша = менша рана / нижчий DBH-поріг; bench/FEA-gated, не зараз ([`01_01 §4.2`](01_01_Coaxial_Gyroid_Topology_and_PEEK))
 - [ ] 🤖 **LatticeLibrary submodule stale** (2025-07 vs ShapeKernel 2026-06) → `dependency-update` прохід (не блокер — власний SDF не залежить)
-- [x] 🤖 **Ti-coin площа ✅ 2026-06-20 (`tools/cad`):** канон A_electrode=2 см² (`01_03 §3.5`/HW.24) реалізовано — CEM `ti_coin` → **Ø16 disc** (1 грань = π·8² = 2.01 см²), `ActiveElectrodeAreaCm2`-метрика + verify-гейт (`|A−2.0|≤0.1`), опц. `active_window` для O-ring defined-area cell. Форма = **disc, не square** (RDE-сумісність / рівномірна j / без кутових edge-ефектів + ребро-похибки); літ-grounding — `01_01 §6.1`. Square відкинуто
 
 #### HW.34 — Bus conductor realization (матеріал · ізоляція каналу · нижній спай · BOM-рядок) (NEW 2026-06-21)
 - **P1** · 🤖+👤 · 🟡 · → `01_01 §1.4`, `02_02 §1.2`, `01_02 §2.5`
@@ -732,11 +726,6 @@
 - **Стан:** Архітектурний дизайн готовий — task-assignment matching ranger↔bounty (scoring, `FOR UPDATE NOWAIT`, GPS/EXIF/IPFS→USDC, anti-Sybil). Заблоковано на Forester Guild PoPhW (E.20). Канон `04_02 §Forester Guild`. Ranger-scoring живить reputation-scaling operator-bond (BIZ.13 [`05_05 §3.1`](05_05_Slashing_and_Risk_Policy)).
 - [ ] 🔗 зв'язати з Forester Guild PoPhW (E.20)
 
-#### TEST.2 — Seed-залежний flake telemetry-спеків (full-suite test-pollution)
-- **P3** · 🤖 · ⚪ · → `04_06`
-- **Стан:** Повна RSpec-сюїта під певним random-seed (зловлено CI seed 48720, 2026-06-22) дає ~36 падінь у `telemetry_unpacker_service_spec` + `coap_telemetry_intake_e2e_spec` (`TypeError` у `TelemetryUnpackerService#preload_trees` на `c[0..3].unpack1` + nil-log `NoMethodError` + `logger.error`-expectation не отримано). В **ізоляції спек проходить 136/0**; re-run повної сюїти зеленів → класична order/state-pollution, **НЕ** регресія коду. Прихована path-gating'ом (docs-only коміти скіпають `test`-job → full-suite біжить рідко). Метод — [`04_06 §B.1`](04_06_Testing_Guide_and_Coverage).
-- [ ] 🤖 `rspec --seed 48720 --bisect` → ізолювати полюючий спек + фікс (мок/`travel`/DB-leak cleanup)
-
 ## §05 · Web3 / Економіка / Slashing
 
 > Мультичейн, oracle/chain-конфіг та slashing-механіка — канон `05_xx`.
@@ -771,6 +760,11 @@
 - **Стан:** Principal-agent (slash інвестора за провину оператора, `00_01 §6` «не карати жертву») **ЛАТЕНТНИЙ у поточній Моделі A** (ERD: `Cluster`+`NaasContract` belongs_to ОДНІЄЇ org, forester ∈ org → org інтерналізує ризик власного оператора; `forester_share` 95% обчислюється-**не**-диспенситься, doc-ahead-of-code). Зʼявляється з **guild-маркетплейсом** (Модель B: незалежні foresters ≠ інвестори — E.20). Рекомендація (deep-audit 2026-06-16, founder-схвалено): **hybrid + guild-sponsor** waterfall (holdback→operator-bond→sponsor-bond→investor-excess); guild-sponsor = соціальна застава новачка. **Фаза 2** — будувати РАЗОМ з forester-payout (greenfield) + з guild (E.20); фаза 1 = positive-A-guard (SLASH-1 §3.2, зараз). Канон [`05_05 §3.1`](05_05_Slashing_and_Risk_Policy); service-зв'язок `04_02 §Forester Guild`.
 - [ ] 👤 DAO ratify (на Модель-B перехід): hybrid+guild-sponsor + параметри (bond-sizing / holdback-% / sponsor-cap / reputation-scaling)
 - [ ] 🤖 після DAO + guild-маркетплейс E.20 — `OperatorBond` + `GuildSponsorship` + `ProtocolParameters` + `BlockchainBurningService` waterfall + escrow (reuse `Wallet#lock_funds!`) + синх `05_05 §3`/`05_03`/`04_02`
+
+#### BIZ.4 — DAO Governance mainnet-активація (SilkenGovernor + Timelock)
+- **P2** · 👤 · 🟢 · → `05_06`, `07_01`
+- **Стан:** Контракти + backend готові-інертно (`SilkenGovernor.sol` + `SilkenTimelock.sol` + `ProtocolParameters.sol` + `Governance::ParameterSyncWorker` + `SystemParameter`, Foundry+RSpec-покрито) — чекають mainnet go-live + передачу влади. Канон [`05_06`](05_06_Governance_and_DAO), [`07_01`](07_01_Nature_as_a_Service_Contracts).
+- [ ] 👤 mainnet deploy Governor/Timelock + Gnosis multisig council + transfer admin-ролей → Timelock (крім `pause`, E.2) + активація on-chain governance
 
 #### E.60 — Merkle CID-witness: Polygon ↔ Filecoin integrity bridge
 - **P2** · 🤖 · 🟢 · → `05_02 §E.60`
@@ -920,11 +914,6 @@
 - [ ] 👤 **Синт. сік make-vs-buy** (ЧНУ pilot-stock vs synthesize, `08_02 §1`)
 - [ ] 🤖 (опц.) **completeness-audit гейт** — лінтер «канон-компонент не в `rfq_registry`» (self-maintaining); ~37 stub-аркушів авторяться інкрементально (registry status-col трекає)
 
-#### BIZ.1 — 1 SCC = ? kg CO₂
-- **P2** · 👤 · 🟡 · → `07_01`, `05_03`
-- **Стан:** 2000 SCC = 1 tCO₂ (0.5 кг/SCC), carbon coefficient per-species — канон `07_01`, `05_03`.
-- [ ] 👤 сертифікація методології (Verra/Gold Standard, Post-TRL 7 → BIZ.9)
-
 #### BIZ.3 — B2C ToS / Privacy Policy
 - **P2** · 👤 · ⚪ · → `07_01`
 - **Стан:** Не почато — B2C юр-документи (канон `07_01`).
@@ -956,17 +945,17 @@
 
 ## §08a · Академічна інтеграція
 
-> **Поточний стан:** Партнерство з 5+ академічними установами — ChNU (фізико-хімія + ФОТІУС), ChDTU (Data Science + RF + акустика), ChIPB-NUTSU (пожежна безпека), ChMA (біохімія + токсикологія), СЄУ (правова + економічна архітектура). UNI.1-3, UNI.8 — раніше ідентифіковані; нижче — розширення на всі 5 установ.
+> **Поточний стан:** Партнерство з 5+ академічними установами — ChNU (фізико-хімія + ФОТІУС), ChDTU (Data Science + RF + акустика), ChIPB-NUTSU (пожежна безпека), ChMA (біохімія + токсикологія), СЄУ (правова + економічна архітектура). UNI.1-3, UNI.14 — раніше ідентифіковані; нижче — розширення на всі 5 установ.
 
 #### UNI.1 — Перший контакт з деканом Онищенком (ChNU FOTIUS)
 - **P0** · 👤 · ⚪ · → `08_01`
 - **Стан:** Не почато — перший контакт з деканом Онищенком (ChNU FOTIUS); блокує всю лаб-роботу, 10 публікацій, 11 магістерських. Канон `08_01`.
 - [ ] 👤 призначити + провести зустріч
 
-#### UNI.8 — Перший контакт з ректоратом СЄУ (legacy ID — see UNI.14)
+#### UNI.14 — СЄУ: перший контакт ректорату + токеноміка RWA / правова архітектура
 - **P0** · 👤 · ⚪ · → `08_02 §5`
-- **Стан:** Не почато — перший контакт з ректоратом СЄУ; блокує Economic Whitepaper, Legal Framework, NaaS шаблони (`07_01` B2B-MSA / B2C-ToS). Канон `08_02 §5`.
-- [ ] 👤 зустріч Чудаєва/Аблязова Н. + verify 7 посад + MoU СЄУ↔SilkenNet + workshops Аблязов (MSA) + Ус (ESG)
+- **Стан:** Не почато (консолідує legacy UNI.8) — перший контакт ректорату СЄУ + СЄУ-робота: (1) MSA/Term Sheet (Аблязов Д., к.ю.н.), (2) KYC/AML юросіб (Hadron), (3) DAO як юрособа (cooperative/Swiss Verein), (4) ESG Accounting (Ус Г.О.). Блокує Economic Whitepaper / Legal Framework / NaaS-шаблони (`07_01` B2B-MSA/B2C-ToS). ⚠️ 7 посад потребують verify. Канон `08_02 §5`.
+- [ ] 👤 зустріч Чудаєва (ректор)/Аблязова Н. + verify 7 посад + MoU СЄУ↔SilkenNet + workshop Аблязов (MSA) + workshop Ус (ESG framework)
 
 #### UNI.2 — 8 зустрічей з факультетом ФОТІУС
 - **P1** · 👤 · ⚪ · → `08_02`
@@ -983,7 +972,7 @@
 
 #### UNI.4 — ChNU школа Мінаєва: DFT-моделювання EBFC
 - **P1** · 👤 · ⚪ · → `08_01 Стаття 1`, `08_03 §1`
-- **Стан:** Не почато — квантово-хім. симуляція streaming potential на TiO₂-гіроїді + адсорбція кислот ксилеми (школа Мінаєва, світовий DFT); ціль Q1 *Electrochimica Acta*, блокує seed credibility. Канон `08_01 Стаття 1`, `08_03 §1`.
+- **Стан:** Не почато — DFT електрон-трансферна енергетика EBFC Gen 2.0 (dgrFAD-GDH/Os, Laccase-ZIF, PSBMA; школа Мінаєва, світовий DFT); ціль Q1 *Electrochimica Acta*. Стаття 1 submission-ready як defensive-pub (own in-silico, `L3_quantum_chemistry`) — Мінаєв = co-validation/co-authorship credibility, НЕ блокер (стара Gen 1.0 «streaming potential» відкинута). Канон `08_01 Стаття 1`, `08_03 §1`.
 - [ ] 👤 зустріч (через декана хімії) + NDA/IP (BIZ.10) + спільний грант MES/Horizon
 
 #### UNI.5 — ChNU школа Гусака: дифузійна деградація 20-років (Kirkendall effect)
@@ -1008,11 +997,6 @@
 - **Стан:** Не почато — ChIPB + НУЦЗУ: (1) валідація тригерів параметричного страхування (FRP/confidence з dClimate), (2) SOP для 7 EwsAlert-типів (drought/insect/vandalism/fire/seismic/fault/entropy), (3) ДСНС API. Канон `08_02 §3`.
 - [ ] 👤 cold contact ректорат + презентація fire-safety stack + joint SOP workshop (ARCH.31)
 - [ ] 🔗 залежить UNI.14 (СЄУ legal) для structuring страхування
-
-#### UNI.14 — СЄУ: токеноміка RWA + правова архітектура
-- **P1** · 👤 · ⚪ · → `08_02 §5`
-- **Стан:** Не почато (розширення UNI.8) — СЄУ: (1) MSA/Term Sheet (Аблязов Д., к.ю.н.), (2) KYC/AML юросіб (Hadron), (3) DAO як юрособа (cooperative/Swiss Verein), (4) ESG Accounting (Ус Г.О.). ⚠️ 7 посад потребують verify. Канон `08_02 §5`.
-- [ ] 👤 зустріч Чудаєва (ректор)/Аблязова Н. (UNI.8) + verify 7 посад + MoU + workshop Аблязов (MSA) + workshop Ус (ESG framework)
 
 #### UNI.15 — ЧНУ TISC engagement (prior-art landscape + trademark + open-license consult)
 - **P1** · 👤 · 🔗 · → `08_01 §2.1`
@@ -1108,10 +1092,10 @@
 ## §08c · IP / Grants (BIZ)
 
 #### BIZ.10 — Multi-party co-authorship + open-license MoU framework
-- **P1** · 👤 · ⚪ · → `08_03`, `08_02 §3-07`
-- **Стан:** Не почато — 5-сторонній фреймворк (ChNU+ChDTU+ChIPB+ChMA+СЄУ+SilkenNet) **спрощено під open-поставою** (`08_01 §2`): tech відкрита всім → немає патентних прав / royalty / tech-NDA до розподілу; лишається co-authorship + open-license acknowledgment (AGPL/CERN-OHL-S/CC-BY-SA) + NDA лише для нерозкритого (ключі / production-дані). Канон `08_03`, `08_02 §3-07`.
+- **P1** · 👤 · ⚪ · → `08_01 §2`, `08_02 §5`
+- **Стан:** Не почато — 5-сторонній фреймворк (ChNU+ChDTU+ChIPB+ChMA+СЄУ+SilkenNet) **спрощено під open-поставою** (`08_01 §2`): tech відкрита всім → немає патентних прав / royalty / tech-NDA до розподілу; лишається co-authorship + open-license acknowledgment (AGPL/CERN-OHL-S/CC-BY-SA) + NDA лише для нерозкритого (ключі / production-дані). Канон `08_01 §2` (open-license/IP-постава), `08_02 §5` (СЄУ Аблязов — legal MoU drafting).
 - [ ] 👤 co-authorship + open-license MoU × 5 (паралельно UNI.4-14) → Master Collaboration Agreement (юрист, не патентний повірений)
-- [ ] 🔗 після UNI.1/8/9/12/13
+- [ ] 🔗 після UNI.1/9/12/13/14
 
 #### 🌿 BIZ.12 — Horizon Europe CLUSTER 6 заявка (Biodiversity Monitoring, Mongabay pivot)
 - **P2** · 👤 · 🌿 · → `08_01 Стаття 24a`, `03_03 §10`
@@ -1132,7 +1116,6 @@ DOC-T трекає SSOT doc-drift (узгодження docs↔код) **та** 
 
 | ID | Пункт | Канон |
 |----|-------|-------|
-| DOC-T.27 | 🤖 🟡 **Deep-audit §05/§06/§07/§08** — той самий deep-archival метод, що застосовано до §04: per-item verify-canon ЧИТАННЯМ дому → cement (Стан-вердикт, без done-`[x]`) → re-examine priority/WHO/STAGE → archive resolved + promote misclassified backlog-блокери → fix drift по нитці. **§05 ✅ 2026-06-16:** 7 items code↔canon-verified (всі real, 0 phantom); drift swept по нитці — 00_01 §6.x→05_05 code-sweep · batchMint cap 200→100 · blackout-SLA row · dangling E.7 · SLASH-1 cause-routing honesty-gap. **§06 ✅ 2026-06-16:** 18 items claim-verified проти реального коду (всі real, 0 phantom); drift swept по нитці — DOC-T.29 line-ref kill (`ClassName:NNN`+укр-проза, 06_02/03/04/07_01 + guard розширено) · 06_01 max_conn «2×5»→4×3/pool-5 (database.yml SSOT) · 06_05 threads ENV-form · 06_08 stale `04_02 §13b`-характеристика→реальні доми (`RPC_FALLBACK_ENV_KEYS`/`Web3::ChainlinkRouterVersion`) · S1.5 `<INGRESS_ANCHOR_IP>` · S4.3 volatile-count. Далі §07/§08 | `00_06 §4` |
 
 _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tooling знахідки → додавати рядком сюди._
 
@@ -1226,8 +1209,9 @@ _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tool
 | FW.47 | Repo-wide vendor/dependency pin-policy: firmware-native → submodule@tag (`extern/<dep>`), contracts npm + committed lock, Python `in_silico` → committed `conda-lock.yml` + CI `lock_sync` drift-gate (`in_silico_smoke.yml`); `ml` deferred (parity-self-guard). Фізичний вендоринг milestone-gated → FW.30/FW.46/FW.4 | `03_01 §12.5` |
 | FW.48 | cppcheck static-analysis gate ("ruff/rubocop for C") — owned firmware C (`soldier`/`queen`/`common`/`sim`); job `firmware_lint` (ci.yml) + єдиний DRY-runner `cppcheck.sh` + Cortex-M4 платформа (`char` unsigned); gating `warning,performance,portability,style` exhaustive; `firmware/test/` свідомо виключено; MISRA advisory (gate-escalation optional far-future) | `03_01 §12.6` |
 | S6.12 | TokenomicsEvaluator oracle-guards audit (KYC all-paths) | `04_02`, `05_02` |
-| BIZ.4 | DAO Governance (SilkenGovernor + Timelock) | `05_06`, `07_01` |
 | BIZ.5 | Патентна заявка → **ВІДХИЛЕНО** (founder 2026-06-07): defensive-publication-first замість патенту-монополії — ядро як prior art (вільне + анти-захоплення), без повіреного/PCT; SilkenNet тримає лише ™ / governance / секрети. Виконання → активні UNI.3 + BIZ.10 | `08_01 §2` |
+| BIZ.1 | 1 SCC ↔ CO₂: **2000 SCC = 1 tCO₂ (0.5 kg/SCC)** done + on-chain — `SystemParameter(:scc_per_tonne_co2)` + `ProtocolParameters.sol#sccPerTonneCo2()` (flat ratio, НЕ per-species). Методологічна сертифікація (Verra/Gold Standard, post-TRL 7) тримає BIZ.9 | `07_01 §3`, `05_03` |
+| UNI.8 | СЄУ ректорат — перший контакт = **legacy dup**, консолідовано в живий **UNI.14** (P0; перший контакт + MSA/KYC/DAO-юрособа/ESG, блокує Economic Whitepaper/Legal/NaaS) | `08_02 §5` |
 | BIZ.16 | Naming model **RESOLVED** (founder 2026-06-16): codename «Gaia 2.0» **розчинено** за висотою → **SilkenNet** (лісовий net / продукт) + **GaiaNexus** (планетарна федерація / ноосферний апекс, far-horizon); sphere-таксономія + `PlanetaryNode`-абстракція. ~66-site sweep (docs+code+contracts NatSpec+foundry fuzz-seed) + deprecated-term guard «Gaia 2.0». ™-заявка лишається UNI.3/UNI.15; повна multi-net vision-сторінка відкладена → ARCH.44 | `08_01 §2`, `00_08 §3` |
 | PUMA-RACK-1 | Idempotency write off response path (`rack.response_finished`) | `06_05 §7` |
 | TRL Матриця | Per-module TRL (мігровано з 00_07) | `00_03 §1` |
@@ -1256,9 +1240,11 @@ _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tool
 | DOC-T.18 | Tracker parser моделює STAGE окремо від WHO (`EXECUTORS`=WHO-only · `STAGES`/`Item.stage` · conformance вимагає WHO·STAGE) | `lib/tracker/dashboard.rb`, `00_06 §3` |
 | DOC-T.19 | Universal `**Стан:**` form-sweep усіх 138 items §00–§08 → `inline_residual_runon` + `verdict_lead_violations` обидва HARD = трекер однорідний | `lib/tracker/dashboard.rb`, `00_06 §3` |
 | DOC-T.20 | DOC-T section гомогенізовано: resolved 15/17/18/19 + DOC-T.2 → §🗄️ (вердикт DOC-T.2 canonized → `00_06 §2`), `#### `-форму знято, section-title оновлено → active DOC-T = лише open (9/10/16) | `00_07` |
+| DOC-T.27 | **Deep-audit §05/§06/§07/§08 complete** (deep-archival: per-item verify-canon ЧИТАННЯМ дому → cement / drift-fix / archive). **§05** (2026-06-16): 7 items code↔canon-verified, drift swept (00_01 §6.x→05_05 · batchMint 200→100 · blackout-SLA · E.7 · SLASH-1). **§06** (2026-06-16): 18 items verified (DOC-T.29 line-ref kill · 06_01 max_conn 4×3/pool-5 · 06_05 threads-ENV · 06_08 stale-ref · S1.5 · S4.3). **§07** (2026-06-22): BIZ.1 archived (SCC↔CO₂ 2000:1 done+on-chain) · BIZ.4 un-archived (mainnet DAO ≠ done) · BIZ.14 gate→BIZ.4; решта legit-legal. **§08** (2026-06-22): UNI.8→UNI.14 консолідація (+6 рефів) · UNI.4 de-drift (Gen 1.0→2.0) · Порубльов «доц.» kill · STK.1-10 clean vs 08_03 · BIZ.10 home-ref fix. Деталь по секціях — git | `00_06 §4` |
 | DOC-T.22 | §01-02 HW під-регіон стандартизовано (form-decision: фасетні під-блокери інлайн HW.8-стилем, standalone-програма → `####`): HW.5 Gen 2.0-блок → pointer `01_03 §1–3`; HW.1.PicoGK + HW.3.IS згорнуто інлайн; HW.5.IS → `####` (CHEM.N + in-silico = `#####` working-backlog діти, kept per no-premature-canon). Drift-fixes по нитці: HW.3.IS creep→stress-relaxation + DFT→MD-permeation + Trek-C heavy-FEA→Гусак; `00_02 §4a` reconcile (аналітичний Lamé-bound легіт, відкладає важку FEA Гусаку); Стаття 28→Стаття 1; `01_03` HW.5a→HW.5 | `00_07`, `01_03 §1–3` |
 | DOC-T.21 | 18 tracker-family `[ID]` cited у коді/доках без 00_07-дому → per-ID verify resolved-in-code + §🗄️ orphan-rows (OBS.1/SEC.5/SEC.8 pattern): S6.4/6/8/9/13/15/16/17/19 · FW.6/10/16/28 · E.46 · HW.10 · INF.5/7 = resolved code-annotations; FW.45 = dup→ARCH.18 (firmware-тег) | `00_07` |
 | TEST.1 | Solidity contract coverage: низький forge `--ir-minimum` branch%/окремі line = артефакт виміру (require-reverts/`pause`/override-делегації тестовані+проходять; гейт на line/func), Governor `_cancel` func-геп закрито `test_cancel_byProposerWhilePending`. RSpec gate + firmware coverage-lane (раніше теж під TEST.1) — done | `04_06 §B.1.2`, §B.3 |
+| TEST.2 | Seed-залежний telemetry-flake (order/state-pollution, не регресія): CCM-блок витікав `TELEMETRY_CCM_ENABLED` — user-`after { ENV.delete }` біжить ДО тіардауну `stub_const("ENV")` → чистить стаблений Hash → флаг лишався в реальному ENV → `chunk_size` 21→29 → 21-байтні пакети тихо скіпались → падіння в SEC.10/unpacker/CoAP-e2e (CI seed 48720). Фікс: глобальний ENV-snapshot `config.around` у `rails_helper` (закрив весь клас ENV-витоків) + `preload_trees` дзеркалить `perform`-skip коротких chunk (TypeError на обрізаному хвості) + regression-тест; урок канонізовано | `04_06 §B.2`, §B.4 |
 | E.45 | SCC/SFC subgraph zero-address fail-fast guard (`subgraph/validate_addresses.sh`); real-address swap → S3.5 | `05_03` |
 | E.65 | `piezo_voltage_mv` фантом ВИДАЛЕНО (Ruthless Prune): колонка (всі партиції) + scope `seismic_activity` + btree-індекс — жоден wire-формат не ніс piezo, нічого не писало колонку. П'єзо = пасивний EXTI акустик-тригер ([`02_01 §3`](02_01_Hardware_Architecture_and_BOM)), не mV-датчик; сейсміка через `acoustic_events` | `04_01 §3` |
 | OPS.5 | Projects V2 TRL field schema (1-9 + Readiness Horizon SRL/MRL; `lib/github_bootstrap.rb`); live-board bootstrap-run → OPS.6 | `00_05 §1.1` |
