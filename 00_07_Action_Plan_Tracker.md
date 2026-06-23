@@ -726,12 +726,6 @@
 - **Стан:** Архітектурний дизайн готовий — task-assignment matching ranger↔bounty (scoring, `FOR UPDATE NOWAIT`, GPS/EXIF/IPFS→USDC, anti-Sybil). Заблоковано на Forester Guild PoPhW (E.20). Канон `04_02 §Forester Guild`. Ranger-scoring живить reputation-scaling operator-bond (BIZ.13 [`05_05 §3.1`](05_05_Slashing_and_Risk_Policy)).
 - [ ] 🔗 зв'язати з Forester Guild PoPhW (E.20)
 
-#### TEST.4 — Backend AASM/Wallet concurrency tests (deferred)
-- **P2** · 🤖 · ⚪ · → `04_06 §B.1.3`
-- **Стан:** Race conditions у `BlockchainTransaction` AASM-переходах не тестуються (потребують multi-thread test) — `04_06 §B.1.3` Concurrent State. Finding: переходи `confirm!`/`fail!`/`escalate_to_review!` (`blockchain_transaction.rb`) **без** `requires_lock` — double-spend *запобігається* Wallet-песимістик-локом (`Wallet#lock_funds!`/`lock_and_mint!` `with_lock`/`lock!`) + Kredis per-oracle локом; `manual_review` = recovery-backstop. М'яка robustness-діра (самозагоюється в бік безпеки), НЕ money-loss. Flake-safe дизайн готовий: non-transactional fixtures + ручний `delete_all` + `with_connection` + order-independent інваріант.
-- [ ] 🤖 multi-thread test: `lock_funds!`/`lock_and_mint!` під N конкурентних тредів на одному wallet — інваріант «сумарний locked ≤ balance»; + конкурентні AASM-переходи
-- [ ] 🤖 (опційно) hardening: `requires_lock true` на confirm/fail/escalate — рішення з founder перед зміною money-path
-
 ## §05 · Web3 / Економіка / Slashing
 
 > Мультичейн, oracle/chain-конфіг та slashing-механіка — канон `05_xx`.
@@ -789,10 +783,24 @@
 - **Стан:** E.63-лінза — окрім delta_t, решта bio→economy була слабка → виправлено: **anomaly ρ-відносна** (`z > ρ + (CRITICAL_Z_MAX−BASE_RHO)`, =45 при ρ=28 — ambient-temp більше не тригерить хибну аномалію) + **stress_index conformance** (Z-anomaly bounded ≪ slash-поріг «Z alone never slashes»; degenerate `avg_z`/weather-`temp` прибрано; `max_status` слешить лише tamper). Throughline: Лоренц-оракул здоров'я **декоративний** → реальна цінність = DCI anti-fraud (device-Z≡server-Z); здоров'я ведуть ПРЯМІ сигнали (metabolism E.63 · sap · VPD · acoustic). Нічого не задеплоєно → correctness перед деплоєм. Канон [`03_04 §4`](03_04_mruby_Lorenz_Attractor) · [`05_05 §7`](05_05_Slashing_and_Risk_Policy) · [`05_05 §8`](05_05_Slashing_and_Risk_Policy).
 - [ ] 🔗 real-signal activation (sap/VPD/acoustic stress_index + per-species/season пороги) — ground-truth calibration (bench, [`08_02`](08_02_Academic_Institutions_Registry)). Cross-ref: E.63, FW.8, FW.50.
 
+#### E.66 — Toucan bridge money-path: failure-path integrity gap (pre-activation)
+- **P2** · 🤖+👤 · 🔗 · → `05_01`
+- **Стан:** Toucan bridge (SCC→TCO2, `lock_for_toucan_bridge!` + `ToucanBridgeWorker`) **DEAD/не-активований** — нічого не enqueue-ить (лише визначення), happy-path тестований. Failure-path має money-integrity діру: `lock_for_toucan_bridge!` рухає **два** поля (`balance↓` + `locked↑`) за перевірки лише `available ≥ amount`, але (1) `ToucanBridgeWorker` (`retry: 5`) **без** `sidekiq_retries_exhausted` → остаточний крах лишає tx `pending` + кошти заморожені; (2) `MintingRollbackService` Toucan не обслуговує, а `perform_safe_rollback` асиметричний (`release_locked_funds!` рухає лише `locked↓`, не відновлює `balance↑`); (3) in-flight вікно списує `2×amount` з available → `locked > balance` доки bridge летить. НЕ горить (flow dead), але HARD gate **перед** активацією. Суміжне: `finalize_spend!` (`wallet.rb`) dead у проді (поза mint-flow — locked = «сконвертовано назавжди» by design). Канон [`05_01`](05_01_Multichain_Architecture) (Toucan expansion).
+- [ ] 👤 доля Toucan: активувати (тоді фіксити симетрію) / лишити з marker / видалити (YAGNI — expansion не на критичному шляху)
+- [ ] 🤖 якщо активувати — `ToucanBridgeWorker.sidekiq_retries_exhausted` → симетричний rollback (дзеркало lock: `balance↑`+`locked↓`) + тест failure-path + in-flight інваріант `locked ≤ balance`
+- [ ] 👤 доля `finalize_spend!` (dead): видалити (Ruthless Prune, [`04_06 §B.2`](04_06_Testing_Guide_and_Coverage)) чи лишити з `[target]`-marker для майбутнього confirm-finalize
+
 #### ARCH.13 — EigenLayer AVS як дешевша L1-anchor альтернатива
 - **P3** · 🤖 · 🌿 · → `05_04`
 - **Стан:** Scale-time cost-opt (research): EigenLayer AVS (~$0.01/тиждень) замість direct L1 write (~$5-15/тиждень) для weekly `StateRootAnchor`. **Чесна рамка:** при 1 tx/тиждень ($5-15 ≈ $260-780/рік) economics не тисне, а AVS = реальна operational-складність (operators/slashing/restaked-ETH security) → виграш на scale/gas-spikes, не на launch; direct-L1 лишається baseline. Sibling ARCH.12 (Merkle root — той самий 05_04 anchor). Канон [`05_04`](05_04_Ethereum_L1_State_Anchor).
 - [ ] 🤖 оцінити AVS feasibility + security перед mainnet anchor-arch lock-in (low urgency)
+
+#### ARCH.45 — Money-path воркери: `retries_exhausted`→rollback аудит (recovery-симетрія)
+- **P2** · 🤖+👤 · ⚪ · → `05_02`
+- **Стан:** Системний reliability-патерн: лише mint-flow (`MintCarbonCoinWorker` + `BlockchainConfirmationWorker`) має `sidekiq_retries_exhausted` → `MintingRollbackService` recovery. Решта money-path воркерів — **без** exhausted-handler: `SolanaBatchPayoutWorker`, `BurnCarbonTokensWorker`, `InsurancePayoutWorker`, `EvaluateTreeBatchWorker` (+ `ToucanBridgeWorker` = E.66). На остаточному краху після retry кошти/стан можуть зависнути без відкату. Потрібен аудит-перш: класифікувати кожен (real money-loss / double-pay / slash-miss / idempotent-safe / downstream-recovered — напр. `EvaluateTreeBatchWorker` pending-tx підхоплює mint-cron) → handler/idempotency-guard лише де реальна діра (НЕ blanket). НЕ горить (потребує retry-exhaustion + деякі self-heal), але money-path → варто пройти. Канон [`05_02`](05_02_Proof_of_Growth_Pipeline) (rollback recovery) + [`04_02`](04_02_Business_Logic_and_Services) (Sidekiq воркери).
+- [ ] 🤖 аудит 4 money-path воркерів (Solana payout / burn / insurance / evaluate-batch): класифікувати exhausted-семантику (money-loss / double-pay / slash-miss / safe)
+- [ ] 🤖 `sidekiq_retries_exhausted` → rollback / idempotency-guard там, де аудит виявив реальну діру
+- [ ] 👤 payout double-spend policy (Solana/insurance): re-attempt vs freeze — рішення перед money-path зміною
 
 ## §06 · Deploy / Observability / Secrets / Ops
 
@@ -1260,6 +1268,7 @@ _Resolved DOC-T → §🗄️ нижче. Нові SSOT doc-drift / tracker-tool
 | TEST.1 | Solidity contract coverage: низький forge `--ir-minimum` branch%/окремі line = артефакт виміру (require-reverts/`pause`/override-делегації тестовані+проходять; гейт на line/func), Governor `_cancel` func-геп закрито `test_cancel_byProposerWhilePending`. RSpec gate + firmware coverage-lane (раніше теж під TEST.1) — done | `04_06 §B.1.2`, §B.3 |
 | TEST.2 | Seed-залежний telemetry-flake (order/state-pollution, не регресія): CCM-блок витікав `TELEMETRY_CCM_ENABLED` — user-`after { ENV.delete }` біжить ДО тіардауну `stub_const("ENV")` → чистить стаблений Hash → флаг лишався в реальному ENV → `chunk_size` 21→29 → 21-байтні пакети тихо скіпались → падіння в SEC.10/unpacker/CoAP-e2e (CI seed 48720). Фікс: глобальний ENV-snapshot `config.around` у `rails_helper` (закрив весь клас ENV-витоків) + `preload_trees` дзеркалить `perform`-skip коротких chunk (TypeError на обрізаному хвості) + regression-тест; урок канонізовано | `04_06 §B.2`, §B.4 |
 | TEST.3 | Solidity test-hardening (закрив §B.1.2 ERC20Permit + Governor Integration): повна EIP-712 сюїта — `permit()` (happy/expired/replay/cross-chain `vm.chainId`/wrong-signer, SCC+SFC) + SFC `delegateBySig` + спільний-nonce diamond, shared helper `test/helpers/Eip712SigUtils.sol`; Governor↔SCC role-management end-to-end (DAO видає/ротує `MINTER_ROLE`/`SLASHER_ROLE` через 48h-Timelock + non-Timelock grant reverts) = pre-mainnet валідація BIZ.4. Cross-chain replay = інваріант (SCC лише Polygon), не жива загроза | `04_06 §B.1.2`, `05_06` |
+| TEST.4 | Backend AASM/Wallet concurrency — won't-do (свідоме рішення, не геп): money-safety тримає Postgres pessimistic-lock (`with_lock`/`lock!` = `SELECT … FOR UPDATE`, регресію ловить mock-сюїта `wallet_spec`); AASM-переходи `BlockchainTransaction` без `requires_lock` = robustness-only self-heal, НЕ money-loss (не чіпають wallet-money); без `lock_version` multi-thread тест AASM-гонки vacuous (last-write-wins, нуль raise) + був би перший flake-схильний non-txn thread-DB файл (клас TEST.2) → не пишемо | `04_06 §B.1.3` |
 | E.45 | SCC/SFC subgraph zero-address fail-fast guard (`subgraph/validate_addresses.sh`); real-address swap → S3.5 | `05_03` |
 | E.48 | The Graph subgraph на testnet `polygon-amoy` → потребує mainnet re-deploy; складено в **S3.5** (mainnet-cutover residual) — не окремий трек | `05_03` |
 | DIFF.1 | `Wallet#lock_and_mint!` conversion threshold = runtime-param (governance-tunable tokenomics rate, не hardcoded) — doc↔code diff-check, no action | `04_02`, `05_06` |
