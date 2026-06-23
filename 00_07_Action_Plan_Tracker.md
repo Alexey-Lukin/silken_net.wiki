@@ -790,17 +790,17 @@
 - [ ] 🤖 якщо активувати — `ToucanBridgeWorker.sidekiq_retries_exhausted` → симетричний rollback (дзеркало lock: `balance↑`+`locked↓`) + тест failure-path + in-flight інваріант `locked ≤ balance`
 - [ ] 👤 доля `finalize_spend!` (dead): видалити (Ruthless Prune, [`04_06 §B.2`](04_06_Testing_Guide_and_Coverage)) чи лишити з `[target]`-marker для майбутнього confirm-finalize
 
-#### ARCH.13 — EigenLayer AVS як дешевша L1-anchor альтернатива
-- **P3** · 🤖 · 🌿 · → `05_04`
-- **Стан:** Scale-time cost-opt (research): EigenLayer AVS (~$0.01/тиждень) замість direct L1 write (~$5-15/тиждень) для weekly `StateRootAnchor`. **Чесна рамка:** при 1 tx/тиждень ($5-15 ≈ $260-780/рік) economics не тисне, а AVS = реальна operational-складність (operators/slashing/restaked-ETH security) → виграш на scale/gas-spikes, не на launch; direct-L1 лишається baseline. Sibling ARCH.12 (Merkle root — той самий 05_04 anchor). Канон [`05_04`](05_04_Ethereum_L1_State_Anchor).
-- [ ] 🤖 оцінити AVS feasibility + security перед mainnet anchor-arch lock-in (low urgency)
-
 #### ARCH.45 — Money-path воркери: `retries_exhausted`→rollback аудит (recovery-симетрія)
 - **P2** · 🤖+👤 · ⚪ · → `05_02`
 - **Стан:** Системний reliability-патерн: лише mint-flow (`MintCarbonCoinWorker` + `BlockchainConfirmationWorker`) має `sidekiq_retries_exhausted` → `MintingRollbackService` recovery. Решта money-path воркерів — **без** exhausted-handler: `SolanaBatchPayoutWorker`, `BurnCarbonTokensWorker`, `InsurancePayoutWorker`, `EvaluateTreeBatchWorker` (+ `ToucanBridgeWorker` = E.66). На остаточному краху після retry кошти/стан можуть зависнути без відкату. Потрібен аудит-перш: класифікувати кожен (real money-loss / double-pay / slash-miss / idempotent-safe / downstream-recovered — напр. `EvaluateTreeBatchWorker` pending-tx підхоплює mint-cron) → handler/idempotency-guard лише де реальна діра (НЕ blanket). НЕ горить (потребує retry-exhaustion + деякі self-heal), але money-path → варто пройти. Канон [`05_02`](05_02_Proof_of_Growth_Pipeline) (rollback recovery) + [`04_02`](04_02_Business_Logic_and_Services) (Sidekiq воркери).
 - [ ] 🤖 аудит 4 money-path воркерів (Solana payout / burn / insurance / evaluate-batch): класифікувати exhausted-семантику (money-loss / double-pay / slash-miss / safe)
 - [ ] 🤖 `sidekiq_retries_exhausted` → rollback / idempotency-guard там, де аудит виявив реальну діру
 - [ ] 👤 payout double-spend policy (Solana/insurance): re-attempt vs freeze — рішення перед money-path зміною
+
+#### ARCH.13 — EigenLayer AVS як дешевша L1-anchor альтернатива
+- **P3** · 🤖 · 🌿 · → `05_04`
+- **Стан:** Scale-time cost-opt (research): EigenLayer AVS (~$0.01/тиждень) замість direct L1 write (~$5-15/тиждень) для weekly `StateRootAnchor`. **Чесна рамка:** при 1 tx/тиждень ($5-15 ≈ $260-780/рік) economics не тисне, а AVS = реальна operational-складність (operators/slashing/restaked-ETH security) → виграш на scale/gas-spikes, не на launch; direct-L1 лишається baseline. Sibling ARCH.12 (Merkle root — той самий 05_04 anchor). Канон [`05_04`](05_04_Ethereum_L1_State_Anchor).
+- [ ] 🤖 оцінити AVS feasibility + security перед mainnet anchor-arch lock-in (low urgency)
 
 ## §06 · Deploy / Observability / Secrets / Ops
 
@@ -850,6 +850,19 @@
 - [ ] 👤 quarterly DR-drill (PITR-clone + TF-state rollback на staging, зафіксувати факт. RTO/RPO vs цілі)
 - [ ] 👤 master-ключі (`RAILS_MASTER_KEY`/`PROVISIONING_MASTER_KEY`) → vault + offline-копія (незамінні, поза backup)
 
+#### INF.11 — `WEB3_STRICT_MODE` відсутній у deploy-конфігах (KYC fail-closed off + canon drift)
+- **P1** · 🤖+👤 · ⚪ · → `06_04`
+- **Стан:** Не розпочато — `WEB3_STRICT_MODE` відсутній у `config/deploy.yml`/`deploy.canopy.yml`/`deploy/akash/deploy.yaml`/`.kamal/secrets` (grep=0), хоча `06_04 §2.1` декларує «required for production». READ-verified наслідок: Hadron KYC fail-closed (`hadron_compliance_service.rb#check_kyc_status`/`#register_rwa_asset` — `raise` лише коли `WEB3_STRICT_MODE=true` **І** нема `hadron_api_key`) вимкнено → захист тримається ВИКЛЮЧНО на наявності `hadron_api_key` credential; забудеш ключ → тиха `simulate_kyc_check` → mint проти fake-KYC. Money + honesty (canon твердить, deploy не має). Канон `06_04 §2.1`.
+- [ ] 🤖 `WEB3_STRICT_MODE=true` у `config/deploy.yml env.clear` + Akash SDL web+job
+- [ ] 👤 рішення money-path + верифікувати fail-closed на першому деплої
+
+#### INF.12 — Deploy ENV-injection drift: код `ENV.fetch` без default ∉ deploy-декларації
+- **P1** · 🤖+👤 · ⚪ · → `06_04`
+- **Стан:** Не розпочато — код `ENV.fetch(...)` без default для змінних, ВІДСУТНІХ у `config/deploy.yml env.secret`/`.kamal/secrets`/Akash SDL → `KeyError` на першому worker / crash at boot (про цей клас попереджає сам `config/deploy.yml:50`). Code-verified: `CARBON_COIN_CONTRACT_ADDRESS`+`FOREST_COIN_CONTRACT_ADDRESS` (`blockchain_minting_service.rb#process_token_group`), `POLYGON_RPC_URL` ≠ задеклар. `ALCHEMY_POLYGON_RPC_URL` (`price_oracle_service.rb` via `Web3::RpcConnectionPool`), `KLIMA_RETIREMENT_CONTRACT`. ⚠️ `RAILS_MASTER_KEY=$(cat config/master.key)` (`.kamal/secrets:6`) — файл gitignored, нема в CI (CI-inferred). + вміст `credentials.yml.enc` (aws/gcs/peaq/iotex/streamr/dclimate/puro) ніде не задокументовано → перший file-upload/oracle-виклик впаде. Канон `06_04`.
+- [ ] 🤖 audit: grep усіх `ENV.fetch`/`credentials.dig` без fallback vs deploy env-декларації → список відсутніх
+- [ ] 🤖 додати відсутні ENV у `env.secret` + Akash SDL (contract-адреси = deploy-order: лише після `forge deploy`)
+- [ ] 👤 задокументувати required `credentials.yml.enc` keys у `06_04`
+
 #### S6.14 — peaq_signing_key: rotation & revocation
 - **P2** · 👤 · 🟡 · → `06_04 §5.4`, `04_02 §S6.14`
 - **Стан:** Rotation policy готова — dual-key grace 72h + планова ротація 90д + emergency revocation runbook. Лишається vault-store production-ключа. Канон `06_04 §5.4` (revocation runbook) · `04_02 §S6.14` (policy + код-стан).
@@ -857,8 +870,9 @@
 
 #### S1.5 — Kamal IP placeholders
 - **P2** · 👤 · ⚪ · → `06_01`
-- **Стан:** Не розпочато — `192.168.0.1` (`config/deploy.yml`) / `<INGRESS_ANCHOR_IP>` (`config/deploy.canopy.yml`) плейсхолдери; підставити реальну Ingress Anchor IP після `terraform apply` (canopy = той самий IP, диференціюється Akash SDL env). Канон `06_01`.
+- **Стан:** Не розпочато — `192.168.0.1` (`config/deploy.yml`) / `<INGRESS_ANCHOR_IP>` (`config/deploy.canopy.yml`) плейсхолдери; підставити реальну Ingress Anchor IP після `terraform apply` (canopy = той самий IP, диференціюється Akash SDL env). ⚠️ той самий клас: Ingress Anchor metadata `akash-deployment-ip="AKASH_IP_NOT_SET"` (`compute.tf:189`) → HAProxy back-end black-hole поки руками не оновиш + reset; нема автоматичного glue `terraform output -raw ingress_ip` → config/CI, крок лише в code-коментарі. Канон `06_01`.
 - [ ] 👤 підставити реальні IP після `terraform apply` → верифікувати deploy
+- [ ] 👤 оновити Ingress Anchor `akash-deployment-ip` metadata після Akash deploy (`compute.tf:189`) + внести обидва кроки в pre-flight чеклист `06_01`
 
 #### S2.4 — Observability industrial-grade hardening
 - **P2** · 👤 · 🟡 · → [`06_03 §2.9`](06_03_Prometheus_Observability)
@@ -890,6 +904,24 @@
 - **Стан:** Не розпочато — Helium SOS fallback перенесено Soldier→Queen (STM32WLE5JC flash/RAM/topology несумісний): Queen LoRaMac-node + OTAA join + FCntUp persist; SOS-маяк ~12 байт (НЕ телеметрія — SF12 EU868 ~51B cap) → Helium hotspot → LNS → Rails `POST /telemetry/helium`; Soldier лишається raw LoRa P2P AES-128. Implementation Anchor L3. Канон `02_05 §6.1` / `06_08 §1.2`.
 - [ ] 🤖 Queen `queen_helium_lorawan_uplink()`
 
+#### INF.13 — Deploy runtime config-баги (mailer host · DB pool · entrypoint · Canopy job)
+- **P2** · 🤖 · 🟢 · → `06_05`
+- **Стан:** Machine-half ✅ — (1) mailer host `example.com` → `ENV.fetch("APP_HOST", "silkennet.com")`+https (`production.rb`), `APP_HOST` заведено в Kamal `env.clear` + Akash web/job; (2) `DB_POOL=17` для Sidekiq/job-ролі (Kamal job-env + Akash job; web лишається default-pool); (3) entrypoint Cloud-SQL-proxy readiness → fail-loud (`exit 1`, не тихий boot без БД); (4) Canopy задокументовано web-only-by-design (Sidekiq через Akash primary, не відсутня `job:`-секція). Чекає верифікації на першому реальному деплої. Канон `06_05`.
+- [x] 🤖 mailer host ← `ENV.fetch("APP_HOST", …)` + `APP_HOST` у deploy env
+- [x] 🤖 `DB_POOL: 17` (Sidekiq/job-роль); entrypoint pg_isready → fail-loud; Canopy web-only задокументовано
+
+#### INF.14 — Observability pipeline wiring: метрики/алерти не «доїдуть»
+- **P2** · 🤖+👤 · 🟡 · → `06_03`
+- **Стан:** Machine-half ✅ — (1) circuit-breaker alert поріг `gt 1`→`gt 0` (gauge=`1.0` при open через `set_circuit_breaker_gauge`; `gt 1` ніколи не firing) + коментар проти регресії; (2) `grafana/alloy` запінено `:latest`→`v1.16.3` (`deploy.yaml`/`.tpl`/`ci.yml` — CI валідує ту саму River-версію, що біжить); (3) знято stale `gaia2`-tag (BIZ.16 dissolved). Лишається 👤 (deploy-gated): Akash alloy→`web:80` internal route (`to: service:`) — інакше scrape впирається в публічний ingress → IP-allowlist 403. Канон `06_03`.
+- [x] 🤖 alert поріг `gt 0`; pin `grafana/alloy`; зняти `gaia2`-tag
+- [ ] 👤 alloy→web internal route (Akash `to: service:`) → верифікувати scrape на деплої
+
+#### INF.15 — Terraform GCP `apply`-блокери (IAM ролі · firewall · tfvars · image-path)
+- **P2** · 🤖+👤 · ⚪ · → `06_01`
+- **Стан:** Не розпочато — блокери першого `terraform apply`/`kamal deploy` (iam.tf code-verified; provider/Kamal-behavior ⚠️ inferred): (1) `terraform/iam.tf` нема `roles/storage.objectAdmin` → deploy-SA не пише в GCS TF-state bucket, + нема `iam.serviceAccountUser`; (2) ⚠️ firewall `var.ssh_source_ranges` default `[]` (`variables.tf`) → `source_ranges=[]` (`vpc.tf:57`) → GCP provider може відхилити apply; (3) `terraform.tfvars.example` `ssh_source_ranges=["0.0.0.0/0"]` відхиляється ВЛАСНОЮ валідацією `variables.tf`; (4) ⚠️ Kamal `image: silken_net` (`config/deploy.yml:5`) без `<project>/silken-net/` → GCP Artifact Registry push може впасти (Kamal-2.12-inferred). Канон `06_01`.
+- [ ] 🤖 iam.tf +`storage.objectAdmin`(scoped)+`iam.serviceAccountUser`; firewall `count`-guard на порожній CIDR; tfvars.example → CIDR-placeholder
+- [ ] 👤 верифікувати `terraform apply` + Kamal push end-to-end (підтвердити inferred-пункти)
+
 #### INF.10 — Kamal-proxy healthcheck → `/ready` (readiness-gated cutover)
 - **P3** · 👤 · 🟡 · → `06_01`
 - **Стан:** Підготовка зацементована — schema-correct inert stub (`proxy.healthcheck.path: /ready`, звірено з kamal 2.12) у `config/deploy.yml`+canopy; first-deploy cutover-runbook → [`06_01 §Чеклист`](06_01_Deployment_Kamal_Terraform) (крок 18); проба `/ready` (DB+Redis) → [`06_05`](06_05_Puma_Configuration). Свідомо deferred (design): на холодному старті `/ready` 503→deploy_timeout→rollback, тож bring-up на дефолтному `/up`, фліп на `/ready` коли `/ready→200`. Лишається 👤-фліп:
@@ -902,8 +934,8 @@
 
 #### S4.3 — Akash SDL secrets
 - **P3** · 👤 · ⚪ · → `06_02`
-- **Стан:** Не розпочато — SDL (`deploy/akash/deploy.yaml`) тримає `REQUIRED_SECRET_NOT_SET` плейсхолдери для **повного дзеркала** Kamal `env.secret` (обидва сервіси web+job). Канон `06_02 §2` (категорії A/B/C — boot-critical / web3 / observability).
-- [ ] 👤 заповнити в `deploy/akash/deploy.yaml` → верифікувати startup
+- **Стан:** Не розпочато — SDL (`deploy/akash/deploy.yaml`) тримає `REQUIRED_SECRET_NOT_SET` плейсхолдери для **повного дзеркала** Kamal `env.secret` (обидва сервіси web+job). ⚠️ placeholder ≠ disabled: `REQUIRED_SECRET_NOT_SET` для `PROMETHEUS_AUTH_*` НЕ-порожній → basic-auth активна з відомим-публічним значенням (`PrometheusCollector#authorized?`), а Alloy remote_write на літерал → тихо нічого не пушить (INF.14 sibling). Канон `06_02 §2` (категорії A/B/C — boot-critical / web3 / observability).
+- [ ] 👤 заповнити в `deploy/akash/deploy.yaml` → верифікувати startup (observability creds = security, не лише startup)
 
 #### S5.6 — GCS bucket для Terraform state (chicken-and-egg)
 - **P3** · 👤 · ⚪ · → `06_02 §GCS bucket`
