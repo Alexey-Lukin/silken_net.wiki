@@ -1,4 +1,7 @@
-# 🌍 Gaia 2.0 (Silken Net) — Single Source of Truth (SSOT)
+# 🌍 SilkenNet — Single Source of Truth (SSOT)
+
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13358/badge)](https://www.bestpractices.dev/projects/13358)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/Alexey-Lukin/silken_net/badge)](https://securityscorecards.dev/viewer/?uri=github.com/Alexey-Lukin/silken_net)
 
 > _"Ми не просто спостерігаємо за лісом. Ми даємо йому цифрову волю."_
 
