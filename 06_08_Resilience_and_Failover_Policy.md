@@ -21,7 +21,7 @@
 
 | Ресурс | Опис |
 |--------|------|
-| [`00_00` — SSOT Index](00_00_SSOT_Index) | Системна карта (8 рівнів) + 12-chain → 05_02 |
+| [`00_00` — SSOT Index](Home) | Системна карта (8 рівнів) + 12-chain → 05_02 |
 | [`02_05` — Queen Hardware and Starlink](02_05_Queen_Hardware_and_Starlink) | Hardware Queen + Q2Q mesh + Helium fallback |
 | [`03_02` — Queen Gateway Firmware](03_02_Queen_Gateway_Firmware) | Прошивка Queen (CoAP retry, CIFO) |
 | [`05_01` — Multichain Architecture](05_01_Multichain_Architecture) | Мультичейн архітектура |

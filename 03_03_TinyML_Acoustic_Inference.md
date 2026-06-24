@@ -423,7 +423,7 @@ logmel = np.log(mel_fb @ power + 1e-6).astype(np.float32)                # [40, 
 
 > ⚠️ **Примирення TFLM ↔ CMSIS-NN (2026-06-12):** це **не альтернативи** — TFLM є
 > *інтерпретатором*, що на Cortex-M делегує саме в CMSIS-NN (kernel-бекенд). Решта
-> канону ([`02_01`](02_01_Hardware_Architecture_and_BOM), [`00_00`](00_00_SSOT_Index), [`03_01`](03_01_Firmware_Lifecycle_and_DMA) vendor-таблиця, [`08_01`](08_01_Joint_Publications_and_IP_Strategy) Стаття 24a) каже
+> канону ([`02_01`](02_01_Hardware_Architecture_and_BOM), [`00_00`](Home), [`03_01`](03_01_Firmware_Lifecycle_and_DMA) vendor-таблиця, [`08_01`](08_01_Joint_Publications_and_IP_Strategy) Стаття 24a) каже
 > «CMSIS-NN»; ранній запис тут «TFLM/X-CUBE-AI» передував виміру FW.55 (mruby 38 КБ
 > → arena-стеля 7–15 КБ, §6), на якому C++-каркас TFLM (~16–20 КБ Flash + ~4 КБ
 > SRAM **понад** arena) став маргінальним. Тому baseline деплоїться фіксованою

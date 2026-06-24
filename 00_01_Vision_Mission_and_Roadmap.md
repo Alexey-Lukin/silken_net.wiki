@@ -18,7 +18,7 @@
 
 | Ресурс | Опис |
 |--------|------|
-| [`00_00` — SSOT Index](00_00_SSOT_Index) | Системна карта (8 рівнів кіберфізики); 12-chain конвеєр → 05_02 |
+| [`00_00` — SSOT Index](Home) | Системна карта (8 рівнів кіберфізики); 12-chain конвеєр → 05_02 |
 | [`00_03` — TRL Matrix HIL and Beyond](00_03_TRL_Matrix_HIL_and_Beyond) | TRL-матриця + HIL + дорожня карта |
 | [`01_01` — Coaxial Gyroid Topology and PEEK](01_01_Coaxial_Gyroid_Topology_and_PEEK) | Тризонний анкер (Pivot v3) |
 | [`05_01` — Multichain Architecture](05_01_Multichain_Architecture) | Мультичейн архітектура |
