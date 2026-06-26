@@ -2,7 +2,7 @@
 
 ## 🎯 Мета
 
-Зафіксувати повний trustless консенсусний пайплайн SilkenNet — від фізичних біосигналів дерева (Lorenz Z-координата гомеостазу) до верифікованих on-chain активів (SilkenCarbonCoin / SCC). Включає опис прошивок Солдата й Королеви, всіх кроків верифікації (peaq DID → IoTeX ZK → Chainlink → Polygon + Solana) та відкритих блокерів.
+Зафіксувати повний trustless консенсусний пайплайн SilkenNet — від фізичних біосигналів дерева (Lorenz Z як DCI/anti-fraud сигнал; гомеостаз-інтерпретація — недоведена гіпотеза, ⚠️ нижче) до верифікованих on-chain активів (SilkenCarbonCoin / SCC). Включає опис прошивок Солдата й Королеви, всіх кроків верифікації (peaq DID → IoTeX ZK → Chainlink → Polygon + Solana) та відкритих блокерів.
 
 > **⚠️ [Lorenz de-risk]** Інтерпретація «Z-координата = гомеостаз/здоров'я» — недоведена гіпотеза ([`05_05 §8`](05_05_Slashing_and_Risk_Policy)); slashing вимагає ≥1 прямого сигналу (sap_flow / VPD / acoustic), не лише Z ([`05_05 §7`](05_05_Slashing_and_Risk_Policy)). Lorenz-DCI (anti-fraud) валідний незалежно — пайплайн нижче коректний як механіка, навіть якщо роль Z демоутиться до DCI-only.
 
@@ -44,7 +44,8 @@
 ## 💡 Огляд
 
 "Proof of Growth" — це trustless консенсусний пайплайн SilkenNet, що перетворює
-фізичні біосигнали дерева (Lorenz Z-координата гомеостазу) на верифіковані
+фізичні біосигнали дерева (Lorenz Z як DCI/anti-fraud сигнал; гомеостаз —
+недоведена гіпотеза, ⚠️ §Мета) на верифіковані
 on-chain активи (SilkenCarbonCoin / SCC). Пайплайн складається з двох
 взаємопов'язаних частин:
 
@@ -59,7 +60,7 @@ on-chain активи (SilkenCarbonCoin / SCC). Пайплайн складає�
 tree.peaq_did ≠ nil                        ← peaq Machine Identity
   && telemetry_log.verified_by_iotex       ← IoTeX W3bstream ZK-proof
     && telemetry_log.zk_proof_ref ≠ nil
-      && telemetry_log.oracle_status == "fulfilled"  ← Chainlink DON consensus
+      && telemetry_log.oracle_status_fulfilled?      ← Chainlink DON consensus
         → blockchain_transaction.status == :sent     ← Polygon EVM mint
           → solana micro-reward sent                 ← Solana SPL reward
 ```
@@ -186,7 +187,7 @@ tree.peaq_did ≠ nil                        ← peaq Machine Identity
 ║    └──► SolanaMicroRewardWorker.perform_async (Solana USDC)         ║
 ║                                                                      ║
 ║  ─────────── КРОК E: BlockchainMintingService (EVM) ─────────────── ║
-║    Guard: verified_by_iotex? && oracle_status=="fulfilled"           ║
+║    Guard: verified_by_iotex? && oracle_status_fulfilled?             ║
 ║    Guard: wallet.hadron_kyc_status == "approved"                     ║
 ║    [batchMint path]:                                                 ║
 ║      eth_call dry-run → batch_dry_run_reverts?                       ║
@@ -198,7 +199,7 @@ tree.peaq_did ≠ nil                        ← peaq Machine Identity
 ║    → BlockchainConfirmationWorker.perform_in(30.seconds, tx_hash)   ║
 ║                                                                      ║
 ║  ─────────── КРОК F: Solana Micro-Reward (паралельно) ────────────── ║
-║    Guard: verified_by_iotex? && oracle_status=="fulfilled"           ║
+║    Guard: verified_by_iotex? && oracle_status_fulfilled?             ║
 ║    POST {SOLANA_RPC_URL} sendTransaction (Ed25519-signed, base64)    ║
 ║    SPL Token Program: TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA  ║
 ╚══════════════════════════════════════════════════════════════════════╝
@@ -805,6 +806,8 @@ total = base + bonus    # max: 10_000 + 62×100 = 16_200 lamports = 0.0162 USDC
                        directly, NOT lock_and_mint!)
 ```
 
+> **[SEC.13] `peaq_did_compromised` mint-skip** (cross-path guard у `BlockchainMintingService`, після `lock_and_mint!`): дерево з `tree.peaq_did_compromised?` **пропускається** (SKIP, не raise — одне скомпрометоване дерево не зриває весь батч; решта мінтиться) перед on-chain mint. Підроблений peaq signing-key міг би замінтити для фейкового DID. Застосовується до Path 1 + Path 2 (обидва через `BlockchainMintingService`); дім revocation-runbook — [`06_04 §5.4`](06_04_Secrets_Checklist).
+
 ### Інваріанти для всіх шляхів
 
 | Інваріант | Path 1 | Path 2 | Path 3 | Path 5 | Контроль |
@@ -869,7 +872,9 @@ blockchain_transactions
 | `credentials.iotex_api_key` | `Iotex::W3bstreamVerificationService` | ✅ Так |
 | `ENV["CHAINLINK_FUNCTIONS_ROUTER"]` | `Chainlink::OracleDispatchService` | ⚠️ PROD only |
 | `ENV["CHAINLINK_SUBSCRIPTION_ID"]` | `Chainlink::OracleDispatchService` | ⚠️ PROD only |
-| `ENV["ORACLE_PRIVATE_KEY"]` | Chainlink dispatch + BlockchainMintingService | ✅ Так |
+| `ENV["ORACLE_MINTER_PRIVATE_KEY"]` | `BlockchainMintingService` (MINTER_ROLE, [E.2]) | ✅ Так (fallback → `ORACLE_PRIVATE_KEY`) |
+| `ENV["ORACLE_SLASHER_PRIVATE_KEY"]` | `BlockchainBurningService` (SLASHER_ROLE, [E.2] — окремий ключ, blast-radius) | ✅ Так (fallback → `ORACLE_PRIVATE_KEY`) |
+| `ENV["ORACLE_PRIVATE_KEY"]` | Chainlink dispatch + backward-compat fallback для MINTER/SLASHER | ✅ Так |
 | `ENV["ALCHEMY_POLYGON_RPC_URL"]` | `Web3::RpcConnectionPool` | ✅ Так |
 | `ENV["CARBON_COIN_CONTRACT_ADDRESS"]` | `BlockchainMintingService` | ✅ Так |
 | `ENV["FOREST_COIN_CONTRACT_ADDRESS"]` | `BlockchainMintingService` | ✅ Так |
@@ -892,7 +897,7 @@ blockchain_transactions
 | Шар | Зміна | Файл / артефакт |
 |-----|-------|----------|
 | Schema | Нові колонки `hardware_keys.lorenz_seed_hex` (NOT NULL), `telemetry_logs.lorenz_state_x/y/z`, `telemetry_logs.cold_start_flag` | `db/migrate/20260502090000_add_lorenz_seed_provenance_columns.rb` |
-| Crypto core | `SilkenNet::SeedDerivation` — HKDF-SHA256 + HMAC-SHA256 + signed-unit-float unpack; raises `SecurityError` без `PROVISIONING_MASTER_KEY` (no fallback) | `app/services/silken_net/seed_derivation.rb` (17 specs) |
+| Crypto core | `SilkenNet::SeedDerivation` — HKDF-SHA256 + HMAC-SHA256 + signed-unit-float unpack; raises `SecurityError` без `PROVISIONING_MASTER_KEY` (no fallback) | `app/services/silken_net/seed_derivation.rb` |
 | Provisioning | `HardwareKeyService.provision` атомарно деривує AES key + K_seed одним викликом | `app/services/hardware_key_service.rb` |
 | Attractor | Sole entry-point `Attractor.calculate_z_from_state(x_prev, y_prev, z_prev, …)`; legacy `calculate_z(seed, …)` ВИДАЛЕНО | `app/services/silken_net/attractor.rb` |
 | Unpacker | Per-tree dispatch: warm tail з попереднього `TelemetryLog.lorenz_state_*`, cold start з `K_seed/epoch_day` + `cold_start_flag = true`; persist tail | `app/services/telemetry_unpacker_service.rb` |

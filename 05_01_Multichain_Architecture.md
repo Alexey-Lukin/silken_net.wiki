@@ -20,6 +20,8 @@
 | [`05_02` — Proof of Growth Pipeline](05_02_Proof_of_Growth_Pipeline) | Proof of Growth (consensus, верифікація) |
 | [`05_03` — Tokenomics SCC and SFC](05_03_Tokenomics_SCC_and_SFC) | Токеноміка (SCC/SFC контракти) |
 | [`05_04` — Ethereum L1 State Anchor](05_04_Ethereum_L1_State_Anchor) | Ethereum L1 фіналізація (state root) |
+| [`05_05` — Slashing and Risk Policy](05_05_Slashing_and_Risk_Policy) | Slashing/burn-політика (що тригерить вилучення SCC) |
+| [`05_06` — Governance and DAO](05_06_Governance_and_DAO) | DAO governance (Governor/Timelock у стеку контрактів) |
 | [`04_02` — Business Logic and Services](04_02_Business_Logic_and_Services) | Chain-сервіси (`Blockchain::Orchestrator`) |
 | [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | Open backlog (S3.2 dClimate real-API, DR §8) |
 
@@ -192,7 +194,7 @@ did:peaq:0x{SHA256(hardware_identifier + tree_id + created_at)[0:40]}
 
 #### 4. IoTeX W3bstream (ZK-Proofs)
 
-Генерація Zero-Knowledge доказів. Гарантує, що телеметрія надійшла з реального кремнієвого обладнання (Trusted Execution Environment), а не була згенерована скриптом хакера на сервері.
+Генерація Zero-Knowledge доказів цілісності pipeline + прив'язки до peaq DID (W3bstream — **НЕ** TEE). ⚠️ **Чесно про trust:** поточний рівень = L0 custodial (`hardware_signature` = backend-HKDF-derived — підтверджує цілісність шляху, але **не** доводить кремнієве походження); hardware-origin — true-DePIN North-Star (L2 trust-ladder → [`05_02`](05_02_Proof_of_Growth_Pipeline)). ZK ускладнює підробку скриптом, але origin-гарантію дає лише L2.
 
 | Параметр | Значення |
 |----------|----------|
@@ -259,7 +261,7 @@ type SlashingEvent @entity { ... }
 | **Сервіси** | `BlockchainMintingService`, `BlockchainBurningService`, `ChainAuditService`, `PriceOracleService`, `MintingRollbackService` |
 | **Воркери** | `MintCarbonCoinWorker`, `BurnCarbonTokensWorker`, `BlockchainConfirmationWorker`, `TokenomicsEvaluatorWorker`, `Governance::ParameterSyncWorker` |
 | **Черги** | `web3_critical` (мінтинг, підтвердження), `critical` (спалювання), `default` (токеноміка), `web3_low` (governance sync) |
-| **ENV** | `ALCHEMY_POLYGON_RPC_URL`, `ORACLE_PRIVATE_KEY`, `CARBON_COIN_CONTRACT_ADDRESS`, `PROTOCOL_PARAMETERS_CONTRACT_ADDRESS` |
+| **ENV** | `ALCHEMY_POLYGON_RPC_URL`, `ORACLE_MINTER_PRIVATE_KEY`, `ORACLE_SLASHER_PRIVATE_KEY` (обидва fallback на `ORACLE_PRIVATE_KEY`; [E.2] розділені ключі mint/slash, blast-radius), `ORACLE_PRIVATE_KEY` (Chainlink-dispatch), `CARBON_COIN_CONTRACT_ADDRESS`, `PROTOCOL_PARAMETERS_CONTRACT_ADDRESS` |
 | **Спеки** | `spec/services/blockchain_minting_service_spec.rb`, `spec/services/blockchain_burning_service_spec.rb`, `spec/services/chain_audit_service_spec.rb`, `spec/services/price_oracle_service_spec.rb`, `spec/services/minting_rollback_service_spec.rb`, `spec/workers/governance/parameter_sync_worker_spec.rb` |
 
 **Governance DAO (✅ ARCH.4):**
@@ -276,10 +278,10 @@ type SlashingEvent @entity { ... }
 
 **Guard Clauses (BlockchainMintingService):**
 1. `verified_by_iotex? == true` — ZK-proof з IoTeX
-2. `oracle_status == "fulfilled"` — Chainlink Oracle підтвердив
+2. `oracle_status_fulfilled?` (enum method, prefix) — Chainlink Oracle підтвердив
 3. `hadron_kyc_status == "approved"` — KYC пройдено (для інституційних інвесторів)
-4. Oracle balance ≥ `0.05 MATIC` — достатньо газу
-5. Kredis distributed lock (30s expiration) — запобігає подвійному мінтингу
+4. Oracle balance ≥ `0.05 MATIC` (default; `oracle_min_balance_matic` — governance-aware [E.51]) — достатньо газу
+5. Kredis distributed lock (**120s** expiration — покриває dry-run + binary-search worst-case ~130s, [S6.5]) — запобігає подвійному мінтингу
 
 **HYBRID PROTOCOL GAIA:** 2% Dynamic Tax на carbon\_coin мінтинг, коли insurance pool потребує поповнення (розділяє recipients між forester та DAO Treasury).
 
@@ -426,7 +428,7 @@ Solana `Solana::MintingService` використовує `sendTransaction` з Ed
 
 ## ⚙️ 2. Консенсус "Proof of Growth" (Трубопровід Верифікації)
 
-Процес перетворення фізичного життя дерева на токен (SCC) є багатоетапним і не потребує довіри (Trustless). Жодна людина чи адміністратор не може втрутитися в цей потік:
+Процес перетворення фізичного життя дерева на токен (SCC) — багатоетапний, спроектований як trustless oracle-pipeline. ⚠️ **Точніше:** основний (oracle-driven) шлях мінімізує довіру, але існують **свідомі відступи** — адмінські обходи (PATH 2 tokenomics-конвертація / PATH 5 manual mint → [`05_02`](05_02_Proof_of_Growth_Pipeline)) і поточний L0-custodial trust-origin (§ IoTeX вище). Кроки основного шляху:
 
 ### Крок 1: Збір (Hardware → Backend)
 
@@ -543,7 +545,7 @@ TokenomicsEvaluatorWorker (щогодини, cron: 0 * * * *)
 |----------|----------|
 | **Файл** | `contracts/SilkenCarbonCoin.sol` |
 | **Стандарт** | ERC-20 + `AccessControl` + `Pausable` + `ERC20Permit` |
-| **Ролі** | `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE`, `SLASHER_ROLE` |
+| **Ролі** | `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE`, `SLASHER_ROLE`, `PAUSER_ROLE` (SEC.1 — повна таблиця [`05_03`](05_03_Tokenomics_SCC_and_SFC)) |
 
 **Ключові функції:**
 - `mint(address to, uint256 amount, string memory treeDid)` — Базовий мінтинг. Емітує `CarbonMinted`.
@@ -559,7 +561,7 @@ TokenomicsEvaluatorWorker (щогодини, cron: 0 * * * *)
 |----------|----------|
 | **Файл** | `contracts/SilkenForestCoin.sol` |
 | **Стандарт** | ERC-20 + `AccessControl` + `Pausable` + `ERC20Permit` + `ERC20Votes` |
-| **Ролі** | `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE` |
+| **Ролі** | `DEFAULT_ADMIN_ROLE`, `MINTER_ROLE`, `SLASHER_ROLE`, `PAUSER_ROLE` (SEC.1 — повна таблиця [`05_03`](05_03_Tokenomics_SCC_and_SFC)) |
 
 **Ключові функції:**
 - `mint(address to, uint256 amount, string memory clusterId)` — Мінтинг з прив'язкою до кластера.

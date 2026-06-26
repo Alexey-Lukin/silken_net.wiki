@@ -758,7 +758,7 @@
 
 #### E.32 — Smart Contract Audit (pre-mainnet security gate)
 - **P1** · 👤 · 🟢 · → `05_03`
-- **Стан:** Automated-аудит повністю **gating** (CI-green) — `solidity_audit.yml`: static (Slither + Aderyn) · symbolic (Halmos, `test/symbolic/`) · property-fuzz (Medusa + Foundry invariant, `test/medusa/`), усі fail-on; scope 6 deployable контрактів; Mythril знято (→ Halmos foundry-native). Roadmap [`05_03`](05_03_Tokenomics_SCC_and_SFC); CI-інвентар [`06_07 §1`](06_07_CICD_and_Runbook_Index). Лишається paid manual + runtime audit (👤) ↓.
+- **Стан:** Automated-аудит повністю **gating** (CI-green) — `solidity_audit.yml`: static (Slither + Aderyn) · symbolic (Halmos, `test/symbolic/`) · property-fuzz (Medusa `test/medusa/` + Foundry invariant `test/invariant/`), усі fail-on; scope 6 deployable контрактів; Mythril знято (→ Halmos foundry-native). Roadmap [`05_03`](05_03_Tokenomics_SCC_and_SFC); CI-інвентар [`06_07 §1`](06_07_CICD_and_Runbook_Index). Лишається paid manual + runtime audit (👤) ↓.
 - [ ] 👤 Hacken/Hashlock manual audit (платний) — pre-Amoy→Mainnet HARD gate
 - [ ] 👤 CertiK Skynet runtime monitoring — post-mainnet deploy
 
@@ -770,7 +770,7 @@
 
 #### BIZ.4 — DAO Governance mainnet-активація (SilkenGovernor + Timelock)
 - **P2** · 👤 · 🟢 · → `05_06`, `07_01`
-- **Стан:** Контракти + backend готові-інертно (`SilkenGovernor.sol` + `SilkenTimelock.sol` + `ProtocolParameters.sol` + `Governance::ParameterSyncWorker` + `SystemParameter`, Foundry+RSpec-покрито) — чекають mainnet go-live + передачу влади. Канон [`05_06`](05_06_Governance_and_DAO), [`07_01`](07_01_Nature_as_a_Service_Contracts).
+- **Стан:** Контракти + backend готові-інертно (`SilkenGovernor.sol` + `SilkenTimelock.sol` + `ProtocolParameters.sol` + `Governance::ParameterSyncWorker` — має активний daily cron, але self-skips без `PROTOCOL_PARAMETERS_CONTRACT_ADDRESS` → реально no-op до mainnet-деплою — + `SystemParameter`, Foundry+RSpec-покрито) — чекають mainnet go-live + передачу влади. Канон [`05_06`](05_06_Governance_and_DAO), [`07_01`](07_01_Nature_as_a_Service_Contracts).
 - [ ] 👤 mainnet deploy Governor/Timelock + Gnosis multisig council + transfer admin-ролей → Timelock (крім `pause`, E.2) + активація on-chain governance
 
 #### E.60 — Merkle CID-witness: Polygon ↔ Filecoin integrity bridge
@@ -794,6 +794,18 @@
 - **P2** · 🤖+👤 · 🟢 · → [`05_02`](05_02_Proof_of_Growth_Pipeline)
 - **Стан:** Закрито — code + observability + canon + adversarial code-review hardening. **Аудит перевизначив проблему:** pending-tx stranding самозагоюється через cron (`mint_batch_collector` / `insurance_payout_recovery` / `tokenomics`), тож blanket `retries_exhausted`-handler НЕ потрібен; справжня діра — idempotency на **on-chain↔DB crash-window**, де cron-self-heal сам стає механізмом подвійної дії. 3 діри закрито durable intent-marker + in-flight reconcile guard (`in_flight` для burn / `unsettled_within` для Solana+Etherisc — дзеркало EthereumAnchor DOUBLE-ANCHOR): **Solana batch double-pay** (signature до broadcast + reconcile + confirm-gated Kredis-settle; `:not_found`→`manual_review` проти RPC-лаг re-pay), **burn double-burn** (intent перед slash ПІСЛЯ positive-A gate, не для freeze; ConfirmationWorker до breach), **Etherisc double-claim** (recovery `:pending`→`manual_review`, явний live-tx lookup). + observability: slash/payout success-rate SLO counters + `sidekiq_dead_set_size` gauge + Grafana DeadSet alert. `EvaluateTreeBatch` / `TokenomicsEvaluator` / `MintBatchCollector` — idempotent-safe / cron-recovered (підтверджено, без змін). **Policy (👤 DECIDED):** reconcile/escalate, НЕ re-attempt-наосліп; повний scope (code + observability + canon). Канон [`04_02 §4/§10`](04_02_Business_Logic_and_Services) · [`05_02`](05_02_Proof_of_Growth_Pipeline) · [`06_03 §2.3`](06_03_Prometheus_Observability).
 - [ ] 🤖 (nice-to-have) точніша Etherisc DIP claim-status звірка (`getClaim` ABI) замість conservative recovery-`manual_review`; ToucanBridge idempotency → E.66 (окремий трекер).
+- [ ] 🤖 (nice-to-have) EVM-mint `:processing`-orphan reconcile: non-StandardError крах між `transact("mint")` і `mark_as_sent` лишає tx у `:processing` (on-chain minted, DB ніколи не `:confirmed`). Double-mint **неможливий** — усі mint-шляхи (`MintBatchCollector`/`MintCarbonCoinWorker`) фільтрують `status: :pending`, а orphan застрягає в `:processing` → ніхто його не re-mint-ить; тому це reconciliation/observability-залишок, НЕ втрата коштів (на відміну від burn, де intent-marker закриває вікно). Дзеркало Etherisc `getClaim`-звірки.
+
+#### ARCH.46 — Damage-ratio no-data → повне вилучення (full-burn fallback)
+- **P2** · 🤖+👤 · ⚪ · → [`05_05 §3`](05_05_Slashing_and_Risk_Policy)
+- **Стан:** Знахідка (verified F2 + прямий read) — `BlockchainBurningService#calculate_damage_ratio` у термінальній гілці «нема AiInsight-даних І нема `@source_tree`» повертає `1.0` = повне вилучення (100% кластера). Гілка досяжна ЛИШЕ за пройденого positive-A gate (`positive_a_evidence?` — отже tamper підтверджено), але якщо в день tamper'у `AiInsight.daily_health_summary` порожній (AI-pipeline outage / stale insights / TZ-edge) → `critical_count = 0` + `@source_tree = nil` → 100% burn замість пропорційного `critical_count/total_trees`. Data-availability амплифікує severity: легітимний tamper + збіг AI-data-gap = максимальне покарання. Коментар гілки натякає на intent («повне вилучення»), але канон [`05_05 §3`](05_05_Slashing_and_Risk_Policy) цього явно не обґрунтовує. НЕ горить (gated на tamper), рішення потрібне ДО mainnet-слешингу.
+- [ ] 👤 рішення: (а) лишити worst-case-by-design → канонізувати rationale в [`05_05 §3`](05_05_Slashing_and_Risk_Policy); або (б) додати floor (мін. пропорційна частка / `:frozen` Field-Audit при zero-data замість 100%). Без коду до рішення.
+- [ ] 🤖 після рішення (b): zero-data-гілка → `freeze_for_field_audit!` (дзеркало positive-A-fail) або floored ratio + тест на гілку.
+
+#### ARCH.47 — Kredis oracle lock-collision (mint↔slash) при спільному fallback-ключі
+- **P3** · 🤖+👤 · ⚪ · → [`05_02`](05_02_Proof_of_Growth_Pipeline)
+- **Стан:** Знахідка (verified F1+F2) — lock-ключі мінту й слешу колізять при спільному fallback. `BlockchainMintingService` бере `lock:web3:oracle:#{addr}` (`addr` = `ORACLE_MINTER_PRIVATE_KEY`, fallback `ORACLE_PRIVATE_KEY`; expires 120s); `BlockchainBurningService` — той самий патерн з `ORACLE_SLASHER_PRIVATE_KEY` (fallback `ORACLE_PRIVATE_KEY`; 30s). Обидва ключі відсутні → однакова адреса → ОДНАКОВИЙ lock-key → конкурентний mint (120s) блокує slash (`after_timeout: :raise` через 30s → retry/backoff) і навпаки. НЕ deadlock (один Redis-lock, без вкладеності); bounded liveness (slash затримується ≤120s, recover через Sidekiq retry), але race-вікно проти investor-withdrawal у time-sensitive слешингу. Prod із розділеними ключами (E.2) колізії НЕМАЄ — self-resolving провіжном обох ключів ([INF.19] / [S1.1]).
+- [ ] 👤 deploy-чеклист (вже в обсязі [INF.19]/[S1.1]): `ORACLE_MINTER_PRIVATE_KEY` ≠ `ORACLE_SLASHER_PRIVATE_KEY` перед prod; опц. boot-guard fail-fast при відсутності одного під `WEB3_STRICT_MODE`.
 
 #### ARCH.13 — EigenLayer AVS як дешевша L1-anchor альтернатива
 - **P3** · 🤖 · 🌿 · → `05_04`
