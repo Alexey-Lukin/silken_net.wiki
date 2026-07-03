@@ -799,37 +799,21 @@ Device Memory → Option Bytes → Read Out Protection → RDP: Level 1 (або 
 >
 > Тут (03_05) лишаються крипто-режими (§1–§2), джерело ключа при старті + RDP (§3.1–§3.3), SE050 (§3.7), ротація ключа (§3.8), генерація IV (§4) та аудит/PQC (§6–§10).
 
-### 3.5 Режим Транспортування — Shipping Mode (Геркон / Reed Switch)
+### 3.5 Режим Транспортування — Shipping Mode (✂️ не потрібен — SEC.4 RESOLVED 2026-07-03)
 
-**Проблема:** Між заводом та лісом Солдат лежить у коробці тижнями. Якщо він прокинеться від вібрації під час перевезення — марно витратить енергію іоністора (якого може не вистачити для першого TX).
+**Рішення [SEC.4]:** shipping-mode-компонента у BOM Солдата **немає** — питання «чи потрібен взагалі» (воно передувало вибору pull-tab vs геркон) вирішено фізикою проти компонента:
 
-**Рішення — Shipping Mode на основі геркону (магнітного датчика):**
+1. **У коробці нема джерела** (zero-grid EBFC) — захищати можна лише factory-заряд supercap.
+2. **Factory-заряд не переживає логістику незалежно від вимикача:** власний витік EDLC 1–2 µА ([`02_03 §12.1`](02_03_BQ25570_MPPT_Nano_Power)) з'їдає робоче вікно 5.5→3.4 В (≈1 Кл) за ~6–8 діб; вимикач відрізає лише MCU-споживання того самого порядку → максимум подвоює вікно. Преміса «лежить у коробці тижнями» мертва обабіч вимикача.
+3. **Cold-start з 0 В — штатний дизайн-шлях, не аварія:** EBFC ≥500 мВ > 330 мВ порогу BQ25570 ([`02_03 §1`](02_03_BQ25570_MPPT_Nano_Power)); ризик R_int-осциляції має власну драбину мітигацій (HW.13, [`02_03 §1.5`](02_03_BQ25570_MPPT_Nano_Power)), якої shipping-mode не торкається.
+4. Стара преміса «прокинеться від вібрації у коробці» — stale: wake-джерело = RTC WUT + Vcap-енергогейт ([`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)), вібраційного wake не існує.
+5. **Ціна для 20–25-річного вузла ненульова:** зайвий послідовний елемент power-path; pull-tab до того ж проколює герметизацію (potting — [`02_02 §3.4`](02_02_Blind_Mate_Pogo_Pin_Interface)).
 
-```
-[Коробка]  Магніт прикріплений до корпусу → STM32 фізично відключений від живлення
-                         ↓
-[Монтажник у лісі]  Забиває анкер → Сканує QR-код → Знімає магніт
-                         ↓
-[Перший вдих] Солдат стартує main.c → реєструється на сервері → ліс "прокидається"
-```
+**«Перший вдих» (наратив/UX)** живе краще без транспорт-компонента: якщо pilot захоче same-day перший TX — підзарядка в день інсталяції через наявний pogo-інтерфейс ([`02_02`](02_02_Blind_Mate_Pogo_Pin_Interface)): інструмент монтажника подає «сильне дерево» на штатні піни, BQ25570 сам заряджає VSTOR за хвилини. Нуль BOM, працює за будь-якої тривалості логістики.
 
-**Апаратна реалізація:**
-- Компонент: **геркон (reed switch)** — копійчаний магнітний датчик (нормально-розімкнений або нормально-замкнений)
-- Підключення: між лінією живлення (`VBAT`) та MCU через P-MOSFET або між GND та `ENABLE` піном DC-DC конвертора
-- Логіка: поки магніт **притиснутий** → ланцюг розімкнений → живлення відсутнє → нульове споживання
-- Зрив магніту → контакти замикаються → MCU отримує живлення → `main()` стартує
+**Decision-record (на випадок reopen):** дефолтом був би **pull-tab** (one-shot, не спуфиться магнітом, дешевший); геркон (Hamlin 59140-1-T-00-A + N52 ∅6×3 мм) — **лише** з latching first-boot: геркон гейтить тільки перший boot, далі софт латчить power-on (set-and-hold GPIO/load-switch) і ігнорує геркон, інакше **magnet-DoS** — зловмисник сильним магнітом глушить security-сенсор (реальний вектор проти anti-illegal-logging вузла). Latching-патерн «one-shot arm замість continuous power-cut» — reusable інсайт для будь-якого магнітного інтерфейсу на security-пристрої.
 
-**Переваги:**
-- Нульове споживання під час транспортування (фізичний розрив кола)
-- Простота: 1 компонент, ~$0.05/шт, без програмного коду
-- Маркетингова цінність: "The node takes its first breath the moment the anchor enters the tree"
-
-**⚠️ Ризик і дизайн-вимога [SEC.4]:**
-- **Magnet-DoS на security-сенсорі:** геркон, що **безперервно** розриває живлення, можна повторно тригернути в полі — зловмисник (напр. лісоруб) із сильним магнітом вимикає сусідній вузол. Для анти-illegal-logging сенсора це реальний вектор глушіння.
-- **Фікс — latching first-boot:** геркон гейтить лише **перший** boot; далі софт латчить power-on (set-and-hold через GPIO/load-switch) і **ігнорує** подальший стан геркону → польовий магніт уже не вимкне вузол. Переносить shipping-mode з «continuous power-cut» у «one-shot arm».
-- **Спершу — чи потрібен shipping-mode взагалі (це питання передує вибору pull-tab vs геркон):** Солдат живиться від EBFC дерева — у коробці дерева нема, отже й живлення нема. Єдина цінність будь-якого shipping-mode = зберегти factory-заряд supercap до інсталяції (швидший first-breath). Це **anchor-TRL-gated**: поки час cold-start EBFC не виміряний (anchor TRL-3), невідомо, чи економія варта компонента → shipping-mode цілком Ruthless-Prune-кандидат. **Якщо потрібен** — дефолт **pull-tab** (security: не спуфиться магнітом, дешевший, one-shot за природою → домінує над герконом); геркон лише з latching first-boot і якщо потрібен «перший вдих»-наратив. Рішення при BOM-freeze.
-
-**BOM Солдата (лише якщо shipping-mode потрібен — див. вище):** дефолт **pull-tab** (механічний/друкований, без партномера, не спуфиться). Геркон Hamlin 59140-1-T-00-A + N52 ∅6×3 мм — **лише** якщо свідомо обрано «перший вдих»-наратив із latching first-boot (анти-magnet-DoS).
+**Reopen-умови (усі одночасно):** bench показує патологічний EBFC cold-start (R_int > 12 кΩ без мітигацій HW.13) × логістика ≤ тижня (заряд частково доживає) × pilot вимагає same-day TX — і навіть тоді перший кандидат = pogo-підзарядка вище, не транспорт-вимикач.
 
 ---
 
@@ -899,9 +883,9 @@ STM32_Programmer_CLI -c port=SWD -ob RDP=0xCC
 
 ---
 
-### 3.7 Secure Element — NXP EdgeLock SE050 (ARCH.42 + SEC.6 + true-DePIN)
+### 3.7 Secure Element — NXP EdgeLock SE05x, baseline SE051C2 (ARCH.42 + SEC.6 + true-DePIN)
 
-**Cross-ref:** [`00_07` — SEC.6](00_07_Action_Plan_Tracker), [`00_07` — ARCH.42](00_07_Action_Plan_Tracker), [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker) — **SE = SE050 (RESOLVED 2026-06-07)**, §3.2 «Secure Element після ARCH.42».
+**Cross-ref:** [`00_07` — SEC.6](00_07_Action_Plan_Tracker), [`00_07` — ARCH.42](00_07_Action_Plan_Tracker), [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker) — **SE = SE05x (SEC.6 RESOLVED 2026-06-07; baseline SE051C2 — founder 2026-07-02)**, §3.2 «Secure Element після ARCH.42».
 
 > ✅ **SE = NXP EdgeLock SE050 (SEC.6 RESOLVED 2026-06-07; supersedes the 2026-05-23 ATECC608B pick):** коли SilkenNet зобов'язався дати деревам **власний криптографічний голос** (true-DePIN: дерево підписує свої дані ключем, що не покидає кремній і якого не підробить навіть оператор), SE-частина мусила вміти **non-extractable Ed25519** (крива peaq/Solana). **ATECC608B (P-256 only) цього не вміє** → SE = **SE050** (Ed25519/EdDSA + AES-128/256 + monotonic counters + secure storage — суперсет ATECC). Trust-напрям + ladder — у SEC.6 ADR нижче.
 >
@@ -1033,7 +1017,15 @@ atca_status_t status = atcab_aes_encrypt(
 
 **FW.2-CCM зміщує дефолт ще далі в бік provisioning-only:** trade-off вище зважено в ECB-рамці (`atcab_aes_encrypt`, ~1.5 мс/блок). FW.2 переводить inline-шлях на **AES-128-CCM** (`CRYP_AES_CCM`) — режим, для якого radio-AES SoC і створений (один inline-прохід, апаратний). Ганяти кожен CCM-кадр через I²C у SE per-packet — **важче** за ECB-число вище (CCM = encrypt + CBC-MAC, два проходи + nonce/MIC-менеджмент через шину). **Datasheet-verify 2026-07-02 радикалізує це до факту: SE050 ВЗАГАЛІ НЕ МАЄ CCM/GCM on-chip** (DS Rev 3.3 Table 2 «AES Modes: CBC, ECB, CTR») — per-packet FW.2-CCM через SE050 = не «повільніший виклик», а **композиція кількох APDU** (CTR-encrypt + CMAC) власноруч. Тобто прихід CCM не просто лишає built-in AES ідіоматичним, а **підсилює** provisioning-only-дефолт уже не смаком, а апаратним фактом; per-packet SE лишається опцією лише для urban/high-value threat-model (і там чесніше дивитись на **SE051** — applet 7.x має CCM/GCM on-chip).
 
-**Статус:** SEC.6 (чи заводити SE + який) → **RESOLVED 2026-06-07: SE = SE050, soft-freeze + true-DePIN ladder (ADR угорі §3.7)**. SEC.14 (роль *per-packet* vs *provisioning-only*) лишається **відкритим** — обидва шляхи сумісні з ARCH.42 (AES-128 — тепер вибір, не SE-constraint: SE050 вміє 128/256); вибір при bench eval, з **явним** вибором осі. Cross-ref [`00_07` — SEC.6](00_07_Action_Plan_Tracker), [`00_07` — SEC.14](00_07_Action_Plan_Tracker), [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker).
+**Статус:** SEC.6 (чи заводити SE + який) → **RESOLVED 2026-06-07: SE = SE05x, soft-freeze + true-DePIN ladder (ADR угорі §3.7; baseline SE051C2 — callout 2026-07-02)**. SEC.14 (роль *per-packet* vs *provisioning-only*) → **RESOLVED 2026-07-03 (founder): provisioning-only = design-default** для forest-baseline. Вирішальні осі — СЕ-агностичні (тримаються і з CCM-on-chip SE051, коли APDU-композиційний аргумент розчинився):
+
+1. **Load-switch-інверсія** (Power impact вище): per-packet = cold-boot SE щоциклу, а cold-boot заряд датащитом **не специфікований** — незв'язаний невідомий на найтугішому бюджеті системи; provisioning-only тримає SE знеструмленим у steady-state.
+2. **FW.17-ратчет** рахує K_{v+1} на MCU (§3.8 freeze-contract, golden-KAT обабіч) → session-ключ **MCU-резидентний за дизайном**; per-packet вимагав би переносити ратчет у SE05x або ключ однаково транзитить I²C.
+3. **Двоключова модель FW.2 (в)** (§3.1) уже обмежила blast-radius: KEYL per-device HKDF → злам 1 вузла ≠ мережа.
+4. **Латентність/ідіом:** inline radio-AES ~10 µs vs мс-клас T1oI2C APDU-раунд (MCU awake увесь раунд) на вузлі, що спить 99%+ часу.
+5. **L2-форма:** SE = орган **ідентичності** (рідкісні Ed25519-підписи: тижневий Merkle-корінь, provisioning, атестація), CRYP = орган потокової симетрики.
+
+**Наслідки рішення:** KEYL лишається у Protected Flash в **обох** фабричних гілках ([`03_06 §1`](03_06_Factory_Flashing_and_Key_Provisioning) — Гілка B стає «Гілка A + identity-chip»; graceful degradation: мертвий SE ≠ мертва телеметрія); SE Slot 0 (AES) = **reserved**, populate лише в задокументованому **urban/high-value варіанті** (per-packet; з SE051-baseline CCM on-chip він нативний); ARCH.42-формула «AES-128-ключ у Slot 0» щодо LoRa session-ключа **superseded** цим рішенням (сам вибір AES-128 — стоїть). Eval-residual звузився з «обрати роль» до **silicon-confirm** чисел обраної ролі (cold-boot заряд, T1oI2C латентності) → SE050-MIGRATION. Cross-ref [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker) (SEC.14 — §🗄️ архів).
 
 **Розглянуті SE-чипи (історичне порівняння; SE050 обрано — true-DePIN, ADR угорі §3.7):**
 
@@ -1078,7 +1070,7 @@ atca_status_t status = atcab_aes_encrypt(
   5. STM32 → ATECC608B: write Slot 0 (AES), Slot 1 (ECC), Slot 2 (cert)
   6. STM32 → ATECC608B: LOCK config zone + data zone (irreversible на ASIC рівні)
   7. STM32CubeProgrammer → RDP Level 1 (на самому MCU)
-  8. Final: пакування, shipping mode, лак
+  8. Final: пакування, лак (shipping-mode ✂️ не потрібен — §3.5)
 ```
 
 **Подвійний lock (defense in depth):**
@@ -1090,10 +1082,10 @@ atca_status_t status = atcab_aes_encrypt(
 - [ ] 🤖 SE050 footprint + I²C placement у KiCad floorplan (soft-freeze DNP — ADR угорі §3.7) → [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker)
 - [x] 🤖 (SEC.14) Перефреймувати latency/power → чесний trade-off «per-packet AES vs provisioning-only» — ✅ Виконано (підрозділ вище): енерго-аргумент перевірено = малий, але не вирішальний; справжня вісь = tamper-resistance LoRa-ключа ⟷ latency/ідіом; role-split альтернатива подана
 - [x] 🤖 (SEC.14, 2026-06-12) Cross-check проти Сценарію C ([`02_03 §9.6`](02_03_BQ25570_MPPT_Nano_Power)) — точні %: active ≈0.3% TX / ≈0.2% циклу / ≈3% годинного запасу (підтверджує «малий»); **знахідка-інверсія**: always-on sleep 150 нА ≈ 3.6 мДж/год > запас Сценарію C → **load-switch гейт SE обов'язковий** (Power impact вище; стосується обох ролей)
-- [ ] 👤/🤖 (SEC.14) Обрати роль SE — per-packet SE050 AES (Варіант B) vs built-in AES + SE050 provisioning-only — за віссю trade-off вище, при bench eval + BOM freeze (не за замовчуванням)
+- [x] 👤 (SEC.14) Роль SE обрано — ✅ RESOLVED 2026-07-03: **provisioning-only** design-default (Статус вище); eval-residual = silicon-confirm чисел → [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker)
 - [x] 🤖 Update 03_06 §1 Factory Flashing pipeline з SE-варіантом — ✅ Виконано: 03_06 §1 розділено на Гілку A (Protected Flash, TRL 6/7) та Гілку B (ATECC608B/STSAFE-A110, mass production > 10k); додано двошаровий defense-in-depth (data zone lock + RDP), latency/power/cost impact, criteria для вибору гілки, та irreversibility note (B → A неможливо)
 - [ ] 🤖 Інтеграція з Backend `Provisioning::HardwareKeyService` (генерація ECC keypair + cert)
-- [ ] 🤖 Firmware HAL: drop-in replacement `Crypto_AES_Encrypt_Block()` що внутрішньо викликає SE050 або HAL_CRYP залежно від `#define USE_SECURE_ELEMENT` (gated SEC.14 role + eval-kit)
+- [ ] 🤖 (лише якщо колись обрано urban/high-value варіант) drop-in `Crypto_AES_Encrypt_Block()` SE-шлях за `#define USE_SECURE_ELEMENT` — **N/A для forest-baseline** (SEC.14 provisioning-only: LoRa AES = HAL_CRYP завжди)
 - [ ] 👤 Замовити eval-пару: **SE051-кіт** (звірити офіційний OM-SE051ARD; fallback = Mikroe SE051 Plug&Trust Click) + **OM-SE050ARD-E** companion для порівняльного bench (**НЕ** -F — FIPS-режим без Ed25519) — baseline-рішення й обґрунтування в datasheet-verify таблиці вище → [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker)
 - [ ] 👤 Прийняти final BOM рішення перед першим mass production batch (>1000 unit)
 
@@ -1326,7 +1318,7 @@ HAL_CRYP_Init(&hcryp);
 | **CoAP batch origin + integrity** | 🟡 **L1 QATT shipped** (2026-06-07) | Ed25519 batch-підпис Королеви (§2.2): закриває CBC-malleability/injection + anti-replay у nonce-вікні; legacy L0 без підпису ще приймається (fleet-перехід); 👤 bench: EDSK на кремнії. Ladder → [`05_02`](05_02_Proof_of_Growth_Pipeline) |
 | **RDP Protection** | 🟡 OPEN | Level 0 (розробка). Level 1/2 — фінальний крок Factory Flashing (розділ 3.3). Pre-flight checklist та незворотна процедура задокументовані у §3.6 🤖 |
 | **Factory Flashing Pipeline** | 🟡 PARTIAL (SEC.3) | ✅ Архітектура (03_06 §1) + HKDF (03_06 §2) + Operations Security threat model + tool implementation + master-key DI + one-pass UID→DID (FW.54: `TreeResolver` + wrong-board guard) (03_06 §5 — `app/services/factory_flashing/*`, `lib/tasks/factory.rake`, RSpec-покрито, dry-run default). Residuals → [`00_07`](00_07_Action_Plan_Tracker) SEC.3 (bench SWD + `-r32`-формат · Bitwarden live · ATCA I²C) |
-| **Shipping Mode (Геркон)** | 🟡 OPEN | Концепт визначено (розділ 3.5); компонент не доданий до BOM |
+| **Shipping Mode (Геркон)** | ✂️ PRUNED | Не потрібен (SEC.4 RESOLVED 2026-07-03) — фізика проти компонента; decision-record + reopen-умови → розділ 3.5 |
 | **Secure Element (SE050)** | ✅ SEC.6 RESOLVED (true-DePIN) | §3.7 ADR — SE = **SE050** (Ed25519 on-chip keygen; реверс ATECC), soft-freeze DNP, populate post-FW.2; slot-map §3.7. Residuals → [`00_07` — SE050-MIGRATION](00_07_Action_Plan_Tracker) |
 | **Key Rotation** | 🟡 host-готово | Hash-Ratchet freeze-contract §3.8 (backward secrecy, ключ не летить ефіром); активація CCM-gated — `[FW.17]` |
 | **HRNG Fallback** | ✅ Harden (2026-05-29) | `coap_fallback_iv_word` (pure, `coap_iv.h`) — унікальність across device/reboot/flush; §4.2 |
