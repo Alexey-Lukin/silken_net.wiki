@@ -9,7 +9,7 @@
 ## ✅ Статус
 
 - **Поточний TRL:** TRL 8 — System Qualified / Mainnet Ready.
-- **Обґрунтування:** Всі заглушки (dClimate, Puro.earth) замінено на бойові Web3/HTTP інтеграції. Бізнес-логіка пройшла параноїдальний AI-аудит: повністю усунуто пастки `Network-in-Transaction`, витоки пам'яті (OOM) та ризики подвійної витрати (Double-Spend). Воркери fault-tolerant; money-path idempotency **шарова** — status guards / pessimistic lock (concurrent) + [ARCH.45] durable intent-marker + in-flight guard на on-chain↔DB crash-window (§4 / §10 / §11). **Примітка:** Chainlink dispatch має dev/test stub-режим (ENV-gated: при відсутності `CHAINLINK_FUNCTIONS_ROUTER` генерується локальний request ID); production вимагає `CHAINLINK_FUNCTIONS_ROUTER` та `CHAINLINK_SUBSCRIPTION_ID`.
+- **Обґрунтування:** Всі заглушки (dClimate, Puro.earth) замінено на бойові Web3/HTTP інтеграції. Бізнес-логіка пройшла параноїдальний AI-аудит: повністю усунуто пастки `Network-in-Transaction`, витоки пам'яті (OOM) та ризики подвійної витрати (Double-Spend). Воркери fault-tolerant; money-path idempotency **шарова** — status guards / pessimistic lock (concurrent) + [ARCH.45] durable intent-marker + in-flight guard на on-chain↔DB crash-window (§4 / §10 / §11). **Примітка:** Chainlink dispatch демоутнуто до local correlation-marker **[ARCH.53]** — on-chain `sendRequest` вилучено (DON-callback unwired; LINK-cost без відповіді); мінт іде PATH 2 tokenomics, callback-endpoint live для майбутнього PATH 1.
 - **Відкрите:** Drift Register моніторинг (§13b); Planned-сервіси (Forester Guild, Cross-Registry, Federated Learning) → [`00_07`](00_07_Action_Plan_Tracker).
 
 ---
@@ -26,7 +26,7 @@
 ### Конвенція впорядкування розділів
 
 1. **Spine** (§1–§9): Service Objects, згруповані за **доменом відповідальності** (Telemetry → AI/Analytics → Polygon → Verification → Contracts → Emergency → Hardware/Security → Finance Oracles). Усередині домену — за порядком виконання у Proof-of-Growth pipeline (раніше зустрічається у потоці → раніше у документі).
-2. **Multi-chain rails** (§10): сервіси для не-Polygon мереж (Solana, Celo, Ethereum L1, Filecoin, Streamr, The Graph, dClimate, Toucan, Klima, Hadron) — окремою секцією, бо вони побудовані по тому ж API-патерну (`Web3::RpcConnectionPool` + `Eth::Contract` / `Web3::HttpClient`).
+2. **Multi-chain rails** (§10): сервіси для не-Polygon мереж (Solana, Celo, Ethereum L1, Filecoin, Streamr, The Graph, dClimate, Klima, Hadron) — окремою секцією, бо вони побудовані по тому ж API-патерну (`Web3::RpcConnectionPool` + `Eth::Contract` / `Web3::HttpClient`).
 3. **Lore-layer** (§10b): Codex-сервіси — окремий шар, не на критичному шляху телеметрії.
 4. **Workers Registry** (§11): з групуванням за **чергами Sidekiq** у строгому порядку дренування (uplink → … → low), а не за доменом. Це навмисне — спрощує діагностику hot path.
 5. **Call Chains, External Deps, Planned, Math/Security** (§12–кінець): horizontal cross-cuts і RFC-секції.
@@ -47,7 +47,7 @@
 - [7. Домен: Надзвичайне Реагування (Emergency Response)](#-7-домен-надзвичайне-реагування-emergency-response) — `EmergencyResponseService`
 - [8. Домен: Апаратне Забезпечення та Безпека (Hardware, IoT & Security)](#-8-домен-апаратне-забезпечення-та-безпека-hardware-iot--security) — HardwareKey, OTA HMAC, OtaPackager, **WeakKeyDetector**, **Web3NetworkGuard**
 - [9. Домен: Фінансові Оракули (Finance Oracles)](#-9-домен-фінансові-оракули-finance-oracles) — `PriceOracleService`
-- [10. Домен: Мультичейн — Паралельні Рейки (Multi-chain)](#-10-домен-мультичейн--паралельні-рейки-multi-chain) — Solana, Celo, Klima, Hadron, Ethereum L1, Filecoin, Streamr, The Graph, dClimate, Toucan, Treasury
+- [10. Домен: Мультичейн — Паралельні Рейки (Multi-chain)](#-10-домен-мультичейн--паралельні-рейки-multi-chain) — Solana, Celo, Klima, Hadron, Ethereum L1, Filecoin, Streamr, The Graph, dClimate, Treasury
 - [10b. Codex (Lore Layer) Сервіси](#-10b-codex-lore-layer-сервіси)
 - [11. Реєстр Воркерів (Workers Registry)](#-11-реєстр-воркерів-workers-registry) — групування за чергами
 - [12. Карта Ланцюгів Викликів (Call Chains)](#-12-карта-ланцюгів-викликів-call-chains)
@@ -102,7 +102,7 @@
 |---|---|
 | **Файл** | `app/services/alert_dispatch_service.rb` |
 | **Вхід** | `TelemetryLog` (через `.analyze_and_trigger!`) або `Tree` + `message` (через `.create_fraud_alert!`) |
-| **Що робить** | Аналізує телеметрію по 5 напрямках: вандалізм (tamper), пожежа/температура, сейсміка, посуха/атрактор, шкідники. Адаптивні пороги (з кластера/породи дерева). Redis-фільтр тиші (5 хвилин per `tree_id:alert_type`). **[SEC.10]** Per-DID rate limiting для critical alerts: `MAX_ALERTS_PER_DID_PER_WINDOW=5` critical alerts за `DID_RATE_LIMIT_WINDOW=1.minute` — захист від replay/injection атак (forged panic packets). Time-bucketed cache key `"ews_did_rate:#{tree.did}:#{time_bucket}"`, TTL = 2 хвилини. Перевищення → warn log + silent drop. |
+| **Що робить** | Аналізує телеметрію по 6 напрямках: вандалізм (tamper), пожежа (thermal: `temperature_c ≥ fire_limit`), пилка (**[SLASH-1]** acoustic: `bio_status_anomaly?` БЕЗ термального порога → `chainsaw_detected`; до спліту конфлатилось у `fire_detected` → FIRMS бачив «ясне небо» → тавро rejected_fraud на жертві вирубки), сейсміка, посуха/атрактор, шкідники. Термальний сигнал має пріоритет (горіння+пиляння упереміш = спершу пожежна відповідь). Адаптивні пороги (з кластера/породи дерева). Redis-фільтр тиші (5 хвилин per `tree_id:alert_type`). **[SEC.10]** Per-DID rate limiting для critical alerts: `MAX_ALERTS_PER_DID_PER_WINDOW=5` critical alerts за `DID_RATE_LIMIT_WINDOW=1.minute` — захист від replay/injection атак (forged panic packets). Time-bucketed cache key `"ews_did_rate:#{tree.did}:#{time_bucket}"`, TTL = 2 хвилини. Перевищення → warn log + silent drop. |
 | **Зовнішні виклики** | `EmergencyResponseService.call`. `AlertNotificationWorker` більше **не** викликається явно — `EwsAlert.after_create_commit :dispatch_notifications!` ставить job у чергу безпечно після commit транзакції (A-1 Transactional Outbox). |
 | **Вихід** | Створює `EwsAlert`. Інвалідує `oracle_expected_yield_24h` кеш при critical severity. Повертає `nil` (всі дії через side effects). |
 
@@ -341,8 +341,8 @@ peaq_node_url: "https://peaq-node.example.com"
 |---|---|
 | **Файл** | `app/services/chainlink/oracle_dispatch_service.rb` |
 | **Вхід** | `telemetry_log` (TelemetryLog AR instance) |
-| **Що робить** | Відправляє верифіковану телеметрію до Chainlink Functions DON. Guard clause: `verified_by_iotex? == true`. Payload: `peaq_did`, `lorenz_state` (σ,ρ,β,z), `zk_proof_ref`, `tree_did`, `created_at` (partition key). **[BLOCKER-09 / S6.15 ✅]** ABI делегований у `Web3::ChainlinkRouterVersion` registry (`app/services/web3/chainlink_router_version.rb`) — `VERSION_ORDER = [:v1]`, кожна версія тримає `:abi`, canonical `:signature` та pre-computed keccak256 `:selector` (v1 = `sendRequest(uint64,bytes,uint16,uint32,bytes32)` → `0x461d2762`). Перед on-chain dispatch виконується `pick_router_version`: (a) читає `CHAINLINK_ROUTER_VERSION` ENV (default `:v1`); (b) `eth_getCode(router_address)` + `selector_present_in_code?` — якщо активний selector відсутній у байт-коді Router'а, пробує `fallback_for(version)` (одна крок назад); (c) raises `DispatchError` якщо ні активна, ні fallback версія не підтверджена; (d) `CHAINLINK_ROUTER_BYTECODE_CHECK=false` вимикає probe для staging/RPC без `eth_getCode`. **Процес upgrade ABI:** додати новий запис у `REGISTRY` (наприклад `:v2`), додати `:v2` у `VERSION_ORDER` (наприкінці — chronological order), пере-обчислити selector через `Eth::Util.keccak256(canonical_signature)`, потім перемкнути `CHAINLINK_ROUTER_VERSION=v2` у Kamal/Akash env coordinated з deploy нового Router'а — попередня версія залишається як автоматичний fallback. **[BLOCKER-04]** `WEB3_STRICT_MODE=true` → raises `DispatchError` при відсутності credentials замість stub mode. **[ARCH.49]** on-chain `transact` обгорнуто у спільний `Kredis.lock("lock:web3:oracle:#{addr}")` (nonce-serialization base-EOA; гарячий per-uplink шлях; `LockTimeout` re-raise перед `StandardError` → не мапиться у `DispatchError`). |
-| **Зовнішні виклики** | Polygon RPC → `FunctionsRouter.sendRequest` |
+| **Що робить** | **⚪ Demoted [ARCH.53]:** генерує local correlation-marker `chainlink-req-<hex>` + `oracle_status: "dispatched"` — БЕЗ RPC. Guard clause: `verified_by_iotex? == true`. On-chain `sendRequest` вилучено (DON-нога unwired — нема Functions JS-source / consumer / relayer; повертався tx_hash, а callback-lookup ключить requestId → не збіглись би; кожен запит = LINK-cost без відповіді). Маркер = dedup-ключ Solana [ARCH.51] + idempotency-guard dispatch/callback-шляхів; демоут-інваріант (жодного `Web3::RpcConnectionPool`) закріплено спеком. Вилучена on-chain машинерія (S6.15 `Web3::ChainlinkRouterVersion` ABI-registry + bytecode probe · BLOCKER-04/09 strict-raise + Router-параметри · ARCH.49 nonce-lock цього шляху) воскресає з git при замиканні PATH 1. |
+| **Зовнішні виклики** | — (local-only) |
 | **Вихід** | `request_id` (String). Оновлює `TelemetryLog.chainlink_request_id`, `oracle_status = "dispatched"`. |
 
 ### `Ed25519Crypto::SigningService`
@@ -668,15 +668,7 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 | **Зовнішні виклики** | `Web3::HttpClient.get` → dClimate FIRMS API (`DCLIMATE_BASE_URL`). `InsurancePayoutWorker.perform_async` або `BurnCarbonTokensWorker.perform_async`. |
 | **Вихід** | `nil`. Side effects: оновлює `alert.satellite_status` та `alert.dclimate_ref`, тригерує воркери. |
 
-### `Toucan::BridgeService`
-
-| | |
-|---|---|
-| **Файл** | `app/services/toucan/bridge_service.rb` |
-| **Вхід** | `blockchain_transaction_id` (Integer), `created_at_iso` (String, ISO 8601, опціонально) |
-| **Що робить** | SCC → TCO2 bridge через Toucan Protocol на Polygon. `deposit(scc_address, amount_wei)` на ToucanCarbonBridge контракті. Використовує `BlockchainTransaction.find_with_partition_pruning` для partition-aware lookup. |
-| **Зовнішні виклики** | Polygon RPC → `ToucanCarbonBridge.deposit` |
-| **Вихід** | `tx_hash` (String). |
+> **[E.66] Toucan-prune:** `Toucan::BridgeService` + `ToucanBridgeWorker` + `Wallet#lock_for_toucan_bridge!`/`finalize_spend!`/`toucan_bridged_balance` видалено — flow був DEAD (0 enqueue-callerів), failure-path мав money-integrity діру (без `sidekiq_retries_exhausted`, несиметричний rollback, in-flight `locked > balance` вікно). SCC→TCO2 expansion воскресає з git при E.20-go — тоді ж обов'язкові симетричний rollback + інваріант `locked ≤ balance` (гейт зафіксовано в git-історії E.66).
 
 ---
 
@@ -1248,7 +1240,7 @@ Three lore-aware operations now call `Codex::DiscoveryProbeWorker.perform_async`
 |----------|----------|
 | **Черга** | `web3_critical` |
 | **Retry** | 10, unique_for: 10 хвилин |
-| **Тригер** | `BlockchainMintingService`, `BlockchainBurningService`, `InsurancePayoutWorker`, `ToucanBridgeWorker` |
+| **Тригер** | `BlockchainMintingService`, `BlockchainBurningService`, `InsurancePayoutWorker` |
 | **Вхід** | `tx_hash` (String) |
 | **Сервіси** | — |
 | **Side Effects** | `eth_get_transaction_receipt` (Polygon RPC). При `0x1`: `tx.confirm!`. При revert: `tx.fail!`. Retry при pending (ще в мемпулі). **[MEMPOOL LIMBO GUARD]** `sidekiq_retries_exhausted` handler: при вичерпанні всіх 10 ретраїв (~15-20 хвилин поллінгу) делегує до `MintingRollbackService.call(transactions: BlockchainTransaction.where(tx_hash:, status: :sent))`. Запобігає зависанню транзакцій у статусі `:sent` з замороженим `locked_balance` після потрапляння job у Sidekiq Dead queue. |
@@ -1289,17 +1281,6 @@ Three lore-aware operations now call `Codex::DiscoveryProbeWorker.perform_async`
 | **Вхід** | `telemetry_log_id`, `created_at_iso` |
 | **Сервіси** | `Chainlink::OracleDispatchService.new(log).dispatch!` |
 | **Side Effects** | `log.update!(chainlink_request_id:, oracle_status: "dispatched")`. |
-
-#### `ToucanBridgeWorker`
-
-| Параметр | Значення |
-|----------|----------|
-| **Черга** | `web3_critical` |
-| **Retry** | 5 |
-| **Тригер** | Ручний запуск при bridging request |
-| **Вхід** | `blockchain_transaction_id` (Integer), `created_at_iso` (String, ISO 8601, опціонально) |
-| **Сервіси** | `find_blockchain_tx_with_pruning(blockchain_transaction_id, created_at_iso)`, `Toucan::BridgeService.call(blockchain_transaction_id, created_at_iso)` |
-| **Side Effects** | `tx.mark_as_sent!`. `wallet.locked_balance -= locked_points`, `wallet.toucan_bridged_balance += locked_points`. `BlockchainConfirmationWorker.perform_in(30.seconds, ...)`. |
 
 ---
 
@@ -1609,14 +1590,6 @@ EwsAlert (fire_detected)
               └─→ clear_sky_no_fire → BurnCarbonTokensWorker [critical] (fraud slashing)
 ```
 
-### 🌉 Toucan Bridge Ланцюг
-
-```
-API request → ToucanBridgeWorker [web3_critical]
-  └─→ Toucan::BridgeService (SCC → TCO2)
-        └─→ BlockchainConfirmationWorker [web3_critical]
-```
-
 ### 📦 Audit + Filecoin Ланцюг
 
 ```
@@ -1633,13 +1606,13 @@ Financial action
 
 | Сервіс | Мережа/Протокол | ENV / Credential | Воркер/Сервіс |
 |--------|----------------|-------------------|---------------|
-| **Polygon RPC** (Alchemy) | EVM JSON-RPC | `ALCHEMY_POLYGON_RPC_URL` | BlockchainMintingService, BlockchainBurningService, ChainAuditService, ChainlinkDispatchService, KlimaDao, ToucanBridgeService, PriceOracleService |
+| **Polygon RPC** (Alchemy) | EVM JSON-RPC | `ALCHEMY_POLYGON_RPC_URL` | BlockchainMintingService, BlockchainBurningService, ChainAuditService, KlimaDao, PriceOracleService |
 | **Ethereum L1 RPC** | EVM JSON-RPC | `ALCHEMY_ETHEREUM_RPC_URL` | StateAnchorService |
 | **Solana RPC** | JSON-RPC 2.0 | `SOLANA_RPC_URL`, `SOLANA_WALLET_KEYPAIR` (mandatory), `SOLANA_FEE_PAYER_PUBKEY`, `SOLANA_FEE_PAYER_TOKEN_ACCOUNT`, `SOLANA_USDC_MINT_ADDRESS` | Solana::MintingService |
 | **Celo RPC** | EVM JSON-RPC | `CELO_RPC_URL` (primary) + опц. `CELO_RPC_URL_FALLBACK_1`, `CELO_RPC_URL_FALLBACK_2` (E.49 cascade через `Web3::ResilientClient`) | Celo::CommunityRewardService, MintingRollbackService |
 | **IoTeX W3bstream** | HTTPS REST | `iotex_w3bstream_url`, `iotex_api_key` | Iotex::W3bstreamVerificationService |
 | **peaq Network** | HTTPS REST | `peaq_node_url`, `peaq_signing_key` | Peaq::DidRegistryService |
-| **Chainlink Functions** | On-chain (Polygon) | `CHAINLINK_FUNCTIONS_ROUTER`, `CHAINLINK_SUBSCRIPTION_ID` | Chainlink::OracleDispatchService |
+| **Chainlink callback** | Webhook (HMAC-SHA256) | `CHAINLINK_HMAC_SECRET` (dispatch-секрети вилучено — ARCH.53) | Api::V1::OracleCallbacksController |
 | **dClimate API** | HTTPS REST | `DCLIMATE_BASE_URL` (default: `https://api.dclimate.net`), `DCLIMATE_FIRMS_DATASET` (default: `firms_nrt_global-area_v2`), `Rails.credentials.dclimate.api_key` (Bearer) | Dclimate::VerificationService |
 | **Streamr Network** | HTTPS REST | `streamr_stream_id`, `streamr_api_key` | Streamr::BroadcasterService |
 | **Filecoin/IPFS** (Pinata) | HTTPS REST | `filecoin_api_key` / `FILECOIN_PINNING_API_URL` | Filecoin::ArchiveService, VerificationService |
@@ -1648,7 +1621,6 @@ Financial action
 | **Etherisc DIP** | On-chain (Polygon) | `ETHERISC_DIP_CONTRACT_ADDRESS` | Etherisc::ClaimService |
 | **Puro.earth D-MRV Registry** | On-chain (Polygon) + HTTPS REST | `PURO_EARTH_REGISTRY_CONTRACT_ADDRESS`, `ORACLE_PRIVATE_KEY` (on-chain); `PURO_EARTH_API_URL` (default: `https://api.puro.earth`), `Rails.credentials.puro_earth.api_key` або `PURO_EARTH_API_KEY` (REST) | PuroEarth::PassportService, PuroEarth::RegistryApiService |
 | **KlimaDAO** | On-chain (Polygon) | `KLIMA_RETIREMENT_CONTRACT` | KlimaDao::RetirementService |
-| **Toucan Protocol** | On-chain (Polygon) | `TOUCAN_BRIDGE_CONTRACT_ADDRESS` | Toucan::BridgeService |
 | **Uniswap V3 Quoter** | On-chain (Polygon) | `POLYGON_RPC_URL` | PriceOracleService |
 | **CoAP Gateway** | CoAP/UDP | `gateway.ip_address` (dynamic) | ActuatorCommandWorker, OtaTransmissionWorker |
 
@@ -1886,7 +1858,7 @@ end
 
 **Економічна модель A→B.** Сьогодні (**Модель A**) `Forester` = `User` у складі investor-`Organization` (вертикальна інтеграція) → org інтерналізує ризик власного оператора. Operator-bond вимагає **Моделі B**: `Forester` як first-class економічний актор (власний bond/reputation, привʼязаний до кластера, який доглядає — operator↔cluster assignment, якого зараз НЕМАЄ). Тож economic-шар будується РАЗОМ з guild-маркетплейсом (E.20), greenfield, не ретрофітом.
 
-**Фаза 1 (✅ landed, Модель A і B) — Positive-A-Guard.** `BlockchainBurningService` перед `slash()` → `Slashing::CauseEvidence#positive_a?`; немає → `:frozen` + Field-Audit (дзеркало `flag_data_blackout!`), НЕ burn. Один guard на чокпоінті накриває всі 4 тригери. A-сет фази-1 свідомо КОНСЕРВАТИВНИЙ = лише tamper (`EwsAlert vandalism_breach`; **НЕ** `HardwareKey.tamper_detected_at` — колонки не існує; chainsaw зашитий у `fire_detected`, `critical_unmaintained?` заширокий → обидва на 👤 DAO-розширення). Супутнє: `ContractHealthCheckService` повертає verdict (не пре-breach); крон `ClusterHealthCheckWorker` гейтить Celo за verdict; `BurnCarbonTokensWorker` пише «надгробок» лише на `:slashed`; `ContractTerminationService`→`contractual: true`. Деталі — [`05_05 §3.2`](05_05_Slashing_and_Risk_Policy).
+**Фаза 1 (✅ landed, Модель A і B) — Positive-A-Guard.** `BlockchainBurningService` перед `slash()` → `Slashing::CauseEvidence#positive_a?`; немає → `:frozen` + Field-Audit (дзеркало `flag_data_blackout!`), НЕ burn. Один guard на чокпоінті накриває всі 4 тригери. A-сет фази-1 свідомо КОНСЕРВАТИВНИЙ = лише tamper (`EwsAlert vandalism_breach`; **НЕ** `HardwareKey.tamper_detected_at` — колонки не існує; **[SLASH-1]** chainsaw тепер РОЗРІЗНИМИЙ окремим `chainsaw_detected`, але в A-сет НЕ входить до field-validation TinyML — клас synthetic placeholder [`03_03 §4.2`](03_03_TinyML_Acoustic_Inference); `critical_unmaintained?` заширокий → обидва на 👤 DAO-розширення). Супутнє: `ContractHealthCheckService` повертає verdict (не пре-breach); крон `ClusterHealthCheckWorker` гейтить Celo за verdict; `BurnCarbonTokensWorker` пише «надгробок» лише на `:slashed`; `ContractTerminationService`→`contractual: true`. Деталі — [`05_05 §3.2`](05_05_Slashing_and_Risk_Policy).
 
 **Фаза 2 (з guild-маркетплейсом) — нові моделі (дзеркало наявних патернів):**
 
