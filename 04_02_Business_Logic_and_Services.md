@@ -208,7 +208,7 @@
 | **Файл** | `app/services/blockchain_minting_service.rb` |
 | **Інтерфейс** | Два методи: `.call(id: Integer, telemetry_log: nil)` — одиночний мінтинг; `.call_batch(ids: Array<Integer>, telemetry_log: nil)` — пакетний мінтинг |
 | **Вхід** | `.call`: `id` (Integer); `.call_batch`: `ids` (Array\<Integer>); `telemetry_log:` (опціонально, для oracle-driven flow) |
-| **Що робить** | Пакетна емісія SCC/SFC на Polygon через `mint` або `batchMint`. Guard clauses: `verified_by_iotex?`, `oracle_status_fulfilled?` (enum method), `hadron_kyc_status == "approved"`. **[BLOCKER-11 / S6.12]** Guards `verified_by_iotex?` + `oracle_status_fulfilled?` активні **лише** при `telemetry_log:` (oracle-driven flow Path 1). У tokenomics-flow Path 2 (`TokenomicsEvaluatorWorker → EvaluateTreeBatchWorker → wallet.lock_and_mint! → process_batch → call_batch(ids)` без `telemetry_log:`) ці перевірки **свідомо пропускаються** — `growth_points` вже зараховані через `Wallet#credit!` після AES-256-CBC decrypt + `valid_sensor_data?` у `TelemetryUnpackerService` (per-packet integrity perimeter). `hadron_kyc_status == "approved"` — **єдиний обов'язковий guard для всіх шляхів** (security perimeter проти non-compliant wallets). При `hadron_kyc_status != "approved"` — raise `Compliance Breach` без виклику `transact`; transaction залишається `:pending`, `locked_points` не звільняються (потребують admin-розблокування або повторної KYC). Spec coverage: `spec/services/blockchain_minting_service_spec.rb` → context "tokenomics flow without telemetry_log [S6.12]". Cross-ref: [05_02 Усі Шляхи до lock_and_mint! [DOC.7]](../docs/05_02_Proof_of_Growth_Pipeline#усі-шляхи-до-walletlock_and_mint-guard-inventory-doc7). Dynamic Tax 2% при carbon_coin + недофінансований страховий пул (→ DAO Treasury). `Kredis.lock(expires_in: 120.seconds)` проти race conditions (120s покриває worst-case: dry-run + binary search isolation до 6 рівнів ≈ ~130s). `transact` (fire-and-forget). Prometheus metric `SCC_MINTED_TOTAL`. **[B-05]** `insurance_pool_requires_funding?` — cached on-chain `balanceOf` oracle: `INSURANCE_POOL_THRESHOLD = 100_000 SCC`; кеш 15 хв (`dao_treasury_needs_funding`); timeout 10 сек; failsafe → `false` при збої RPC ([E.46]: не штрафуємо мінтинг під час деградації — false-negative безпечніший за постійний 2%). **[E.51]** Перед мінтом перевіряється баланс MATIC oracle-гаманця (`get_balance`): поріг `oracle_min_balance_matic` (SystemParameter, default 0.05, governance-aware, 24h cache) — недостатній баланс → raise зупиняє весь батч до поповнення. **[DRY-RUN GUARD]** Перед кожним `batchMint` виконується `eth_call` симуляція (`batch_dry_run_reverts?`) — zero-gas виконання на поточному блоці. Якщо симуляція повертає EVM revert (ознаки: `"revert"`, `"execution reverted"`, `"out of gas"`), активується **Binary Search Poisoned Record Isolation** (Divide & Conquer): замість наївного fallback на N×`mint()`, алгоритм розбиває батч навпіл і тестує кожну половину через `eth_call` dry-run. "Чисті" половини відправляються через `batchMint`, "отруйні" — далі діляться рекурсивно до `MIN_BINARY_SEARCH_SIZE=4` або `MAX_BINARY_SEARCH_DEPTH=6`. Результат: для типового сценарію (1-2 отруйних з 100) ~14 `eth_call` + 2-3 `batchMint` замість 100 `mint()`. `POISONED_RATIO_THRESHOLD=0.3` — при >30% отруйних binary search неефективний → fallback на індивідуальні mints. `send_clean_batch` відправляє чисті підбатчі через `batchMint` з fallback на `mint_individual` при збої transact. Мережеві помилки (RPC timeout) не рахуються як revert — оптимістичний фолбек на `transact`. |
+| **Що робить** | Пакетна емісія SCC/SFC на Polygon через `mint` або `batchMint`. Guard clauses: oracle-гілка `verified_by_iotex?` + `oracle_status_fulfilled?` (enum method) — Path 1; KYC-гейт = `wallet.kyc_approved_for_minting?` [KYC.1] — усі шляхи. **[BLOCKER-11 / S6.12]** Guards `verified_by_iotex?` + `oracle_status_fulfilled?` активні **лише** при `telemetry_log:` (oracle-driven flow Path 1). У tokenomics-flow Path 2 (`TokenomicsEvaluatorWorker → EvaluateTreeBatchWorker → wallet.lock_and_mint! → process_batch → call_batch(ids)` без `telemetry_log:`) ці перевірки **свідомо пропускаються** — `growth_points` вже зараховані через `Wallet#credit!` після AES-256-CBC decrypt + `valid_sensor_data?` у `TelemetryUnpackerService` (per-packet integrity perimeter). `wallet.kyc_approved_for_minting?` [KYC.1] — **єдиний обов'язковий guard для всіх шляхів** (статус БЕНЕФІЦІАРА адреси: власна → власний `hadron_kyc_status`, custodial → успадковує `organizations.hadron_kyc_status`). Non-approved → **per-tx SKIP (S2), НЕ raise**: гаманець виключається з батчу, tx лишається `:pending` (чекає KYC-верифікації), `locked_points` не звільняються, решта батчу мінтиться. Spec coverage: `spec/services/blockchain_minting_service_spec.rb` → context "tokenomics flow without telemetry_log [S6.12]". Cross-ref: [05_02 Усі Шляхи до lock_and_mint! [DOC.7]](../docs/05_02_Proof_of_Growth_Pipeline#усі-шляхи-до-walletlock_and_mint-guard-inventory-doc7). Dynamic Tax 2% при carbon_coin + недофінансований страховий пул (→ DAO Treasury). `Kredis.lock(expires_in: 120.seconds)` проти race conditions (120s покриває worst-case: dry-run + binary search isolation до 6 рівнів ≈ ~130s). `transact` (fire-and-forget). Prometheus metric `SCC_MINTED_TOTAL`. **[B-05]** `insurance_pool_requires_funding?` — cached on-chain `balanceOf` oracle: `INSURANCE_POOL_THRESHOLD = 100_000 SCC`; кеш 15 хв (`dao_treasury_needs_funding`); timeout 10 сек; failsafe → `false` при збої RPC ([E.46]: не штрафуємо мінтинг під час деградації — false-negative безпечніший за постійний 2%). **[E.51]** Перед мінтом перевіряється баланс MATIC oracle-гаманця (`get_balance`): поріг `oracle_min_balance_matic` (SystemParameter, default 0.05, governance-aware, 24h cache) — недостатній баланс → raise зупиняє весь батч до поповнення. **[DRY-RUN GUARD]** Перед кожним `batchMint` виконується `eth_call` симуляція (`batch_dry_run_reverts?`) — zero-gas виконання на поточному блоці. Якщо симуляція повертає EVM revert (ознаки: `"revert"`, `"execution reverted"`, `"out of gas"`), активується **Binary Search Poisoned Record Isolation** (Divide & Conquer): замість наївного fallback на N×`mint()`, алгоритм розбиває батч навпіл і тестує кожну половину через `eth_call` dry-run. "Чисті" половини відправляються через `batchMint`, "отруйні" — далі діляться рекурсивно до `MIN_BINARY_SEARCH_SIZE=4` або `MAX_BINARY_SEARCH_DEPTH=6`. Результат: для типового сценарію (1-2 отруйних з 100) ~14 `eth_call` + 2-3 `batchMint` замість 100 `mint()`. `POISONED_RATIO_THRESHOLD=0.3` — при >30% отруйних binary search неефективний → fallback на індивідуальні mints. `send_clean_batch` відправляє чисті підбатчі через `batchMint` з fallback на `mint_individual` при збої transact. Мережеві помилки (RPC timeout) не рахуються як revert — оптимістичний фолбек на `transact`. |
 | **Зовнішні виклики** | Polygon RPC (`ALCHEMY_POLYGON_RPC_URL`), `Web3::RpcConnectionPool`, `Web3::WeiConverter`, `BlockchainConfirmationWorker.perform_in` |
 | **Вихід** | `tx_hash` (String). Оновлює `BlockchainTransaction.status = :sent`. Turbo Stream broadcast балансу гаманця. |
 
@@ -218,7 +218,7 @@
 |---|---|
 | **Файл** | `app/services/blockchain_burning_service.rb` |
 | **Вхід** | `organization_id`, `naas_contract_id`, `source_tree:` (опц.), `target_date:` (опц. Date — прокидається з `ContractHealthCheckService` через `BurnCarbonTokensWorker`; nil → `cluster.local_yesterday`) |
-| **Що робить** | Slashing Protocol. Розраховує `damage_ratio` через `AiInsight` (частка дерев зі `stress_index ≥ AiInsight::SLASH_STRESS_THRESHOLD` — **той самий поріг, що тригерить** слеш у health-check). **[ARCH.46]** genuine no-data (нема AiInsight за `target_date`) → `:frozen` (freeze, НЕ breach/burn), а не worst-case 100%; `target_date` прокинутий від health-check (без перерахунку `local_yesterday` → інакше інша доба → хибне 100%); `contractual`-форфейтура — виняток (повне погоджене вилучення). Викликає `slash(investor_address, amount_wei)` на Polygon. Маркує `NaasContract.status = :breached`. **[ARCH.45]** durable intent-marker (`BlockchainTransaction` `:pending`→`:sent`, `sourceable:` contract) ПЕРЕД on-chain slash + `unsettled_within(2.hours)` guard ПІСЛЯ positive-A gate (`:sent` → не re-slash; `:pending` → старий intent у `:failed`) — закриває double-burn crash-window. **[SLASH-1 gap-D]** freeze піднімає `EwsAlert(:field_audit)` (не `:system_fault`); `comms_no_ack?`/`critical_unmaintained?` виключають `:field_audit` → freeze більше не самонакручує `penalty_factor`. Prometheus: `SCC_SLASHED_TOTAL` + `SLASH_ATTEMPTS/SUCCESS_TOTAL` (success-rate SLO). |
+| **Що робить** | Slashing Protocol. Розраховує `damage_ratio` через `AiInsight` (частка дерев зі `stress_index ≥ AiInsight.slash_stress_threshold` — **той самий DAO-live поріг, що тригерить** слеш у health-check; GOV.1). **[ARCH.46]** genuine no-data (нема AiInsight за `target_date`) → `:frozen` (freeze, НЕ breach/burn), а не worst-case 100%; `target_date` прокинутий від health-check (без перерахунку `local_yesterday` → інакше інша доба → хибне 100%); `contractual`-форфейтура — виняток (повне погоджене вилучення). Викликає `slash(investor_address, amount_wei)` на Polygon. Маркує `NaasContract.status = :breached`. **[ARCH.45]** durable intent-marker (`BlockchainTransaction` `:pending`→`:sent`, `sourceable:` contract) ПЕРЕД on-chain slash + `unsettled_within(2.hours)` guard ПІСЛЯ positive-A gate (`:sent` → не re-slash; `:pending` → старий intent у `:failed`) — закриває double-burn crash-window. **[SLASH-1 gap-D]** freeze піднімає `EwsAlert(:field_audit)` (не `:system_fault`); `comms_no_ack?`/`critical_unmaintained?` виключають `:field_audit` → freeze більше не самонакручує `penalty_factor`. Prometheus: `SCC_SLASHED_TOTAL` + `SLASH_ATTEMPTS/SUCCESS_TOTAL` (success-rate SLO). |
 | **Зовнішні виклики** | Polygon RPC, `BlockchainConfirmationWorker.perform_in(30.seconds, tx_hash, created_at_iso)` ([ARCH.52] created_at прокинуто для partition-prune), `EwsAlert.create!` (при помилці) |
 | **Вихід** | `:slashed` / `:frozen` (positive-A gate АБО no-data magnitude [ARCH.46], no burn) / `nil` (no-op або healthy-data 0-damage). Створює `BlockchainTransaction` intent (audit, `:pending`→`:sent`); **[ARCH.48]** rescue розрізняє: `LockTimeout`→intent `:failed`, контракт `:active`, retry re-slash; помилка `transact` (broadcast невідомий)→`escalate_to_review!` (`:manual_review`, in-flight guard блокує blind re-slash проти double-burn); крах після broadcast (`:sent`)→`:breached`. `:breached` ≡ slash-broadcast. Можливі outcome: `:slashed`/`:frozen`/`:manual_review`/`nil`. |
 
@@ -1397,6 +1397,17 @@ Three lore-aware operations now call `Codex::DiscoveryProbeWorker.perform_async`
 | **Вхід** | `naas_contract_id` (Integer) |
 | **Сервіси** | `Polygon::HadronComplianceService.new.register_asset!(naas_contract)` |
 
+#### `HadronKycVerificationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_low` |
+| **Retry** | 5 |
+| **Тригер** | [KYC.1] `after_commit` на біндингу/зміні `crypto_public_address` (Organization / Wallet) |
+| **Вхід** | `subject_type` ("Wallet"/"Organization" — whitelist), `subject_id` |
+| **Сервіси** | `Polygon::HadronComplianceService` → `verify_investor!` (wallet із власною адресою) / `verify_organization!` (custodial-бенефіціар) |
+| **Side Effects** | Пише `hadron_kyc_status` (approved/rejected) на суб'єкті; custodial-wallet без власної адреси — skip (успадковує org-статус через `Wallet#kyc_approved_for_minting?`). Dev/no-key = simulate-approve; prod strict = реальний Hadron API. Канон-гейт: [`05_02` — Крок E](05_02_Proof_of_Growth_Pipeline). |
+
 #### `TreasuryMonitorWorker`
 
 | Параметр | Значення |
@@ -1419,7 +1430,7 @@ Three lore-aware operations now call `Codex::DiscoveryProbeWorker.perform_async`
 | **Вхід** | — |
 | **Сервіси** | `Eth::Contract` (ProtocolParameters ABI) через `Web3::RpcConnectionPool` |
 | **ENV** | `PROTOCOL_PARAMETERS_CONTRACT_ADDRESS`, `ALCHEMY_POLYGON_RPC_URL` |
-| **Side Effects** | Зчитує 13 on-chain параметрів (8 Lorenz + 3 tokenomics + 2 slashing) з `ProtocolParameters.sol`. Fixed-point conversion (uint256/1e18 → BigDecimal). Порівнює з `SystemParameter` і оновлює змінені (source: `"governance"`, updated_by: `User.oracle_executioner`). Timeout 10s per RPC call. |
+| **Side Effects** | [GOV.1] Зчитує 9 економічних on-chain параметрів (tokenomics/minting/insurance + slashing/alerts) з `ProtocolParameters.sol`. Fixed-point conversion (uint256/1e18 → BigDecimal). Порівнює з `SystemParameter` і оновлює змінені (source: `"governance"`, updated_by: `User.oracle_executioner`, `min_value`/`max_value` bounds) — out-of-bounds відхиляється (лог + `silkennet_governance_param_rejected_total`). 8 Lorenz-ключів — DCI-tripwire: WARN на голос, НЕ синхронізуються (FW.7 — [`05_06 §7`](05_06_Governance_and_DAO)). Timeout 10s per RPC call. |
 
 ---
 
@@ -1452,6 +1463,17 @@ Three lore-aware operations now call `Codex::DiscoveryProbeWorker.perform_async`
 | **Тригер** | `AuditLogWorker` |
 | **Вхід** | `audit_log_id` (Integer) |
 | **Сервіси** | `Filecoin::ArchiveService.new(audit_log).archive!` |
+
+#### `FilecoinVerificationSweepWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `low` |
+| **Retry** | 2 |
+| **Тригер** | Sidekiq cron: `40 4 * * *` (щодня 04:40 UTC) |
+| **Вхід** | — |
+| **Сервіси** | `Filecoin::VerificationService.new(audit_log).verify!` |
+| **Side Effects** | [E.60] Озброєний content-CID guard: звіряє свіжо-заархівовані (24h) + random-вибірку старших архівів з IPFS. Mismatch → ERROR-лог + `FILECOIN_VERIFICATION_FAILURES_TOTAL{reason}`; gateway-флейк = unreachable (skip, без raise). Канон: [`05_02 §E.60`](05_02_Proof_of_Growth_Pipeline). |
 
 #### `StreamrBroadcastWorker`
 
@@ -1544,10 +1566,11 @@ Sidekiq Cron Monday 03:00 UTC
 Sidekiq Cron 03:30 UTC (щоденно)
   └─→ Governance::ParameterSyncWorker [web3_low]
         └─→ Eth::Contract (ProtocolParameters.sol) via Web3::RpcConnectionPool
-              ├─→ isParameterSet(key) × 13 параметрів (Timeout 10s per call)
+              ├─→ isParameterSet(key) × 9 економічних + 8 DCI-tripwire (Timeout 10s per call)
               ├─→ getParameter(key) для встановлених параметрів
               ├─→ Fixed-point conversion (uint256 / 1e18 → BigDecimal)
-              └─→ SystemParameter.set(key, value, source: "governance")
+              ├─→ bounds-clamp: out-of-bounds → reject + governance_param_rejected_total [GOV.1]
+              └─→ SystemParameter.set(key, value, source: "governance", min/max bounds)
 ```
 
 ### ⏰ Цикл Казначейства (кожні 15 хвилин)

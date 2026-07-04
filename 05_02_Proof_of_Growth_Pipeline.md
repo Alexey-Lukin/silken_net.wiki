@@ -559,7 +559,7 @@ ChainlinkDispatchWorker.perform_async(telemetry_log_id, created_at_iso)
 
 > **🧭 Архітектурний контракт (Фаза 0 — ARCH.12 × E.60 × L2).** Ця секція — **One-Home leaf-формули** (нижче) і структури Merkle-кореня для всіх трьох застосувань. (1) **Паралель, не вкладеність:** E.60 `archive_root` (Polygon, per-batch, archive-integrity) і тижневий `state_root` (Eth L1, [`05_04`](05_04_Ethereum_L1_State_Anchor) ARCH.12, supply-finality) — **два незалежні якорі**, що ділять ОДИН `MerkleTree` primitive + цю leaf-формулу; нуль крос-чейн зчеплення. (2) **leaf = Z** (не λ — λ many-to-one → слабший DCI, Beyond-TRL-9 [`00_08 §2.3`](00_08_Beyond_TRL9_Planetary_Roadmap)). (3) **hash = sha256** (One-Home з anchor + Filecoin CID; keccak/OZ-`MerkleProof` — upgrade-path лише за on-chain-verify споживача, YAGNI). (4) Примітив **ієрархічний** (cluster-subtree → root) — мапиться на L1/L2/L3 ([`00_08 §2`](00_08_Beyond_TRL9_Planetary_Roadmap)) і не впирається у scale ([`00_07`](00_07_Action_Plan_Tracker) ARCH.52). L2 device-voice clawback-policy при mismatch — [`05_05 §3.3`](05_05_Slashing_and_Risk_Policy).
 >
-> **⚠️ Наявний leaf-guard dead-in-prod:** `FilecoinArchiveWorker` викликає лише `ArchiveService#archive!`, **ніколи** `VerificationService#verify!` → content-CID guard збудований, але у проді **не озброєний** (нічого не звіряє з намінтованим). Озброєння (cron / on-read verify) = Фаза-1 follow-on ([`00_07`](00_07_Action_Plan_Tracker) E.60).
+> **✅ Leaf-guard озброєно (2026-07-04):** `FilecoinVerificationSweepWorker` (cron 04:40 UTC, queue `low`) кличе `VerificationService#verify!` двома вибірками — свіжо-заархівовані (24h-вікно, кожен архів звірено хоч раз) + **випадкова вибірка старших** (ex-post підміна можлива будь-коли — самі свіжі не покривають threat-model). Mismatch → ERROR-лог + `silkennet_filecoin_verification_failures_total{reason=cid_mismatch|chain_hash_mismatch}` ([`06_03 §2.8`](06_03_Prometheus_Observability)); integrity-fail не «лікується» retry, gateway-флейк = unreachable (не failure). Вибірка старших — `ORDER BY RANDOM()` O(n) `[transitional]`, апгрейд-шлях TABLESAMPLE при мільйонах архівів.
 
 **Проблема (data-integrity gap):** Раніше Filecoin/IPFS pin відбувався **після** мінту в Polygon — блокчейн-транзакція не мала криптографічного зв'язку з архівом. Зловмисник міг ex-post підмінити archive у Pinata (новий CID), і ніхто би не помітив, що SCC-token посилається на інший набір даних.
 
@@ -667,14 +667,23 @@ log.update!(oracle_status: "failed")
 - `app/workers/mint_carbon_coin_worker.rb` — queue: `web3_critical` (prio 6), retry: 5
 - `app/services/blockchain_minting_service.rb`
 
-**Trustless Guard Clauses (лише при oracle-driven flow з telemetry_log):**
+**Trustless Guard Clauses (oracle-гілки — лише при flow з telemetry_log):**
 ```ruby
 raise "Security Breach: Data not verified by IoTeX"               unless telemetry_log.verified_by_iotex?
 raise "Security Breach: Chainlink Oracle consensus not fulfilled"  unless telemetry_log.oracle_status_fulfilled?  # enum method
-raise "Compliance Breach: Wallet is not Hadron KYC approved"      unless wallet.hadron_kyc_status == "approved"
 # TokenomicsEvaluatorWorker без log — оптимістичний мінт: growth_points зараховані
-# credit! ДО/паралельно verify (НЕ downstream від нього), цей gate НЕ діє на
+# credit! ДО/паралельно verify (НЕ downstream від нього), oracle-gate НЕ діє на
 # tokenomics-шляху (anti-fraud = ex-post clawback) → §Модель довіри + ARCH.53.
+
+# [KYC.1] KYC-гейт діє на ОБОХ шляхах, per-tx SKIP (S2 — не raise на весь батч;
+# skipped tx лишається :pending до верифікації). Гейт = статус БЕНЕФІЦІАРА адреси:
+@wallet_mapping.select { |_id, tx| !tx.wallet.kyc_approved_for_minting? }  # → skip
+# Wallet#kyc_approved_for_minting?: власна адреса → власний hadron_kyc_status;
+# custodial (без власної адреси, мінт на адресу організації) → успадковує
+# organizations.hadron_kyc_status. Approval-шлях: біндинг/зміна crypto_public_address
+# (Organization АБО Wallet) → after_commit → HadronKycVerificationWorker →
+# HadronComplianceService (dev/no-key = simulate-approve; prod strict = реальний API);
+# зміна адреси скидає статус у pending (KYC чіпляється до адреси, ре-верифікація).
 ```
 
 **Oracle Balance Check:**
@@ -800,7 +809,7 @@ total = base + bonus    # max: 10_000 + 62×100 = 16_200 lamports = 0.0162 USDC
 >
 > - `growth_points` зараховуються у `wallet.balance` через `Wallet#credit!` у `TelemetryUnpackerService.commit_telemetry` **до** проходження пакетом IoTeX/Chainlink. Тобто upstream-перевірка для Path 2 — це **AES-256-CBC decrypt CoAP batch (Gateway key) → AES-128-ECB decrypt per-record (Tree LoRa key) + `valid_sensor_data?`** (per-packet integrity perimeter, post-ARCH.42), а **не** повний oracle pipeline.
 > - Path 1 (oracle-driven mint per-telemetry) і Path 2 (hourly tokenomics aggregate) — **окремі шляхи мінтингу для тих самих growth_points**: Path 1 мінтить за конкретним verified `telemetry_log`, Path 2 агрегує накопичений `wallet.balance`. Без розмежування — циклічна залежність "не можна нарахувати tokenomics-bonus, доки oracle не підтвердив сам bonus".
-> - **Hadron KYC є справжнім security perimeter Path 2** — `BlockchainMintingService` raise `Compliance Breach` для будь-якого `hadron_kyc_status != "approved"` незалежно від присутності `telemetry_log`. Це блокує ескалацію fake-`growth_points` (з compromised AES-key) у мінт через non-KYC wallet.
+> - **Hadron KYC є справжнім security perimeter Path 2** — `BlockchainMintingService` per-tx SKIP (S2; tx лишається `:pending`) для будь-якого гаманця з `!kyc_approved_for_minting?` незалежно від присутності `telemetry_log`; гейт = статус **бенефіціара** адреси (власний або успадкований від custodial-організації — [KYC.1], Крок E). Це блокує ескалацію fake-`growth_points` (з compromised AES-key) у мінт через non-KYC wallet.
 > - Spec coverage: `spec/services/blockchain_minting_service_spec.rb` → context "tokenomics flow without telemetry_log [S6.12]".
 > - **Залишковий ризик (документований):** компрометація per-device LoRa AES-128 ключа конкретного дерева → fake `growth_points` зараховуються `Wallet#credit!` → Path 2 щогодини мінтить SCC якщо wallet KYC-approved. Mitigation track: per-device HKDF key provisioning (FW.1 / SEC.3) + **AES-128-CCM** з 8-byte MIC + Frame Counter (FW.2 post-ARCH.42) + Hash Ratchet KDF rotation (FW.17) — обидва P0 у roadmap до польового deploy.
 
