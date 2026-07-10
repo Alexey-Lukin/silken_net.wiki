@@ -8,7 +8,7 @@
 
 > **Чотири місця зберігання секретів:**
 > 1. **GitHub Repository Secrets** — для CI/CD workflows (`.github/workflows/*.yml`)
-> 2. **`.kamal/secrets`** — runtime секрети для Kamal-деплою на VM (читаються з ENV або keychain)
+> 2. **`.kamal/secrets-common`** — runtime секрети для Kamal-деплою на VM (читаються з ENV або keychain)
 > 3. **`deploy/akash/deploy.yaml`** — секрети Akash деплою (поточно `REQUIRED_SECRET_NOT_SET` плейсхолдери)
 > 4. **`terraform/terraform.tfvars`** — секрети Terraform (НЕ комітиться, `*.tfvars` у `.gitignore`)
 
@@ -16,8 +16,8 @@
 
 ## ✅ Статус
 
-- **Поточний TRL:** TRL 5 — механізм секретів (AR-encryption non-deterministic, HKDF per-device, `.kamal/secrets`, `verify-secrets` CI gate) реалізований і перевірений у Canopy; production-значення ще не провіженені (операційна, не технологічна задача). Канон модульного TRL — [`00_03 §1`](00_03_TRL_Matrix_HIL_and_Beyond).
-- **Поточний стан:** Backend код підтримує всі секрети, але production значення **не встановлені** в GitHub repository та `.kamal/secrets`. Це блокує весь CI/CD pipeline.
+- **Поточний TRL:** TRL 5 — механізм секретів (AR-encryption non-deterministic, HKDF per-device, `.kamal/secrets-common`, `verify-secrets` CI gate) реалізований і перевірений у Canopy; production-значення ще не провіженені (операційна, не технологічна задача). Канон модульного TRL — [`00_03 §1`](00_03_TRL_Matrix_HIL_and_Beyond).
+- **Поточний стан:** Backend код підтримує всі секрети, але production значення **не встановлені** в GitHub repository та `.kamal/secrets-common`. Це блокує весь CI/CD pipeline.
 - **Відкрите:** production secret values не провіжені (блокує CI/CD) → [`00_07`](00_07_Action_Plan_Tracker) (S1.1, S4.3, S5.6).
 
 ---
@@ -35,7 +35,7 @@
 
 <!-- TOC:AUTO:START -->
 - [1. GitHub Repository Secrets (CI/CD)](#1-github-repository-secrets-cicd)
-- [2. (Kamal Runtime)](#2-kamalsecrets-kamal-runtime)
+- [2. (Kamal Runtime)](#2-kamalsecrets-common-kamal-runtime)
 - [3. Akash SDL ( + )](#3-akash-sdl-deployakashdeployyaml--deployyamltpl)
 - [4. `terraform/terraform.tfvars](#4-terraformterraformtfvars)
 - [5. Operational Procedures](#5-operational-procedures)
@@ -48,17 +48,20 @@
 
 > **Шлях створення:** `Settings → Secrets and variables → Actions → New repository secret`
 >
+> **[INF.22 2026-07-10] Два рівні скоупу — money-ключі НЕ repo-level.** GH Environment **`production`** (створений API, wait-timer 10 хв + ref-policy `v*`-теги ∪ `main`) скоупить **money/signing-п'ятірку GH/Kamal-поверхні**: `ORACLE_MINTER_PRIVATE_KEY` · `ORACLE_SLASHER_PRIVATE_KEY` · `ORACLE_CELO_PRIVATE_KEY` · `ETHEREUM_ANCHOR_PRIVATE_KEY` · `SOLANA_WALLET_KEYPAIR` — класти через `Settings → Environments → production → Add secret` (або `gh secret set <NAME> --env production`), **НЕ** як repository secret. (Legacy `ORACLE_PRIVATE_KEY` на Kamal/GH-поверхнях **знято** — unprovisioned-but-mapped секрет інжектить present-empty `""` → guard format-raise на boot, а E.2 мандатує розділені ключі; Akash SDL досі несе його під своєю `REQUIRED_SECRET_NOT_SET`-дисципліною — повний retirement трекається в [`00_07`](00_07_Action_Plan_Tracker) INF.22.) Environment-секрет читається ЛИШЕ job'ами з `environment: production` (`deploy-production.yml`: `verify-secrets` + `deploy`; будь-який інший workflow бачить `""`); wait-timer спрацьовує **per-job** → 2 гейти по 10 хв на release (свідомо: перед terraform-apply і перед kamal-шипом signing-контейнера; solo-substitute людського approval, bus_factor=1). Canopy **структурно web-only** (array-form `servers:` у `deploy.canopy.yml` — Kamal deep_merge = keys-union, тож ОМІТНУТА роль успадковується з base; масив замінює hash повністю) і money-ключі не споживає (гейт/env підрізано — див. коментарі в `deploy.yml`). Решта секретів (shared boot-core: master-keys, POSTGRES, REDIS, RPC, HMAC) = **repo-level** — їх потребують canopy + drift-workflow; стеля позначена: окремий environment для canopy = YAGNI до появи canopy-специфічних money-потреб. ⚠️ Пастки: (1) репо стане private → environment-protection **ігнорується** (rules лишаються, не діють); (2) workflow-реф на НЕІСНУЮЧИЙ environment **авто-створює його БЕЗ protection-rules** — новий environment завжди створюй API/UI з rules ДО мержу yml, що на нього посилається (так зроблено з `production` 2026-07-10).
+>
 > **Перевірка покриття:** `grep -rh "secrets\." .github/workflows/ | grep -oP "secrets\.[A-Z_]+" | sort -u`
 >
-> **[B1] CI Kamal deploy мапить увесь `env.secret` набір.** `deploy.yml`/`deploy-production.yml` у кроці `kamal deploy` передають **весь** `config/deploy.yml env.secret` набір із GitHub Secrets у shell-ENV — `.kamal/secrets` читає кожну як `$VAR`. Пропущена тут = порожній інжект → boot-crash (`RAILS_MASTER_KEY` decrypt / `PROVISIONING_MASTER_KEY` guard / oracle KeyError) або web3-strict raise. Тому **і P0-набір (§1.1), і Web3/runtime-набір (§1.4) = GitHub Secrets.** `verify-secrets` гейтить повний boot-critical набір (fail-loud на production, skip-clean на canopy).
+> **[B1] CI Kamal deploy мапить увесь `env.secret` набір.** `deploy.yml`/`deploy-production.yml` у кроці `kamal deploy` передають **весь** `config/deploy.yml env.secret` набір із GitHub Secrets у shell-ENV — `.kamal/secrets-common` читає кожну як `$VAR`. Пропущена тут = порожній інжект → boot-crash (`RAILS_MASTER_KEY` decrypt / `PROVISIONING_MASTER_KEY` guard / oracle KeyError) або web3-strict raise. Тому **і P0-набір (§1.1), і Web3/runtime-набір (§1.4) = GitHub Secrets.** `verify-secrets` гейтить повний boot-critical набір (fail-loud на production, skip-clean на canopy).
 >
 > `DATABASE_URL`/`DATABASE_PASSWORD`/`CANOPY_DATABASE_URL` виведені — component style, INF.16. `KREDIS_REDIS_URL` виведений — Kredis auto-derive DB 1 із `REDIS_URL` (`config/redis/shared.yml`, §2.1).
 
 ### 1.1. P0 — Blocking (без цих secrets CI/CD не запуститься)
 
-- [ ] `RAILS_MASTER_KEY` — Rails credentials decryption key. **[B1]** CI читає його як GitHub Secret; `.kamal/secrets` тепер ENV-first (`${RAILS_MASTER_KEY:-$(cat config/master.key)}`) — `config/master.key` gitignored, відсутній у CI checkout, тож GitHub Secret мусить перемогти, інакше boot-decrypt падає.
-> ~~`KAMAL_MASTER_KEY`~~ — **ВИДАЛЕНО 2026-07-04 (фантом):** Kamal 2.x не має механізму «encrypted secrets master key»; `.kamal/secrets` — plain `$VAR`-файл, споживача не існувало ніде в репо, а verify-secrets гейтив production на неіснуючу залежність. Не заводити.
+- [ ] `RAILS_MASTER_KEY` — Rails credentials decryption key. **[B1]** CI читає його як GitHub Secret; `.kamal/secrets-common` тепер ENV-first (`${RAILS_MASTER_KEY:-$(cat config/master.key)}`) — `config/master.key` gitignored, відсутній у CI checkout, тож GitHub Secret мусить перемогти, інакше boot-decrypt падає.
+> ~~`KAMAL_MASTER_KEY`~~ — **ВИДАЛЕНО 2026-07-04 (фантом):** Kamal 2.x не має механізму «encrypted secrets master key»; `.kamal/secrets-common` — plain `$VAR`-файл, споживача не існувало ніде в репо, а verify-secrets гейтив production на неіснуючу залежність. Не заводити.
 - [ ] `PROVISIONING_MASTER_KEY` — HKDF root для per-device AES-деривації (boot-critical: `config/initializers/master_key_strength_check.rb` raise при відсутності в production). **[B1]** `verify-secrets` перевіряє присутність + довжину ≥64; обидва deploy-workflow маплять його у `kamal deploy`. Генерувати: `ruby -e "require 'securerandom'; puts SecureRandom.hex(32)"`. (Runtime-роль — §2.)
+- [ ] `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY` · `ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY` · `ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` — **[SEC.22] AR-encryption at-rest** (`hardware_keys` device-ключі + `identities` OAuth-токени; §5.7). Boot-critical: `active_record_encryption_keys_check.rb` fail-closed у production без них (або на `<32` chars). **[B1 2026-07-10, R3a-fresh-eye]** обидва deploy-workflow маплять усі три у verify (BOOT_CRITICAL) + `kamal deploy` env — до того вони жили в `env.secret`/`secrets-common`, але НЕ в workflow-мапінгу → перший live-kamal інжектнув би `""` = boot-crash ПІСЛЯ зеленого verify (той самий B1-клас 4-місячної діри). Генерувати всі три разом: `bin/rails db:encryption:init`.
 > ~~`GCP_SA_KEY`~~ — **ВИДАЛЕНО як CI-secret 2026-07-09 (INF.22, keyless WIF):** CI автентифікується до GCP через **Workload Identity Federation** (`terraform/wif.tf`) — GitHub карбує короткоживучий OIDC-токен, GCP STS обмінює його на impersonated deploy-SA access-token; JSON-ключ (6-місний, boot-critical, безстроковий credential) з CI зник. Замість нього — два **repo Variables** (не secrets, це публічні ідентифікатори): `GCP_WORKLOAD_IDENTITY_PROVIDER` (з `terraform output workload_identity_provider`) + `GCP_SERVICE_ACCOUNT` (SA email). Довгоживучий SA-ключ лишається ЛИШЕ в Akash `GCP_SA_KEY_BASE64` (Cloud SQL proxy — §3.1/§4; [`06_02 §Security Exception`](06_02_Akash_Network_Integration)).
 - [ ] `GCP_PROJECT_ID` — ID GCP проєкту (наприклад, `silken-net-prod`)
 - [ ] `POSTGRES_PASSWORD` — пароль Cloud SQL `silken_net` user (≥16 символів, password manager). **Component style** (`config/database.yml`): host/user/database — non-secret (`config/deploy.yml env.clear`), лише пароль = секрет. Один секрет живить Kamal `POSTGRES_PASSWORD` **і** Terraform `TF_VAR_db_password`. Той самий для production + canopy — ізоляція через `POSTGRES_DATABASE` (canopy = `silken_net_canopy`), НЕ окремий URL. (Замінив `DATABASE_URL`/`DATABASE_PASSWORD`/`CANOPY_DATABASE_URL` — INF.16.)
@@ -82,24 +85,24 @@
 
 ### 1.4. Web3 / runtime secrets — GitHub Secrets для CI Kamal deploy [B1]
 
-> Раніше ці жили лише у `.kamal/secrets` (§2) / Akash SDL (§3) / Terraform (§4). **Після B1** обидва deploy-workflow маплять їх із GitHub Secrets у крок `kamal deploy`, тож для CI-деплою вони **мусять існувати як GitHub Repository Secrets**. Повний опис кожного — §2.1 (one-home); тут лише перелік + boot-vs-lazy клас (`verify-secrets` гейтить boot-critical, warn на lazy).
+> Раніше ці жили лише у `.kamal/secrets-common` (§2) / Akash SDL (§3) / Terraform (§4). **Після B1** обидва deploy-workflow маплять їх із GitHub Secrets у крок `kamal deploy`, тож для CI-деплою вони **мусять існувати як GitHub Repository Secrets**. Повний опис кожного — §2.1 (one-home); тут лише перелік + boot-vs-lazy клас (`verify-secrets` гейтить boot-critical, warn на lazy).
 
 **Boot-critical** (порожній → контейнер падає на boot / terraform не apply-неться; `verify-secrets` блокує; гейт покриває і infra-передумови `GCP_PROJECT_ID` + WIF-Variables `GCP_WORKLOAD_IDENTITY_PROVIDER`/`GCP_SERVICE_ACCOUNT` — SA-JSON `GCP_SA_KEY` вилучено, CI keyless WIF INF.22; SSH-секрети ЗНЯТО, INF.20 (в) IAP keyless, див. §1.1):
-- [ ] `ORACLE_MINTER_PRIVATE_KEY` · `ORACLE_SLASHER_PRIVATE_KEY` — `web3_network_guard` raise при boot **signer-процесу (Sidekiq job)**, якщо немає ні specific-ключа, ні `ORACLE_PRIVATE_KEY`-fallback. **Money/signing-ключі = JOB-ONLY (2026-07-04):** signing-шістка (`ORACLE_*` ×4 вкл. `ORACLE_CELO_PRIVATE_KEY` + `ETHEREUM_ANCHOR_PRIVATE_KEY` + `SOLANA_WALLET_KEYPAIR`) живе лише в `job` (Kamal `servers.job.env.secret` / Akash SDL job-сервіс); web/coap бутяться keyless by design (Akash ENV = plaintext провайдеру; guard scoped `signer_process: Sidekiq.server?` — [`04_02 §Web3NetworkGuard`](04_02_Business_Logic_and_Services)).
+- [ ] `ORACLE_MINTER_PRIVATE_KEY` · `ORACLE_SLASHER_PRIVATE_KEY` — `web3_network_guard` raise при boot **signer-процесу (Sidekiq job)**, якщо немає ні specific-ключа, ні `ORACLE_PRIVATE_KEY`-fallback. **Money/signing-ключі = JOB-ONLY (2026-07-04):** signing-набір живе лише в `job`-поверхнях — Akash SDL job-сервіс несе всі 6 (`ORACLE_*` ×4 вкл. `ORACLE_CELO_PRIVATE_KEY` + `ETHEREUM_ANCHOR_PRIVATE_KEY` + `SOLANA_WALLET_KEYPAIR`); Kamal `servers.job.env.secret` — **5, без legacy `ORACLE_PRIVATE_KEY`** (знято INF.22 — §1 header); web/coap бутяться keyless by design (Akash ENV = plaintext провайдеру; guard scoped `signer_process: Sidekiq.server?` — [`04_02 §Web3NetworkGuard`](04_02_Business_Logic_and_Services)). **[INF.22 2026-07-10] У GitHub п'ятірка = environment-scoped `production`** (не repo-level — §1 header): доступна лише `deploy-production.yml` jobs з `environment:`, за wait-timer + ref-policy.
 
 **Lazy runtime** (порожній → фіча degraded на першому use, НЕ boot-crash; `verify-secrets` warn):
-- [ ] `SENTRY_DSN` · `ETHEREUM_ANCHOR_PRIVATE_KEY` · `ORACLE_PRIVATE_KEY` (legacy fallback) · `ORACLE_CELO_PRIVATE_KEY` (ARCH.50 — порожній = Celo на legacy-fallback, ізоляція вимкнена)
+- [ ] `SENTRY_DSN` · `ETHEREUM_ANCHOR_PRIVATE_KEY` · `ORACLE_PRIVATE_KEY` (legacy fallback — **SDL-only поверхня**: Kamal/GH-ноги його НЕ несуть, INF.22 — unprovisioned-but-mapped = present-empty guard-crash, не «lazy») · `ORACLE_CELO_PRIVATE_KEY` (ARCH.50 — порожній = Celo на legacy-fallback, ізоляція вимкнена)
 - [ ] RPC: `ALCHEMY_POLYGON_RPC_URL` · `ALCHEMY_ETHEREUM_RPC_URL` · `SOLANA_RPC_URL` · `POLYGON_RPC_URL` · `CELO_RPC_URL` (порожній RPC `web3_network_guard` толерує; testnet-marker — raise)
 - [ ] Solana: `SOLANA_WALLET_KEYPAIR` · `SOLANA_FEE_PAYER_PUBKEY` · `SOLANA_FEE_PAYER_TOKEN_ACCOUNT` · `SOLANA_USDC_MINT_ADDRESS`
 - [ ] Webhook HMACs: `CHAINLINK_HMAC_SECRET` (callback-endpoint; dispatch вилучено — ARCH.53) · `HELIUM_WEBHOOK_SECRET` (Queen SOS — під `WEB3_STRICT_MODE` контролер raise'ить per-request без нього)
 
-> **🔴 Drift guard:** цей набір = `config/deploy.yml env.secret` = `.kamal/secrets` = deploy-workflow `env:` блок. Розбіжність у будь-яку сторону → порожній інжект → boot-crash. Канонічний список — `config/deploy.yml env.secret` (SSOT).
+> **🔴 Drift guard:** цей набір = `config/deploy.yml env.secret` = `.kamal/secrets-common` = deploy-workflow `env:` блок. Розбіжність у будь-яку сторону → порожній інжект → boot-crash. Канонічний список — `config/deploy.yml env.secret` (SSOT).
 
 ---
 
-## 2. `.kamal/secrets` (Kamal Runtime)
+## 2. `.kamal/secrets-common` (Kamal Runtime)
 
-> **Шлях:** `.kamal/secrets` (НЕ комітити!). Файл уже існує у репо і містить **посилання на ENV** (`$VARIABLE`), не raw values. Перед `kamal deploy` встанови ці змінні у shell або CI environment.
+> **Шлях:** `.kamal/secrets-common` — **закомічений свідомо** ($VAR-форма: лише посилання на shell-ENV, не raw values — safe-for-git за дизайном Kamal; RAW-значень сюди не вписувати ніколи). Перед `kamal deploy` встанови ці змінні у shell або CI environment. **Чому `-common`, не `secrets` [INF.22]:** з destination (`kamal deploy -d canopy`) Kamal читає ЛИШЕ `secrets-common` + `secrets.<destination>` — плейн `secrets`-файл для destination-запусків невидимий (canopy-нога падала б `Secret not found` на першому ж global env.secret lookup); `-common` живить обидві ноги.
 
 - [ ] `RAILS_MASTER_KEY` — **[B1]** ENV-first: `${RAILS_MASTER_KEY:-$(cat config/master.key)}`. CI бере з GitHub Secret (§1.1; `config/master.key` gitignored → відсутній у checkout); локально fallback на файл.
 - [ ] `GCP_ARTIFACT_REGISTRY_KEY` — **[INF.22]** короткоживучий WIF access-token для Kamal push у Artifact Registry (registry username = `oauth2accesstoken` у `config/deploy.yml`), НЕ довгоживучий JSON-ключ. У CI видає auth-крок (`token_format: access_token`); локально — `gcloud auth print-access-token`.
@@ -107,20 +110,20 @@
 - [ ] `REDIS_URL` — те саме значення
 - [ ] `SENTRY_DSN` — Sentry project DSN. Без цього Sentry **інертний** — production помилки не репортуються (BLOCKER у [`00_07`](00_07_Action_Plan_Tracker)). Отримати: Sentry → Project Settings → Client Keys (DSN).
 
-> **`KREDIS_REDIS_URL` виведено [B1]** — Kredis auto-derive DB 1 із `REDIS_URL` (`config/redis/shared.yml`). Не оголошуй у `.kamal/secrets` / `env.secret`: порожній або placeholder-інжект truthy для `ENV.fetch` і перебив би derive → Kredis конектиться до сміття. Override лише вказівкою на окремий Redis-інстанс.
+> **`KREDIS_REDIS_URL` виведено [B1]** — Kredis auto-derive DB 1 із `REDIS_URL` (`config/redis/shared.yml`). Не оголошуй у `.kamal/secrets-common` / `env.secret`: порожній або placeholder-інжект truthy для `ENV.fetch` і перебив би derive → Kredis конектиться до сміття. Override лише вказівкою на окремий Redis-інстанс.
 - [ ] `PROVISIONING_MASTER_KEY` — HKDF master key для per-device AES key derivation. Генерувати: `ruby -e "require 'securerandom'; puts SecureRandom.hex(32)"`. ⚠️ **Production guard:** provisioning endpoint **MUST** raise/refuse при відсутності ENV у production (`Rails.env.production?`) — будь-який fallback на raw AES key є **критичною security regression** і допустимий ТІЛЬКИ у TRL4 lab mode (`RAILS_ENV=development|test`). Recommended controller-level guard: `raise "PROVISIONING_MASTER_KEY required in production" if Rails.env.production? && ENV["PROVISIONING_MASTER_KEY"].blank?`
 - [ ] `CHAINLINK_HMAC_SECRET` — HMAC-SHA256 секрет для верифікації `X-Chainlink-Signature` header у `/api/v1/oracle_callbacks`. Генерувати як `SecureRandom.hex(32)`. (Dispatch-секрети `ROUTER`/`SUBSCRIPTION_ID`/`DON_ID` вилучено — ARCH.53 демоут.)
-- [ ] `HELIUM_WEBHOOK_SECRET` — [ARCH.34] HMAC-SHA256 секрет `X-Helium-Signature` для `/api/v1/telemetry/helium` (SOS Королеви; той самий рецепт `SecureRandom.hex(32)`; вписується і у Helium Console HTTP Integration). `WEB3_STRICT_MODE=true` → відсутність = SecurityError. ✅ 2026-07-04 провід заведено НАСКРІЗНО: Kamal `env.secret` + `.kamal/secrets` + обидва deploy-workflows (RUNTIME-warn) + Akash SDL web (static + `.tpl` + tf-var) — до того секрет був задекларований лише тут, і кожен Kamal/Akash-деплой гарантовано 500-ив Queen-SOS endpoint.
+- [ ] `HELIUM_WEBHOOK_SECRET` — [ARCH.34] HMAC-SHA256 секрет `X-Helium-Signature` для `/api/v1/telemetry/helium` (SOS Королеви; той самий рецепт `SecureRandom.hex(32)`; вписується і у Helium Console HTTP Integration). `WEB3_STRICT_MODE=true` → відсутність = SecurityError. ✅ 2026-07-04 провід заведено НАСКРІЗНО: Kamal `env.secret` + `.kamal/secrets-common` + обидва deploy-workflows (RUNTIME-warn) + Akash SDL web (static + `.tpl` + tf-var) — до того секрет був задекларований лише тут, і кожен Kamal/Akash-деплой гарантовано 500-ив Queen-SOS endpoint.
 
-### 2.1. ENV-only змінні (НЕ у `.kamal/secrets`, потрібні воркерам)
+### 2.1. ENV-only змінні (НЕ у `.kamal/secrets-common`, потрібні воркерам)
 
 > Ці змінні встановлюються через Kamal `env: clear:` або Akash SDL. Не є секретами в строгому сенсі, але без них Web3 пайплайн не працює.
 
 - [ ] `RELEASE_VERSION` — git SHA або release tag для Sentry release tracking. ✅ Налаштовано у deploy pipeline (`deploy.yml`, `deploy-production.yml`, `config/deploy.yml`, `deploy/akash/deploy.yaml`).
-- [ ] `ORACLE_PRIVATE_KEY` — приватний ключ EVM oracle wallet для мінтингу SCC/SFC. **Критичний.** Гаманець потребує MATIC для газу.
+- [ ] `ORACLE_PRIVATE_KEY` — legacy **shared fallback** (Celo/Klima/PuroEarth/Etherisc), **НЕ** мінтинг: mint/slash ідуть розділеними `ORACLE_MINTER/SLASHER` (E.2). Гаманець потребує MATIC для газу. **SDL-only** (INF.22): Kamal/GH-поверхні його не несуть — unprovisioned-but-mapped інжектить present-empty → guard-raise.
 - [ ] `ETHEREUM_ANCHOR_PRIVATE_KEY` — приватний ключ для тижневого SHA-256 state root anchoring на L1. Потребує ETH для газу.
 - [ ] `ALCHEMY_POLYGON_RPC_URL` — Alchemy/Infura RPC для Polygon (Primary). `Web3::ResilientClient` підтримує fallback cascade — також встанови `ALCHEMY_POLYGON_RPC_URL_FALLBACK_*` за потреби.
-- [ ] `POLYGON_RPC_URL` — **окремий** Polygon RPC для `PriceOracleService` (`Web3::RpcConnectionPool.client_for("POLYGON_RPC_URL")`, `ENV.fetch` без fallback → `KeyError` якщо відсутній). Може дорівнювати `ALCHEMY_POLYGON_RPC_URL` або public endpoint (`https://polygon-rpc.com`). ✅ заведено у Kamal env.secret + `.kamal/secrets` + обидва deploy-workflows (INF.12 machine-half).
+- [ ] `POLYGON_RPC_URL` — **окремий** Polygon RPC для `PriceOracleService` (`Web3::RpcConnectionPool.client_for("POLYGON_RPC_URL")`, `ENV.fetch` без fallback → `KeyError` якщо відсутній). Може дорівнювати `ALCHEMY_POLYGON_RPC_URL` або public endpoint (`https://polygon-rpc.com`). ✅ заведено у Kamal env.secret + `.kamal/secrets-common` + обидва deploy-workflows (INF.12 machine-half).
 - [ ] `ALCHEMY_ETHEREUM_RPC_URL` — Alchemy RPC для Ethereum L1
 - [ ] `SOLANA_RPC_URL` — Solana RPC. ⚠️ **БЕЗ цього ENV дефолт = Solana Devnet** — мікро-винагороди USDC підуть на тестову мережу (`E.47` у [`00_07`](00_07_Action_Plan_Tracker))! Mainnet: Helius/QuickNode. Опц. `SOLANA_RPC_URL_FALLBACK_1/2` — fallback-каскад (INF.22, `Solana::MintingService#execute_rpc_call`); порожні = single-RPC.
 - [ ] `CARBON_COIN_CONTRACT_ADDRESS` — адреса SCC контракту після deploy (`BlockchainMintingService`, `ENV.fetch` без default → `KeyError` на першому SCC mint)
@@ -288,7 +291,7 @@
 *Chainlink oracle-callback HMAC (dispatch вилучено — ARCH.53):*
 - [ ] `chainlink_hmac_secret`
 
-> **🔴 Drift guard:** Кожен sensitive у `terraform.tfvars` **обов'язково** на момент `terraform apply` — без нього `templatefile()` рендерить порожні рядки → SDL отримує `=` без value → Rails отримує `nil` ENV. Для boot-critical (`provisioning_master_key`) це Puma crash; для Web3 — Sidekiq DeadSet; для Alloy — німі метрики. Drift у будь-яку сторону між `.kamal/secrets`, Kamal `env.secret`, SDL (`web` + `job`), `deploy.yaml.tpl`, `variables.tf`, та `main.tf` `templatefile()` — критичний bug. **Single source of truth: `config/deploy.yml env.secret` блок** (Kamal canonical list).
+> **🔴 Drift guard:** Кожен sensitive у `terraform.tfvars` **обов'язково** на момент `terraform apply` — без нього `templatefile()` рендерить порожні рядки → SDL отримує `=` без value → Rails отримує `nil` ENV. Для boot-critical (`provisioning_master_key`) це Puma crash; для Web3 — Sidekiq DeadSet; для Alloy — німі метрики. Drift у будь-яку сторону між `.kamal/secrets-common`, Kamal `env.secret`, SDL (`web` + `job`), `deploy.yaml.tpl`, `variables.tf`, та `main.tf` `templatefile()` — критичний bug. **Single source of truth: `config/deploy.yml env.secret` блок** (Kamal canonical list).
 
 ---
 
@@ -298,14 +301,14 @@
 
 > **One-Home: порядок дня деплою живе у [`06_01 §DEPLOY-DAY`](06_01_Deployment_Kamal_Terraform)** (фази −1…6) — старий 8-кроковий список тут суперечив 06_01-порядку (секрети до/після apply). Секрет-специфіка, яку тримає ЦЕЙ дім:
 >
-> - **GitHub Secrets = дві партії:** Batch A (pre-infra, ДО `terraform apply`): `GCP_PROJECT_ID` · `POSTGRES_PASSWORD` · `RAILS_MASTER_KEY` · `PROVISIONING_MASTER_KEY` (SSH-секретів НЕМАЄ — INF.20 (в): IAP+OS Login keyless; `GCP_SA_KEY` НЕМАЄ — CI keyless через WIF, INF.22: після 1-го apply зчитай `workload_identity_provider`/`service_account_email` у repo **Variables** `GCP_WORKLOAD_IDENTITY_PROVIDER`/`GCP_SERVICE_ACCOUNT`). Batch B (post-infra, значення існують лише ПІСЛЯ apply/акаунтів): `REDIS_URL`/`CANOPY_REDIS_URL` (Upstash ×2 — Фаза −1) · RPC×5 · Solana×4 · `SENTRY_DSN` · webhook-HMACs · oracle-ключі.
-> - `.kamal/secrets` вже закомічений ($VAR-форма) — «створювати» його не треба; треба заповнити shell-ENV (CI робить це сам з GitHub Secrets).
+> - **GitHub Secrets = дві партії:** Batch A (pre-infra, ДО `terraform apply`): `GCP_PROJECT_ID` · `POSTGRES_PASSWORD` · `RAILS_MASTER_KEY` · `PROVISIONING_MASTER_KEY` · `ACTIVE_RECORD_ENCRYPTION_*`×3 (§1.1 — генеруються `db:encryption:init` будь-коли, boot-critical на kamal-етапі) (SSH-секретів НЕМАЄ — INF.20 (в): IAP+OS Login keyless; `GCP_SA_KEY` НЕМАЄ — CI keyless через WIF, INF.22: після 1-го apply зчитай `workload_identity_provider`/`service_account_email` у repo **Variables** `GCP_WORKLOAD_IDENTITY_PROVIDER`/`GCP_SERVICE_ACCOUNT`). Batch B (post-infra, значення існують лише ПІСЛЯ apply/акаунтів): `REDIS_URL`/`CANOPY_REDIS_URL` (Upstash ×2 — Фаза −1) · RPC×5 · Solana-public×3 · `SENTRY_DSN` · webhook-HMACs — repo-level; **money/signing-п'ятірка** (oracle×3: MINTER/SLASHER/CELO + anchor + Solana keypair; legacy `ORACLE_PRIVATE_KEY` на GH/Kamal знято — §1 header) — **[INF.22] НЕ repo-level: environment `production`** (`gh secret set <NAME> --env production`; §1 header — wait-timer + ref-policy вже сконфігуровані API).
+> - `.kamal/secrets-common` вже закомічений ($VAR-форма) — «створювати» його не треба; треба заповнити shell-ENV (CI робить це сам з GitHub Secrets).
 > - Akash SDL секрети — через `.tpl` + `terraform/akash/terraform.tfvars` (§3/§4); gas на гаманцях — Фаза −1/4.
 
 ### 5.2. Ротація секретів
 
-- **`PROVISIONING_MASTER_KEY`** (HKDF root, 6 key classes): планова ротація потребує перевипуску всіх деривованих ключів через provisioning — per-device (KEYL session, K_seed, KEYC) + per-cluster (K_ota, KEYB — FW.2 (в)); несумісно зі вже зашитими пристроями (rotation = fleet re-flash). Plan: `FW.17` (Hash Ratchet KDF, session-only) у майбутньому циклі. ⚠️ **On-compromise = crown-jewel, effectively un-rotatable сьогодні** (fleet re-flash + усі деривовані ключі — Opus-sweep 2026-07-09); справжній latch = GCP-KMS-MAC (ключ не покидає HSM) → `SEC.22` (pre-mainnet).
-- **`RAILS_MASTER_KEY`** / **`secret_key_base`**: планової ротації немає; on-compromise **entangled** — ротація master-key re-encrypt'ить `credentials.yml.enc`, але той самий `secret_key_base` лишається → атакер зберігає session/cookie-forge; щоб revoke, треба ротувати й `secret_key_base`, що invalidate'ить УСІ сесії. Runbook + `SECRET_KEY_BASE`-env-detach (дзеркало §5.4 peaq на master-рівні) → `SEC.22`.
+- **`PROVISIONING_MASTER_KEY`** (HKDF root, **6** key classes): планова ротація потребує перевипуску всіх деривованих ключів через provisioning — per-device (KEYL session, K_seed, KEYC) + per-cluster (K_ota, KEYB — FW.2 (в)) + backend-only (**iotex_seed** Ed25519 W3bstream — єдиний клас без hardware-persistence, ротується redeploy'єм); несумісно зі вже зашитими пристроями (rotation = fleet re-flash). Plan: `FW.17` (Hash Ratchet KDF, session-only) у майбутньому циклі. ⚠️ **On-compromise = crown-jewel, effectively un-rotatable сьогодні** (fleet re-flash + усі деривовані ключі — Opus-sweep 2026-07-09); справжній latch = GCP-KMS-MAC (ключ не покидає HSM) → `SEC.22` (pre-mainnet). **Порядок дій при компрометації → §5.8-A.**
+- **`RAILS_MASTER_KEY`** / **`secret_key_base`**: планової ротації немає; on-compromise **entangled** — ротація master-key re-encrypt'ить `credentials.yml.enc`, але той самий `secret_key_base` лишається → атакер зберігає session/cookie-forge; щоб revoke, треба ротувати й `secret_key_base`, що invalidate'ить УСІ сесії + `generates_token_for`-токени (найдовший хвіст — `api_access` 30 днів) + Codex pair-HMAC (`Codex::PairSelectorService`) + CSRF/ActiveStorage signed IDs. **Порядок дій → §5.8-B** (`SECRET_KEY_BASE`-env-detach механіка — §5.7 Phase-2).
 - **Database password**: змінити Cloud SQL → оновити `POSTGRES_PASSWORD` GitHub Secret (живить Kamal `POSTGRES_PASSWORD` + Terraform `TF_VAR_db_password`) → `kamal redeploy`.
 - **Sentry DSN**: rotate у Sentry UI → оновити `SENTRY_DSN` → redeploy.
 - **Chainlink HMAC**: координовано з backend deploy (зміна на льоту викличе rejected callbacks).
@@ -319,7 +322,7 @@
 grep -rh "secrets\." .github/workflows/ | grep -oP "secrets\.[A-Z_]+" | sort -u
 
 # Перевірка Kamal secrets
-grep -E "^[A-Z][A-Z0-9_]*=" .kamal/secrets | cut -d= -f1 | sort -u
+grep -E "^[A-Z][A-Z0-9_]*=" .kamal/secrets-common | cut -d= -f1 | sort -u
 
 # Перевірка Akash SDL
 grep -E "^\s+[A-Z_]+:" deploy/akash/deploy.yaml | head -50
@@ -348,6 +351,8 @@ bin/rails runner "
 #### Крок 2: Containment (< 15 хвилин)
 
 **2a. Негайна заміна ключа в credentials:**
+
+> ⚠️ **ENV-first (SEC.22, §5.7/§5.8):** сервіс читає `ENV["PEAQ_SIGNING_KEY"].presence || credentials.peaq_signing_key` — якщо ключ заведено в deploy-ENV (GitHub Secret / Kamal / SDL), `credentials:edit` **НЕ ротує активне значення** (ENV перемагає). Спочатку перевір і ротуй ENV-поверхні, credentials — другим.
 
 ```bash
 RAILS_CREDENTIALS_EDITOR=vim bin/rails credentials:edit
@@ -461,14 +466,17 @@ Cross-ref: [`00_07`](00_07_Action_Plan_Tracker) SEC.17 (стан/тригер), 
 
 **Рішення (2026-07-09):** boot-disk Ingress Anchor'а тримає `coap.env` (`RAILS_MASTER_KEY`/`PROVISIONING_MASTER_KEY`) at-rest. Поверх дефолтного GMEK — **CMEK** (`terraform/kms.tf`: keyring `silken-disk-ew1`, key `anchor-boot`, symmetric) для key-lifecycle-контролю (disable/rotate/audit/crypto-shred). Wrap DEK робить **Compute Engine Service Agent** (`service-<num>@compute-system`, key-level encrypter/decrypter — **НЕ** deploy-SA; `google_project_service_identity` compute-excluded → constructed string + `depends_on` compute-API). SHIPPED pre-deploy (timing: `kms_key_self_link`=ForceNew → на живий VM = replacement; до 1-го apply = нуль-cost).
 
-**KMS keyring architecture (one-home, обидва ключі) — ДВА isolated keyring'и** (blast-radius-бар'єр: роль на одному не тече на sibling):
+**KMS keyring architecture (one-home, всі ключі) — ТРИ isolated keyring'и** (blast-radius-бар'єр: роль на одному не тече на sibling):
 
 | Keyring | Key | Purpose · grantee (key-level IAM) | Стан |
 |---|---|---|---|
 | `silken-disk-ew1` | `anchor-boot` | ENCRYPT_DECRYPT · compute service-agent | ✅ shipped |
 | `silken-sign-ew1` | `oracle-minter`/`slasher` | ASYMMETRIC_SIGN secp256k1 · job signer-SA | 🔗 SEC.17 (§5.5), pre-mainnet |
+| `silken-tfstate-ew1` | `tfstate` | ENCRYPT_DECRYPT · **GCS service-agent** | ✅ shipped 2026-07-10 (bootstrap-owned, [SEC.22]) |
 
-Separation тримається на: key-level IAM (не keyring-level); `purpose`-enum = hard type-barrier (symmetric НЕ підписує, asymmetric НЕ wrap'ить disk → key-role-confusion структурно неможлива; residual IAM-scope знято 2-keyring-split'ом); E.2 mint⊥burn (окремі CryptoKey). Обидва — `europe-west1` (EU at-rest pin), одна `kms.tf` → SEC.17 додає sign-keyring без rename. **НЕ** робити generic `silken-kms` (blast-radius-merge trap).
+Separation тримається на: key-level IAM (не keyring-level); `purpose`-enum = hard type-barrier (symmetric НЕ підписує, asymmetric НЕ wrap'ить disk → key-role-confusion структурно неможлива; residual IAM-scope знято keyring-split'ом); E.2 mint⊥burn (окремі CryptoKey). Усі — `europe-west1` (EU at-rest pin; для tfstate це ще й hard KMS↔GCS same-region constraint). Архітектурний дім — `terraform/kms.tf` header (SEC.17 додає sign-keyring без rename). **НЕ** робити generic `silken-kms` (blast-radius-merge trap).
+
+**tfstate-CMEK latch ([SEC.22], 2026-07-10):** GCS-state = **третя** повна plaintext-копія секретів, які terraform торкається (`db_password` тече туди на кожному CI plan/apply) — після Akash-ENV та `coap.env`. Латч живе у `terraform/bootstrap.sh` **out-of-band** (chicken-and-egg: backend-bucket потребує ключ ДО `terraform init`, тому keyring/key створює gcloud, не `kms.tf`; для terraform він drift-invisible — `import`, якщо колись знадобиться). Складники: default-CMEK на `silken-net-terraform-state` + `--public-access-prevention` + versioning-retention підрізано **30в/90д → 10 noncurrent-версій / 30 днів** (кожна noncurrent-версія = ще одна копія секретів; 10/30 досі покриває rollback зіпсованого apply). Крипто-принципал = **GCS service agent** (`service-<num>@gs-project-accounts…`) — deploy-SA KMS-ролі **НЕ потребує** (terraform gcs-backend читає/пише state лише зі `storage.objectAdmin` на bucket, уже scoped в `iam.tf` [INF.15]); між authorize та bucket-update скрипт чекає 30s IAM-propagation (документований GCS race). Rotation 90d мінтить нову PRIMARY, старі версії лишаються decrypt-capable → існуючі state-версії читаються; ⚠️ ручний destroy key-версії = state-версії під нею назавжди нечитабельні → DR-inventory [`06_06 §1`](06_06_Disaster_Recovery_and_Backup).
 
 **Availability (boot-dependency):** disabled/destroyed key → **stopped** VM не старт (DEK re-fetch fail); operator-`reset`=reboot з cached DEK (safe, нуль KMS-call), live-migration зберігає DEK. Bounded: `prevent_destroy` + KMS 30-day restore-grace + Akash coap-fallback (INF.17). Rotation 90d НЕ re-encrypt'ить live disk (старі versions decrypt-capable → boot-safe). Keyring/key **undeletable** у GCP (dev-teardown: `state rm` перед destroy).
 
@@ -489,6 +497,33 @@ Cross-ref: [`00_07`](00_07_Action_Plan_Tracker) INF.22 (GCP-0033-fix), §5.5 (si
 **iotex_seed hot-path cache — SHIPPED.** `HardwareKeyService.derive_iotex_seed` підписується на КОЖЕН uplink (`W3bstreamVerificationService` через `IotexVerificationWorker`, ампліфіковано ретраями) → щоразу re-touch'ив `PROVISIONING_MASTER_KEY` crown-jewel через HKDF. Тепер memoized in-process (`DERIVED_KEY_CACHE`, дзеркало `HardwareKey#cached_binary_key`): cache-hit **не торкається master-key**. Keyed by `(hkdf-info, device_uid)`; лише ENV-path — explicit `master_key:` (SEC.3 DI / factory) derives fresh (не ділить slot із іншим коренем). Валідний увесь process-life бо master-key boot-immutable (§5.2/§5.4: rotation = fleet re-flash + redeploy → restart чистить кеш). `K_ota` (`OtaHmacKeyService`) звірено cold-path (єдиний caller = `OtaPackagerService`/downlink, не per-uplink) → свідомо НЕ кешовано (YAGNI + OTA-verify blast-radius).
 
 Cross-ref: [`00_07`](00_07_Action_Plan_Tracker) SEC.22, §5.2 (rotation entanglement), §5.5 (KMS pre-mainnet seal), [`04_02`](04_02_Business_Logic_and_Services) `Security::EncryptionKeyGuard`.
+
+### 5.8. Rotation-on-compromise Runbook — crown-jewels `PROVISIONING_MASTER_KEY` + `RAILS_MASTER_KEY` (SEC.22)
+
+> **Threat model + чесна рамка.** Обидва ключі — effectively **un-rotatable сьогодні** (§5.2): цей runbook = впорядкована деградація й пріоритети, НЕ «заміна за 15 хв» (контраст: `peaq_signing_key` §5.4 — повністю rotatable). Структура дзеркалить §5.4 (Detection → Containment → Recovery → Post-Incident). Справжній latch (ключ не покидає HSM) = pre-mainnet GCP-KMS-MAC / KMS-signing — §5.5/§5.7. ⚠️ **ENV-first пастка (стосується КОЖНОГО кроку будь-якого runbook'а):** після SEC.22 credentials→ENV `bin/rails credentials:edit` НЕ ротує значення, якщо той самий ключ заведено в deploy-ENV (`ENV[..].presence ||` перемагає) — **перевіряй ENV-поверхні першими** (GitHub Secrets / Kamal / SDL / tfvars / `coap.env`).
+
+**A. `PROVISIONING_MASTER_KEY` compromised** (HKDF-корінь **6** класів ключів — §5.2; blast-radius вищий за minter-ключ):
+
+1. **Detection:** масові DCI-дивергенції, що «сходяться» (fraud, який ПРОХОДИТЬ Z-звірку = сигнатура K_seed-компрометації — чесний збій дає розбіжність, не збіг) · fauna/telemetry-аномалії кластерами · невпізнані provisioning-запити в `AuditLog` · IoTeX-верифікації від неіснуючих пристроїв.
+2. **Containment (порядок = за незворотністю шкоди):**
+   - **Зупинити provisioning** нових пристроїв (кожен новий = розширення компрометованого кореня); ротувати ENV на новий master для **майбутнього** provisioning — старі деривації в `HardwareKey`/Flash лишаються під старим коренем (це і є un-rotatable половина).
+   - **Підняти недовіру до телеметрії всього existing-fleet:** K_seed відтворюється offline із master + публічного `device_uid` (DID on-chain) → **DCI anti-fraud invariant зламано для ВСІХ прошитих дерев до re-flash** — найвищий blast-radius клас із шести. Мінт-рішення (freeze/manual_review-режим) = founder per-інцидент.
+   - **Прийняти: OTA-канал заморожений** — K_ota деривується з master, кожен непрошитий вузол відхиляє образ під новим коренем fail-safe → rescue-прошивку ефіром НЕ доставиш; єдиний канал = фізичний SWD.
+   - Gateway-ключі: `HardwareKeyService#rotate_gateway_random!` (KEYC вже SecureRandom, master-незалежний) — але доставка на Queen = той самий re-flash bottleneck.
+3. **Recovery = fleet re-flash (SWD, фізична експедиція):** через `FactoryFlashing` per-device (KEYL/K_seed/KEYC) + per-cluster (KEYB — **нуль soft-path, кластер синхронно**; K_ota). Пріоритет: Queen'и першими (KEYC/KEYB відновлюють control-plane кластера), Soldier'и — за економічною вагою кластера. `iotex_seed` — єдиний клас БЕЗ hardware-persistence (чистий backend-derive) → ротується redeploy'єм, АЛЕ ⚠️ незвірено, чи W3bstream пінить pubkey per-DID довгостроково — **перший крок інциденту: звірити з IoTeX, чи зміна ключа ламає верифікацію existing DID**. `DERIVED_KEY_CACHE` тримає старі деривації process-wide → **redeploy/restart обов'язковий** після ENV-ротації.
+   - **Що НЕ зачеплено (за дизайном):** Gateway M2M Ed25519-ідентичність (EDSK/voice-сім'я) — `SecureRandom` на factory host, НЕ HKDF-від-master (`FactoryFlashing::Session#gateway_voice_seed`) — компрометація master її не розкриває.
+4. **Post-Incident:** інцидент в `AuditLog` + оновити residual у `SECURITY_ASSURANCE §6` · прискорити KMS-MAC (§5.5) · переглянути custody-тір ([`03_06 §5.A`](03_06_Factory_Flashing_and_Key_Provisioning) ранжує Direct-ENV найнижче — сьогодні це єдиний живий шлях).
+
+**B. `RAILS_MASTER_KEY` / `secret_key_base` compromised (entangled — §5.2):**
+
+1. **Detection:** сесії/дії без відповідних login-подій (session-forge) · валідні `generates_token_for`-токени, яких ніхто не видавав · Sentry CSRF-аномалії.
+2. **Containment — два ключі, дві половини:**
+   - Re-encrypt vault: `bin/rails credentials:edit` з новим master (commit нового `.enc`) — закриває ЧИТАННЯ vault'а, але **НЕ** revoke: той самий `secret_key_base` лишається → session/token-forge триває.
+   - Справжній revoke = **ротація `secret_key_base`** (інжект нового `SECRET_KEY_BASE` у deploy-ENV — механіка Phase-2 §5.7) = one-shot інвалідація **всіх**: dashboard-сесій · `password_reset` (15 хв) · `email_verification` (24 год) · **`api_access` (30 днів — найбільший операційний хвіст: усі API-клієнти re-issue)** · `stream_access` (1 год) · Codex battle-pairing HMAC (`Codex::PairSelectorService`, 5-хв TTL — найм'якший) · CSRF · ActiveStorage signed IDs.
+3. **Recovery:** користувачі re-login (очікуваний support-сплеск), API-інтеграції перевипускають токени; даних не втрачено (AR-encryption ключі — ОКРЕМІ ENV-секрети §5.7, цим інцидентом не зачеплені).
+4. **Post-Incident:** як A.4 + якщо вектор = витік із running-process на Akash — аргумент прискорити Phase-2 drop `RAILS_MASTER_KEY` (§5.7).
+
+Cross-ref: §5.2 (un-rotatable вердикти + 6 класів) · §5.4 (rotatable-контраст + ENV-first нота) · §5.5/§5.7 (KMS-latch = вихід із цього runbook'а) · [`06_06 §4`](06_06_Disaster_Recovery_and_Backup) (**втрата ≠ компрометація**: втрата master-keys незворотна — інший клас) · [`03_06`](03_06_Factory_Flashing_and_Key_Provisioning) (re-flash механіка).
 
 ---
 
