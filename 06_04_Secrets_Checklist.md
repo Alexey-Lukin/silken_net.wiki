@@ -138,7 +138,7 @@
 > Усі контракт-адреси вище = **post-`forge deploy`** (deploy-order): у Kamal `env.clear` + Akash SDL як `REQUIRED_SECRET_NOT_SET` placeholder, fill після деплою контрактів (INF.12). Публічні on-chain → не секрети, але fail-loud на use поки не задані.
 - [ ] `SOLANA_USDC_MINT_ADDRESS` — SPL Token mint USDC (mainnet: `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`)
 - [ ] `FILECOIN_PINNING_API_URL` — Pinata IPFS pinning service URL
-- [ ] `WEB3_STRICT_MODE` — `true` у production. Якщо `true`, Hadron-stub raise при відсутності ENV + oracle-callback HMAC fail-fast (SEC.5; Chainlink-dispatch більше не STRICT-gated — local marker, ARCH.53). Заведено в `config/deploy.yml` env.clear + Akash `deploy.yaml`/`.tpl` (web+job) (INF.11); canopy успадковує (`RAILS_ENV=production`). Інвентар Akash — §3.1 + [`06_02 §2.8`](06_02_Akash_Network_Integration).
+- [ ] `WEB3_STRICT_MODE` — `true` у production. У production **АБО** `WEB3_STRICT_MODE=true` (belt-and-suspenders — Hadron harden 2026-07-10) Hadron-stub raise при відсутності ENV + oracle-callback HMAC fail-fast (SEC.5; Chainlink-dispatch більше не STRICT-gated — local marker, ARCH.53). Заведено в `config/deploy.yml` env.clear + Akash `deploy.yaml`/`.tpl` (web+job) (INF.11); canopy успадковує (`RAILS_ENV=production`). Інвентар Akash — §3.1 + [`06_02 §2.8`](06_02_Akash_Network_Integration).
 - [ ] `RAILS_ALLOWED_HOSTS` — comma-separated allowlist хостів для захисту від DNS-rebinding атак (підтримує leading `.` для subdomain wildcard, напр. `api.silkennet.com,.silkennet.com`). Якщо не встановлено — Rails логує попередження `[SECURITY]` при кожному старті контейнера. Встановлюється через Kamal `env.clear` або Akash SDL. **⚠️ Обов'язково для production.**
 - [ ] `APP_HOST` — хост для Action Mailer `default_url_options` (`config/environments/production.rb`; `ENV.fetch("APP_HOST", "silkennet.com")`). Дефолт `silkennet.com`; override для іншого домену. Заведено в `config/deploy.yml` env.clear + Akash web/job (INF.13) — замінив хардкоджений `example.com`.
 - [ ] `DISABLE_SSL` — встановлювати лише `true` якщо TLS термінується зовнішнім проксі (Cloudflare Full-Strict, Akash ingress) і Rails сам не повинен форсувати HTTPS. За замовчуванням (`false` або відсутнє) `force_ssl` та `assume_ssl` активні. Встановлюється через Kamal `env.clear`.
@@ -316,14 +316,23 @@
 
 ### 5.3. Аудит виконання
 
+**Live GitHub-scope preflight (S1.1 verify-half)** — `scripts/audit_deploy_secret_scope.rb`
+запусти ПІСЛЯ заведення секретів, ДО першого деплою. Read-only через `gh` (віддає лише
+**імена**, не значення — value-safe): стверджує scope-інваріанти, яких `verify-secrets`
+(CI, presence-only) не ловить — money-квінтет ∈ Environment `production` **тільки** (repo-level
+копія = R3c isolation breach, deploy лишається зеленим), retired `ORACLE_PRIVATE_KEY` ∉ ніде,
+WIF-ids = repo **Variables** (не Secrets). Не CI-гейт (потребує admin-token + заведені секрети);
+доповнює, не заміняє §1. `--self-test` = класифікатор offline без `gh`.
+
 ```bash
-# Перевірка наявності всіх референсів у workflows
+ruby scripts/audit_deploy_secret_scope.rb              # live scope-audit (exit 0/1/2)
+ruby scripts/audit_deploy_secret_scope.rb --self-test  # класифікатор, без gh
+
+# Статичні перевірки (файлові): референси у workflows
 grep -rh "secrets\." .github/workflows/ | grep -oP "secrets\.[A-Z_]+" | sort -u
-
-# Перевірка Kamal secrets
+# Kamal secrets
 grep -E "^[A-Z][A-Z0-9_]*=" .kamal/secrets-common | cut -d= -f1 | sort -u
-
-# Перевірка Akash SDL
+# Akash SDL
 grep -E "^\s+[A-Z_]+:" deploy/akash/deploy.yaml | head -50
 ```
 
@@ -463,7 +472,7 @@ Cross-ref: [`00_07`](00_07_Action_Plan_Tracker) SEC.17 (стан/тригер), 
 
 ### 5.6. Disk-encryption CMEK + KMS keyring architecture (GCP-0033)
 
-**Рішення (2026-07-09):** boot-disk Ingress Anchor'а тримає `coap.env` (`RAILS_MASTER_KEY`/`PROVISIONING_MASTER_KEY`) at-rest. Поверх дефолтного GMEK — **CMEK** (`terraform/kms.tf`: keyring `silken-disk-ew1`, key `anchor-boot`, symmetric) для key-lifecycle-контролю (disable/rotate/audit/crypto-shred). Wrap DEK робить **Compute Engine Service Agent** (`service-<num>@compute-system`, key-level encrypter/decrypter — **НЕ** deploy-SA; `google_project_service_identity` compute-excluded → constructed string + `depends_on` compute-API). SHIPPED pre-deploy (timing: `kms_key_self_link`=ForceNew → на живий VM = replacement; до 1-го apply = нуль-cost).
+**Рішення (2026-07-09):** boot-disk Ingress Anchor'а тримає `coap.env` (`RAILS_MASTER_KEY` + AR-encryption-ключі; **НЕ** `PROVISIONING_MASTER_KEY` — INF.17 2026-07-10 прибрав його з coap, fleet-forge root off анкора) at-rest. Поверх дефолтного GMEK — **CMEK** (`terraform/kms.tf`: keyring `silken-disk-ew1`, key `anchor-boot`, symmetric) для key-lifecycle-контролю (disable/rotate/audit/crypto-shred). Wrap DEK робить **Compute Engine Service Agent** (`service-<num>@compute-system`, key-level encrypter/decrypter — **НЕ** deploy-SA; `google_project_service_identity` compute-excluded → constructed string + `depends_on` compute-API). SHIPPED pre-deploy (timing: `kms_key_self_link`=ForceNew → на живий VM = replacement; до 1-го apply = нуль-cost).
 
 **KMS keyring architecture (one-home, всі ключі) — ТРИ isolated keyring'и** (blast-radius-бар'єр: роль на одному не тече на sibling):
 
@@ -485,11 +494,11 @@ Cross-ref: [`00_07`](00_07_Action_Plan_Tracker) INF.22 (GCP-0033-fix), §5.5 (si
 
 **Принцип (at-rest ≠ runtime):** Akash-провайдер читає `/proc/<pid>/environ` живого процесу, тож `RAILS_MASTER_KEY` у runtime-ENV дозволяє провайдеру розшифрувати `credentials.yml.enc` (→ `secret_key_base` + увесь vault). Латч розчиняє runtime-потребу в `RAILS_MASTER_KEY`: кожне читання секрету в проді йде з ENV, не з master-key-розблокованого vault. **НЕ** коштує Akash — справжній «sealed-never-undone» = pre-mainnet SEC.17 KMS-signing + KMS-MAC `PROVISIONING` (§5.5), не Akash-shuffle (blast-radius-reduction, не повний seal).
 
-**AR-Encryption keys (3, boot-critical) — SHIPPED 2026-07-09.** `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY` / `_DETERMINISTIC_KEY` / `_KEY_DERIVATION_SALT` шифрують колонки `hardware_keys` (device AES/Lorenz-seed) + `identities` (OAuth access/refresh/auth_data — закриває ARCH.57(4) plaintext). З ENV, **НЕ** `credentials.yml.enc` (інакше поглибили б `RAILS_MASTER_KEY`-залежність). Раніше не сконфігуровані НІДЕ в проді → `hardware_keys` encryption raise-ила на першому use (provisioning dead-on-first-boot). Guard `config/initializers/active_record_encryption_keys_check.rb` (production-wide — web+workers декриптять; coap лише enqueue-ить, але uniform-перевірка простіша) fail-closed на blank/`<32`/weak (пуста content-логіка = `Security::EncryptionKeyGuard`). Генерувати всі три: `bin/rails db:encryption:init`. Deploy-дім: SDL web/job/coap (23-char placeholder `<32` → guard fails-closed) + Kamal `env.secret` + `terraform/akash/variables.tf` (≥32 validation) + `deploy_secret_scan` SECRET_NAME. Bypass: `SILKENNET_SKIP_AR_ENCRYPTION_KEYS_CHECK=1` (rescue-boot).
+**AR-Encryption keys (3, boot-critical) — SHIPPED 2026-07-09.** `ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY` / `_DETERMINISTIC_KEY` / `_KEY_DERIVATION_SALT` шифрують колонки `hardware_keys` (device AES/Lorenz-seed) + `identities` (OAuth access/refresh/auth_data — закриває ARCH.57(4) plaintext). З ENV, **НЕ** `credentials.yml.enc` (інакше поглибили б `RAILS_MASTER_KEY`-залежність). Раніше не сконфігуровані НІДЕ в проді → `hardware_keys` encryption raise-ила на першому use (provisioning dead-on-first-boot). Guard `config/initializers/active_record_encryption_keys_check.rb` (production-wide — web+workers декриптять; coap лише enqueue-ить, але uniform-перевірка простіша) fail-closed на blank/`<32`/weak (пуста content-логіка = `Security::EncryptionKeyGuard`). Генерувати всі три: `bin/rails db:encryption:init`. Deploy-дім: SDL web/job/coap (23-char placeholder `<32` → guard fails-closed) + Kamal `env.secret` + **анкор `compute.tf` coap.env** (systemd env-file — 3-тя поверхня, guard production-wide БЕЗ coap-skip; пропущена SEC.22-sweep'ом → анкор-демон raise-ив на 1-му boot, виправлено 2026-07-10 + regression-guard `spec/deploy/anchor_coap_env_spec.rb`) + `terraform/akash/variables.tf` (≥32 validation) + `deploy_secret_scan` SECRET_NAME. Bypass: `SILKENNET_SKIP_AR_ENCRYPTION_KEYS_CHECK=1` (rescue-boot).
 
 **credentials→ENV (8 сервісів) — SHIPPED.** iotex/streamr/the_graph/filecoin/peaq(+signing_key)/hadron/dclimate/puro читають `ENV["X"].presence || credentials.x` (per-process: the_graph=web, 7=job). `config/storage.yml` (AWS+GCS) теж ENV-primary. Behavior-preserving (vault nil сьогодні). ENV-імена — `.env.example` (reconciled до код-читаних) + §2.1.
 
-**coap PROVISIONING-drop.** coap-guard (`master_key_strength_check.rb` `$PROGRAM_NAME`-skip) дозволяє coap бутитись без `PROVISIONING_MASTER_KEY` (coap лише enqueue-ить, ключів не деривує). SDL несе його для parity — 👤 verify `$PROGRAM_NAME` у контейнері + omit at first deploy (crown-jewel off coap `/proc/environ`).
+**coap PROVISIONING-drop — DEFINITIVE 2026-07-10.** coap-guard (`master_key_strength_check.rb` `$PROGRAM_NAME`-skip) дозволяє coap бутитись без `PROVISIONING_MASTER_KEY` (coap лише enqueue-ить, ключів не деривує — code-proven: демон → PDU-парс → `perform_async`, нуль key-derivation). Раніше SDL/анкор несли його «для parity»; тепер **знято з усіх coap-поверхонь** (Akash static+tpl coap + анкор `compute.tf`) — HKDF fleet-forge root off coap `/proc/environ` [SEC.22]. Web/job тримають shared tf-var `provisioning_master_key` (реально деривують). Regression-guard: `spec/deploy/anchor_coap_env_spec.rb` (forbidden-set).
 
 **Phase-2 (👤, deploy-gated): drop `RAILS_MASTER_KEY`.** Після інжекту `SECRET_KEY_BASE` (= поточне `credentials.secret_key_base`, інакше ВСІ сесії ламаються — §5.2 entangled) + AR-encryption keys + service keys, ніщо не читає vault у runtime → `RAILS_MASTER_KEY` droppable з web/coap/job. **НЕ** додано в SDL сьогодні (свідомо): `SECRET_KEY_BASE` (present-placeholder override footgun) + 8 service keys (present-placeholder → 401) — inject-at-deploy через Console.
 

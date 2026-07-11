@@ -643,12 +643,15 @@ GitHub Secrets **Batch B** — ДВА доми [INF.22]: repo-level = `REDIS_URL
 wait-timer + ref-policy — [`06_04 §1`](06_04_Secrets_Checklist)). ⚠️ Пастка wrong-home:
 покладеш п'ятірку repo-level — деплой лишиться ЗЕЛЕНИМ (environment-jobs бачать
 repo-секрети як fallback), але ізоляція тихо знульована, а реверс = ручне повторне
-введення значень (GitHub секретів назад не віддає) → DNS: `api.silkennet.com` **A → ingress_ip
+введення значень (GitHub секретів назад не віддає) → **verify scope ДО деплою:** `ruby scripts/audit_deploy_secret_scope.rb` (S1.1 — read-only `gh`-preflight: money-квінтет ∈ env `production` ТІЛЬКИ (не repo), WIF-ids = Variables, retired ∉; ловить wrong-home перш ніж деплой його замаскує) → DNS: `api.silkennet.com` **A → ingress_ip
 (DNS-only, сіра хмарка!)** + `silkennet.app` CNAME → Akash ingress (proxied, після Фази 3) →
 Kamal-плейсхолдери: `image:` AR-шлях, servers-IP, `POSTGRES_HOST` (S1.5/INF.15) →
-**заповнити `/etc/silkennet/coap.env` на анкорі** (5 значень: `POSTGRES_PASSWORD`/
-`REDIS_URL`/`RAILS_MASTER_KEY`/`PROVISIONING_MASTER_KEY`/`SENTRY_DSN`; Postgres-host
-уже впечатаний terraform'ом) → `systemctl restart coap-daemon` → `bin/coap_smoke --host <ingress_ip>`.
+**заповнити `/etc/silkennet/coap.env` на анкорі** (7 значень: `POSTGRES_PASSWORD`/
+`REDIS_URL`/`RAILS_MASTER_KEY`/`ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY`/`_DETERMINISTIC_KEY`/
+`_KEY_DERIVATION_SALT`/`SENTRY_DSN`; **НЕ** `PROVISIONING_MASTER_KEY` — coap лише
+enqueue-ить, `master_key_strength_check` його `$PROGRAM_NAME`-skip-ає [SEC.22]; AR-encryption
+×3 = boot-critical, guard fail-closed без них; Postgres-host уже впечатаний terraform'ом) →
+`systemctl restart coap-daemon` → `bin/coap_smoke --host <ingress_ip>`.
 
 **Фаза 2 — Контракти (до першого mint; можна паралельно з Фазою 3):**
 fund deployer wallet → `forge script contracts/script/Deploy.s.sol --broadcast --verify`
@@ -666,7 +669,7 @@ web/job/coap up → `gcloud compute instances add-metadata silken-net-ingress
 `db:prepare` пройшов усі 3 бази (INF.16) · `curl https://silkennet.app/up` → 200 +
 `/ready` → 200 (DB+Redis+Kredis) · `coap_smoke` зелений + задати repo Variables
 `CANOPY_COAP_HOST`/`PRODUCTION_COAP_HOST` (INF.6) · метрики: 3 process-таргети живі,
-job-серії ≠ 0 (S2.1/INF.14) · Grafana-сесія: `deploy/grafana/import.rb` (dashboards+alerts)
+job-серії ≠ 0 (S2.4/INF.14) · Grafana-сесія: `deploy/grafana/import.rb` (dashboards+alerts+contact point)
 + contact point (S2.2/S2.4) · `ss -tlnp | grep 3000` IPv6 (PUMA-IPV6-1) · money fail-closed
 (INF.11) · Sentry release (S5.2) · mailer/DB_POOL/entrypoint (INF.13) · гаманці з газом
 (Pre-Flight #3).
