@@ -203,14 +203,14 @@ _[SEC.1] PAUSER (Safe) ≠ ADMIN (Timelock): pause — швидко; видач�
 | Крок | Дія |
 |------|-----|
 | 1 | Створити Gnosis Safe (3/5 або 2/3) на Polygon — `app.safe.global` |
-| 2 | `ADMIN_ADDRESS=<Safe>` у deploy ENV (= token PAUSER + Timelock admin) |
-| 3 | `REQUIRE_SAFE_ADMIN=true` (mainnet) → деплой hard-fail якщо `ADMIN_ADDRESS` = EOA |
+| 2 | `ADMIN_ADDRESS=<Safe>` у deploy ENV (= token PAUSER + Timelock admin); `DAO_TREASURY_ADDRESS=<Safe>` (скарбниця: Dynamic-Tax + INS.2-резерв — on-chain ролі не має, лише custody-гейт) |
+| 3 | `REQUIRE_SAFE_ADMIN=true` (mainnet) → деплой hard-fail якщо `ADMIN_ADDRESS` **або** `DAO_TREASURY_ADDRESS` = EOA |
 | 4 | `forge script script/Deploy.s.sol --rpc-url $RPC --broadcast` |
 | 5 | Верифікація (нижче) |
 
 **Deploy-послідовність [SEC.1]:** Timelock деплоїться **першим** (deployer = тимчасовий admin) → токени з `admin=Timelock`, `pauser=Safe` → Anchor/Governor/Params → wire Timelock-ролей (Governor = PROPOSER+CANCELLER; **Safe = PROPOSER** — bootstrap: може *планувати* `grantRole(MINTER)` з 48h-затримкою до активації DAO) → передати Timelock-admin Safe + **renounce deployer** (deployer лишається без жодної ролі). StateRootAnchor admin = Timelock теж (uniform «admin=Timelock, окрім pause»): контракт не має `pause()`, а видача `ANCHOR_ROLE` — management-влада, не аварійне гальмо → governance-gated; 6-денний `MIN_ANCHOR_INTERVAL` + off-chain верифікація root роблять повільніше (48h) oracle-rotation некритичним (low-sev). **ProtocolParameters admin = Timelock** (як токени, 2026-06-15): DEFAULT_ADMIN не може `grantRole(GOVERNANCE_ROLE, self)` в обхід 48h → зміна економічних параметрів (dynamic-tax / slash-curve / fallback-ціна, які бекенд читає через `SystemParameter`) теж за 48h-veto, тобто [E.35] правда як написано.
 
-**Guard у `Deploy.s.sol`:** при `REQUIRE_SAFE_ADMIN=true` деплой ревертиться, якщо `ADMIN_ADDRESS` — EOA (`safe.code.length == 0`); інакше — warning (testnet/local EOA допустимо).
+**Guard у `Deploy.s.sol`:** при `REQUIRE_SAFE_ADMIN=true` деплой ревертиться, якщо custody-адреса — EOA (`code.length == 0`); інакше — warning (testnet/local EOA допустимо). Один прапор гейтить **обидві** custody-адреси: `ADMIN_ADDRESS` (ролі: PAUSER + Timelock-admin) і `DAO_TREASURY_ADDRESS` (кошти: отримувач Dynamic-Tax + резерв INS.2 — reserve-adequacy проти EOA-скарбниці була б театром; on-chain ролі адреса не має, тож deploy-гейт = її єдина custody-перевірка). Той самий прапор hard-fail'ить і **сколапсований E.2 key-split** (`MINTER_ORACLE == SLASHER_ORACLE` — конструктори токенів приймають два oracle-параметри, але не перевіряють що вони різні; backend `Web3NetworkGuard` ловить однакові ключі лише на Sidekiq-boot, ПІСЛЯ незворотного on-chain гранту з 48h-Timelock unwind). Пін усіх трьох гейтів: `testRevert_run_mainnetSafetyGates` (`Deploy.t.sol`).
 
 **Last-admin guard (код SCC/SFC):** `_revokeRole` блокує видалення останнього `DEFAULT_ADMIN_ROLE` (`require(_adminCount > 1)`) — захист від lockout (останній admin = Timelock).
 
@@ -222,6 +222,11 @@ ADMIN=0x0000000000000000000000000000000000000000000000000000000000000000  # DEFA
 cast call $SCC "hasRole(bytes32,address)(bool)" $ADMIN $SAFE      # → true
 cast call $SCC "hasRole(bytes32,address)(bool)" $ADMIN $DEPLOYER  # → false
 # повторити для $SFC, $ANCHOR, $TIMELOCK, $PROTOCOL_PARAMS
+
+# On-chain grant ↔ backend signer: деплой грантить ролі адресам X, backend підписує ключами Y —
+# розбіжність self-reveals лише AccessControl-revert'ом на ПЕРШОМУ mint/slash, тому звір явно:
+cast call $SCC "hasRole(bytes32,address)(bool)" $(cast keccak "MINTER_ROLE")  $(cast wallet address --private-key $ORACLE_MINTER_PRIVATE_KEY)   # → true
+cast call $SCC "hasRole(bytes32,address)(bool)" $(cast keccak "SLASHER_ROLE") $(cast wallet address --private-key $ORACLE_SLASHER_PRIVATE_KEY)  # → true
 ```
 
 > `MINTER_ROLE` / `SLASHER_ROLE` належать backend-оракулам (operational, не admin) — нормально. `ProtocolParameters` **повністю** керується `SilkenTimelock` — і `GOVERNANCE_ROLE` (зміна параметрів), і `DEFAULT_ADMIN` (видача ролей) → обидва за 48h (Safe НЕ admin Params).
@@ -533,21 +538,27 @@ function nonces(address owner)
 
 ## 💸 Dynamic Tax — HYBRID PROTOCOL GAIA
 
-`BlockchainMintingService` реалізує механізм автоматичного 2% відрахування від кожного SCC мінтингу до `DAO_TREASURY_ADDRESS`:
+`BlockchainMintingService#build_batch_arrays` реалізує механізм автоматичного 2% відрахування від кожного SCC мінтингу до `DAO_TREASURY_ADDRESS` (ставка `dynamic_tax_rate` — governance-aware, S6.17):
 
 ```ruby
-DYNAMIC_TAX_RATE = BigDecimal("0.02")  # 2%
+# При batchMint для carbon_coin — [O2/O4] податок агрегується:
+taxing = token_type == "carbon_coin" && insurance_pool_requires_funding?
+txs.each do |tx|
+  tax_amount = taxing ? (tx.amount * dynamic_tax_rate).round(4) : 0
+  tax_total += tax_amount
+  recipients.push(tx.to_address)
+  amounts.push(to_wei(tx.amount - tax_amount))
+end
 
-# При batchMint для carbon_coin:
-if token_type == "carbon_coin" && insurance_pool_requires_funding?
-  tax_amount = (tx.amount * DYNAMIC_TAX_RATE).round(4)
-  forester_amount = tx.amount - tax_amount
-
-  recipients.push(tx.to_address, ENV.fetch("DAO_TREASURY_ADDRESS"))
-  amounts.push(to_wei(forester_amount), to_wei(tax_amount))
-  identifiers.push(identifier_for(tx), "TAX_#{identifier_for(tx)}")
+# ОДИН агрегований treasury-запис на під-батч (N+1 записів ≤ 100, НЕ 2N):
+if tax_total.positive?
+  recipients.push(ENV.fetch("DAO_TREASURY_ADDRESS"))
+  amounts.push(to_wei(tax_total))
+  identifiers.push("TAX_BATCH_#{identifier_for(txs.first)}")
 end
 ```
+
+> ⚠️ `ENV.fetch` тут — під E.46 rescue-парасолькою (`insurance_pool_requires_funding?` → `false` при будь-якій помилці): зламаний/відсутній `DAO_TREASURY_ADDRESS` НЕ падає на use — tax тихо вимикається, лог хибно каже «RPC degraded». Гучність забезпечує boot-guard `Web3NetworkGuard.address_violations` ([`04_02 §8`](04_02_Business_Logic_and_Services)).
 
 ```ruby
 def insurance_pool_requires_funding?
