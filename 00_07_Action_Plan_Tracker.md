@@ -11,14 +11,14 @@
 ---
 
 > **Розмітка — дві осі (як у Projects V2: `Assigned Agent` + `Shape Up Stage`):**
-> - **WHO** (хто робить *відкриту* роботу): `🤖` **Код/аналіз** — coding-agent самостійно (код/firmware/розрахунок/документ/тест) · `👤` **Операційна** (руки) — потрібен власник (hardware, лабораторія, секрети, staging-verify, деплой, зустрічі, юрист, зовнішні UI/дашборди) · `⚖️` **Рішення** (голова, `⊂ 👤`) — присуд, що НЕ зводиться до відомої дії: вибір параметрів/чисел/порогів, ратифікація політики, arch-lock-in, вибір партнера/юрисдикції. Комбо `🤖+👤` — провідний перший, ОДНЕ написання. **`⚖️` — маркер decision-residual на ЧЕКБОКСАХ** (`- [ ] ⚖️ …`); meta-line WHO лишається `🤖`/`👤`/`🤖+👤` (meta-line-⚖️ = фаза 2, потребує `WHO_CANON`-оновлення).
-> - **STAGE** (лайфсайкл, окремо від WHO): `⚪` **Не почато** · `🟡` **В роботі** (частково зроблено) · `🟢` **Готово-інертно** (host/код done, чекає bench-фліпу або активації за гейтом) · `🔗` **Заблоковано** (на іншу задачу/рішення) · `🌿` **Far-horizon** (post-TRL). Повністю done → **§🗄️ Архів**.
+> - **WHO** (хто робить *відкриту* роботу): `🤖` **Код/аналіз** — coding-agent самостійно (код/firmware/розрахунок/документ/тест) · `👤` **Операційна** (руки) — потрібен власник (hardware, лабораторія, секрети, staging-verify, деплой, зустрічі, юрист, зовнішні UI/дашборди) · `⚖️` **Рішення** (голова, `⊂ 👤`) — присуд, що НЕ зводиться до відомої дії: вибір параметрів/чисел/порогів, ратифікація політики, arch-lock-in, вибір партнера/юрисдикції. Комбо `🤖+👤` — провідний перший, ОДНЕ написання. **`⚖️` живе на ЧЕКБОКСАХ** (`- [ ] ⚖️ …`) **та в meta-line WHO** (Ф2 ✅ 2026-07-12, scan-on-section): сольне `⚖️` (уся відкрита робота = присуд) або trailing у комбо `🤖+⚖️`/`👤+⚖️` — decider ⊂ 👤, тому НЕ веде комбо (`⚖️+👤` заборонено).
+> - **STAGE** (лайфсайкл, окремо від WHO): `⚪` **Не почато** · `🟡` **В роботі** (частково зроблено) · `🟢` **Готово-інертно** (host/код done, чекає bench-фліпу або активації за гейтом) · `🔗` **Заблоковано** (на іншу задачу/рішення) · `🌿` **Far-horizon** (post-TRL) · `⚫` **Vacuous** («нема-що-завершувати»: premise спростовано / поглинуто деінде / vacuous-as-written — ≠ `🟢` нема-що-активувати, ≠ `🔗` нема-на-що-чекати; пара `⚪`↔`⚫` = «не почато»↔«нема чого починати»; item лишається НА МІСЦІ як closed-canon нотатка, residual хіба `⚖️`/`🌿`-переоцінка). Повністю done → **§🗄️ Архів**.
 
 > **Форма пункту (стандарт — щоб трекер був однорідний):**
-> - Заголовок: `#### ID — короткий заголовок`.
-> - **Meta-line** (рівно один, перший рядок): `**PN** · WHO · STAGE · → канон-реф`. `PN` ∈ `P0`–`P3`; `WHO` = `🤖`/`👤` (комбо `🤖+👤`, AI-first; **НЕ** `👤+🤖`/`👤/🤖`); `STAGE` = `⚪`/`🟡`/`🟢`/`🔗`/`🌿` (рівно ОДИН, окремо від WHO); реф = канон код-спан або лінк із реальним `§X`, і **нічого після нього** (контекст типу `· ✅ ліцензія` → у Стан). Форма enforced `meta_form_violations` ([`00_06 §3`](00_06_SSOT_Documentation_Standard) — **HARD**); Module = §-секція, вже enforced.
+> - Заголовок: `#### ID — короткий заголовок` (+ опційні хвостові теги: `[поглинув X дата]` — дзеркальна пара; **`[кластер:slug:дім|важіль]`** — координатор ⊃ важелі, DRY без item-merge: рівно ОДИН `дім` + ≥1 `важіль` на slug, enforced `cluster_marker_violations` — **HARD**; живі кластери: `tx-cadence` · `fauna` · `parity` · `rendezvous`).
+> - **Meta-line** (рівно один, перший рядок): `**PN** · WHO · STAGE · → канон-реф`. `PN` ∈ `P0`–`P3`; `WHO` = `🤖`/`👤`/`⚖️` (комбо `🤖+👤`/`🤖+⚖️`/`👤+⚖️` — AI-first, decider trailing; **НЕ** `👤+🤖`/`⚖️+👤`); `STAGE` = `⚪`/`🟡`/`🟢`/`🔗`/`🌿`/`⚫` (рівно ОДИН, окремо від WHO); реф = канон код-спан або лінк із реальним `§X`, і **нічого після нього** (контекст типу `· ✅ ліцензія` → у Стан). Форма enforced `meta_form_violations` ([`00_06 §3`](00_06_SSOT_Documentation_Standard) — **HARD**); Module = §-секція, вже enforced.
 > - **Порядок у секції — за пріоритетом** (`P0`→`P3`): новий пункт стає на позицію свого `PN` у пріоритет-кластері секції, не в хвіст — найгостріше згори (enforcement очима, не лінтером).
-> - **Тіло — тонкий вказівник, не копія канону.** Перший рядок тіла — **ЗАВЖДИ** `- **Стан:**` <суть/присуд + канон-pointer> (повний опис у каноні; для ⚪-пунктів — короткий опис стану «не почато»). Universal-форма (founder 2026-06-14): **НЕ** «✅ X»-лід / prose-лід / bare-checkbox-лід — однорідність трекера (enforced `verdict_lead_violations`, [`00_06 §3`](00_06_SSOT_Documentation_Standard) — **HARD** з 2026-06-14, усі 138 items на `**Стан:**`-ліді). Відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається.
+> - **Тіло — тонкий вказівник, не копія канону.** Перший рядок тіла — **ЗАВЖДИ** `- **Стан:**` <суть/присуд + канон-pointer> (повний опис у каноні; для ⚪-пунктів — короткий опис стану «не почато»). Universal-форма (founder 2026-06-14): **НЕ** «✅ X»-лід / prose-лід / bare-checkbox-лід — однорідність трекера (enforced `verdict_lead_violations`, [`00_06 §3`](00_06_SSOT_Documentation_Standard) — **HARD** з 2026-06-14, усі 138 items на `**Стан:**`-ліді). Відкрите → `[ ]` (`[x]` done · `[~]` частково) з WHO-тегом. Bench/validation-чек-лист (runbook) лишається; bench-чекбокс, що належить іменованому стенд-сеансу, несе тег **`[bench:slug]`** (SSOT-реєстр сеансів = `firmware/scripts/bench/RUNBOOK.md §6`; симетрія тег⇆реєстр enforced `bench_tag_violations` — **HARD**; grep тега = план стенд-дня across секції).
 > - **Чекбокси — вертикальним списком.** Кожен residual окремим рядком `- [ ] WHO — …` (WHO ∈ `🤖`/`👤`/`⚖️`; `⚖️` = decision-residual «голови», `⊂ 👤` — потребує присуду, не відомої дії) (читабельність + чисті diff'и, без glue-ризику). **≥2 інлайн `· [ ]` в одному рядку — ЗАБОРОНЕНО** (HARD guard `inline_residual_runon`, [`00_06 §3`](00_06_SSOT_Documentation_Standard)); одиничний residual теж краще вертикально.
 > - **Без change-history та volatile-лічильників у тілі** — «коли» тримає git (не `✅ (дата) …`-стіни), к-сть тестів/рядків дрейфує. Повністю закритий пункт → **§🗄️ Архів** (рядок `ID → канон`), не «товстий ✅».
 
@@ -562,7 +562,7 @@
 - [ ] 👤 Зафіксувати MPPT **Victron SmartSolar 75/15** у BOM поз.6 + закупити (рішення done research'ем 2026-07-03: LiFePO4-пресет/LVD/VE.Direct/quiescent 20мА/−30…+60°C; альт. EPEVER/Renogy дешевші, quiescent/temp неверифіковані)
 - [ ] 👤 PCB layout: розмістити C_BULK ≤ 10 мм від VBAT pin, HF caps впритул
 - [ ] 👤 Закупити 5 caps (поз.17–20, специфіковані у BOM) + status-фліп поз.6/8 — кластер «02_05 BOM freeze» (Critical Path ↑)
-- [ ] 👤 Bench (RUNBOOK §5.6 marking + §6 VBAT-droop @2A): звірити маркування модему = **SIM7070G** + осцилограф VBAT-просадки <20mV (найменування у firmware/BOM/`02_05` уніфіковано)
+- [ ] 👤 Bench (RUNBOOK §5.6 marking + §6 VBAT-droop @2A): звірити маркування модему = **SIM7070G** + осцилограф VBAT-просадки <20mV (найменування у firmware/BOM/`02_05` уніфіковано) [bench:coap]
 
 #### HW.39 — Queen energy-budget параметрична модель + panel-decision (NEW 2026-07-12)
 - **P1** · 🤖+👤 · ⚪ · → `02_05 §4`, `07_02 §4а`
@@ -581,7 +581,7 @@
 
 #### HW.16 — Thermal management в IP67 enclosure
 - **P2** · 👤 · 🟡 · → `02_05 §Теплове управління IP67`
-- **Стан:** Тепловий бюджет IP67 зроблено (Phase 1/2.5 ~130мВт→ΔT<1K; Phase 3 3Вт→ΔT~4.5K; sun load +15K домінує → sun-shade). Backend freeze/overheat-вердикт: `critical_fault?` + `format_health_message` дають ❄️ ЗАМЕРЗАННЯ (T<−20°C) / 🔥 ПЕРЕГРІВ (T>65°C) специфічні алерти (`GatewayTelemetryWorker`, mutation-verified spec). ⚠️ гілка **data-starved**: v2-пульс температури не несе («Королева без ADC», ARCH.54) → жива до HW.16-hardware + wire-розширення. Лишається hardware зимовий charge-protect; блокує зимову deploy-cert (літній first-deploy — ні). Канон `02_05 §4а`.
+- **Стан:** Тепловий бюджет IP67 зроблено (Phase 1/2.5 ~130мВт→ΔT<1K; Phase 3 3Вт→ΔT~4.5K; sun load +15K домінує → sun-shade). Backend freeze/overheat-вердикт: `critical_fault?` + `format_health_message` дають ❄️ ЗАМЕРЗАННЯ (T<−20°C) / 🔥 ПЕРЕГРІВ (T>65°C) специфічні алерти (механіка — `04_02` GatewayTelemetryWorker, mutation-verified spec). ⚠️ гілка **data-starved**: v2-пульс температури не несе («Королева без ADC», ARCH.54) → жива до HW.16-hardware + wire-розширення. Лишається hardware зимовий charge-protect; блокує зимову deploy-cert (літній first-deploy — ні). Канон `02_05 §4а`.
 - [ ] 👤 Додати temperature sensor **DS18B20** (canon §4а.6: ±0.5°C, 1-Wire) на LiFePO4 head
 - [ ] ⚖️ charge-protect: discrete P-MOSFET vs BMS-integrated low-temp cutoff (JBD-клас HW.15 типово має вбудований NTC+charge-FET → може субсумувати) — verify при HW.15 SKU
 - [ ] 👤 DS18B20 + charge-MOSFET → BOM §7 (§4а.7 P0-зима рядки не матеріалізовані) — кластер «02_05 BOM freeze» (Critical Path ↑)
@@ -596,7 +596,7 @@
 #### FW.2 — AES-128-ECB → AES-128-CCM (30B packet, wire-rev2.1) [post-ARCH.42]
 - **P0** · 👤 · 🟢 · → `03_05 §2.1`
 - **Стан:** CCM-тракт **повністю зашитий обабіч + усі фліп-гейти вирішено** — фліп-день лишає ЛИШЕ верифікацію заліза. Wire-rev2.1 **30B** двофазним WL-флоу (`HAL_CRYPEx_AESCCM_*` у WL-HAL не існують — CI `hal_check_ccm` компілює гейтований тракт щопушу), Queen = сліпий кур'єр (`rx_route.h`, запис air+1 = 31B), backend `process_ccm_chunk`/`LoraCcm` + KAT-parity; INERT за `FW2_CCM_ENABLED`/`TELEMETRY_CCM_ENABLED` (ECB живий, бойовий .bss незмінний). **Гейти (founder 2026-07-03) — усі чотири ✅:** (а) ✅ atomic-cutover як зашито (одиниця = кластер · фліп до першого field-deploy · QATT-біти видимості вікна; ціна = star-only, Сценарій Б гейтовано → ARCH.43 mesh-вісь) · (б) ✅ знято ARCH.54 · (в) ✅ **двоключова модель** — session KEYL per-device + cluster control-plane KEYB (📐 [`03_05 §3.1`](03_05_Hardware_Symmetric_Crypto_and_Security); фабрика + host-тести shipped, Gateway-KEYL-цегла закрита; замінила «спільне значення до ARCH.43») · (г) ✅ **+2B EMA-delta_t (rev2.1, друге читання — переглянуто V3+)**: контракт «wire = вхід GP» → точний stateless recompute, observational до bench (E.63). 📐 FC/nonce/cold-boot + flip-checklist — [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security); фабрична деривація — [`03_06 §2`](03_06_Factory_Flashing_and_Key_Provisioning). Закриває ECB→CCM/MIC/replay + SEC.10 panic + FW.29; SE = ідентичність-роль, LoRa-ключ KEYL лишається у Protected Flash (SEC.14 provisioning-only ✅ 2026-07-03; SEC.6).
-- [ ] 👤 bench: верифікувати CCM-двигун на STM32WLE5JC REVB (RM0461 §27.4; атестація скриптована — RUNBOOK §2.1 + 2.1b e2e uplink-day, вкл. KEYB downlink-декрипт) + Flash-KV HAL-глю (**bench-кластер 4-way** FW.2/FW.8/FW.17/FW.20, RUNBOOK §6) → flip трьох прапорів = **ЄДИНИЙ HW-залежний пункт**
+- [ ] 👤 bench: верифікувати CCM-двигун на STM32WLE5JC REVB (RM0461 §27.4; атестація скриптована — RUNBOOK §2.1 + 2.1b e2e uplink-day, вкл. KEYB downlink-декрипт) + Flash-KV HAL-глю [bench:flash-kv] → flip трьох прапорів = **ЄДИНИЙ HW-залежний пункт**
 - [ ] 🔗 спільний фліп з ARCH.35 (**ring-31 RE-LAYOUT**): `FLASH_RING_RECORD_SIZE` 21→31 + `FLASH_RING_SLOTS_PER_SECTOR` (192×31 не влазить у 4096-сектор → ~130) + `Ring_Serialize/Deserialize_Slot` fmt-aware (зараз hardcoded `EDGE_FMT_ECB16`/16B-payload ↔ CCM-air-хвіст) + фліп `ARCH35_RING_ENABLED` — bench-gated
 
 #### FW.4 — TinyML `Run_Inference()` — ✅ self-owned baseline landed (machine half); bench-confirm residual
@@ -612,7 +612,7 @@
 - **P0** · 🤖+👤 · 🟢 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
 - **Стан:** wake-source ADR вирішено + S1-wiring host-shipped. `HAL_GetTick` заморожений у STOP2 (tick-`delta_t` міряв лише active-час → over-mint Proof-of-Growth); лік = RTC WUT + Vcap-енергогейт + RTC-календар timebase. Host: `Wall_Seconds_Now`/`Wall_Calendar_Set` (`wall_time.h`, civil↔unix roundtrip, free-running до синку), delta_t мігровано на wall-секунди (guard-и cold-start/назад/стрибок-епохи → baseline), cold-start epoch_day wall-first, wire `dT:2` сатурація @0xFFFF (wall-дельти бувають добами). Канон [`03_01 §1.4`](03_01_Firmware_Lifecycle_and_DMA) (S1 + tick≠wall) + [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA) (wake-source ADR). ⚠️ **bench-gated residual:** LSE/RTC clock-tree (`MX_RTC_Init`) у repo відсутній — `Wall_Seconds_Now` на кремнії поверне 0 (чесна відмова → baseline) до bring-up.
 - [ ] 🔗 **S2:** RTC-WUT-tick + Vcap-енергогейт → delta_t = справжній час перезаряду (чекає шкали ↓).
-- [ ] 👤 **bench bring-up:** LSE 32.768 кГц + `MX_RTC_Init` (календар + WUT-IRQ STOP2-wake) + верифікувати `Wall_Seconds_Now`/recharge-інтервал (RUNBOOK §3-4: `04_lse_drift.py`, `03_power_profile.py`).
+- [ ] 👤 **bench bring-up:** LSE 32.768 кГц + `MX_RTC_Init` (календар + WUT-IRQ STOP2-wake) + верифікувати `Wall_Seconds_Now`/recharge-інтервал (RUNBOOK §3-4: `04_lse_drift.py`, `03_power_profile.py`) [bench:lse-rtc-wut].
 - [ ] 👤 🔴 фізика-блокер E.63 (Мінаєв/bench): шкала delta_t — L4 очікує **36-190 с**, а [`02_03 §9.8`](02_03_BQ25570_MPPT_Nano_Power) енергобюджет дає **1.77 год** (P_gen=15µW); якщо ~1.77 год — метаболічний сигнал плоский (`metabolic_health(delta_t)`→GP майже константа, живе лише при L4-потужності EBFC). Cross-ref: E.63, FW.50, FW.20, FW.27-B, FW.30
 
 #### FW.50 — Vcap ADC: raw counts використовуються як мВ (без конверсії)
@@ -632,35 +632,35 @@
 #### FW.3 — Queen AT Command Blocking
 - **P1** · 👤 · 🟢 · → `03_02 §4`
 - **Стан:** Queen AT-blocking закрито архітектурно (host) — RX-кільце circular-DMA (`uart_rx_ring.h`: абс. лічильники, монотонний clamp, overrun-детект → запізнілі URC/`+CCOAPNMI` більше не гинуть в ORE) + early-exit AT-токенайзер (`at_engine.h`) + host-built CoAP PDU (`coap_pdu.h`) + оркестратор (`sim7070_coap.h`); канон [`03_02 §4`](03_02_Queen_Gateway_Firmware) (incl. FW.56-знахідка «модем = UDP-труба, не CoAP-стек»). **FW.3 — чисто bench.**
-- [ ] 👤 bench: реальні SIM7070G таймінги (RUNBOOK 5.1/5.2) + кремній DMA-вуха (DMAMUX/NDTR/TC; one-command `06_uart_dma_ears.py`, RUNBOOK 5.4)
+- [ ] 👤 bench: реальні SIM7070G таймінги (RUNBOOK 5.1/5.2) + кремній DMA-вуха (DMAMUX/NDTR/TC; one-command `06_uart_dma_ears.py`, RUNBOOK 5.4) [bench:coap]
 
 #### FW.23 — OTA firmware broadcast: ECB без автентифікації
 - **P1** · 👤 · 🟢 · → [`03_06 §4`](03_06_Factory_Flashing_and_Key_Provisioning)
 - **Стан:** OTA firmware broadcast автентифіковано HMAC-SHA256 dual-gate проти ECB-без-MAC — підмінений bytecode з валідним CRC32 відсікається. Per-cluster K_ota (HKDF `silken-ota-hmac-v1`, Protected Flash стор. 125 `0x0803E800`) → `OtaPackagerService` 4× `[0x9B]` trailer (3 печатки + version-envelope; anti-replay/truncation) → Queen stateless relay → Soldier `OTA_Verify_Dual_Gate` (magic `RITE` + constant-time HMAC + fail-safe magic-wipe). Live-compute зашито обабіч: wire `OTA_Try_Finalize` (`Silken_Hmac_Sha256_Concat`, фіналізація з обох RX-гілок) + factory-тракт Гілка A `CommandBuilder` (KOTA-блок). **Знахідка-розкол:** до ревізії K_ota емітувала лише superseded ATECC-гілка B → Гілка A випускала б дерева з вічно fail-closed OTA (claim-vs-code drift, виправлено). SE-резидентний K_ota → SE050-MIGRATION. Канон [`03_06 §4`](03_06_Factory_Flashing_and_Key_Provisioning).
-- [ ] 👤 bench: фізичний `factory:execute` (SWD, KOTA вже у транскрипті) + e2e dual-gate на STM32 (APPLY/REJECT) — RUNBOOK §2.5
+- [ ] 👤 bench: фізичний `factory:execute` (SWD, KOTA вже у транскрипті) + e2e dual-gate на STM32 (APPLY/REJECT) — RUNBOOK §2.5 [bench:ota-day]
 
 #### FW.26 — TENSOR_ARENA_SIZE ніколи не верифіковано
 - **P1** · 🤖 · 🟢 · → [`03_03 §4.3`](03_03_TinyML_Acoustic_Inference)
 - **Стан:** TENSOR_ARENA верифіковано — реальний ARM static-RAM CI-гейт `[FW.26]` (`check_ram_budget.sh --hal-objects` через FW.46 compile-lane, per-TU бюджети 8 192/20 480; arena ляже у `.bss` і зірве гейт → свідома ревізія) над виміряним RAM-леджером (mruby 38 392 — FW.55-вимір зняв «~4КБ»-міф → **стеля tensor arena ≈ 7–15 КБ**; стара умова «>46KB→overflow» була на міфі; бриф ML-партнерам arena ≤ 10 КБ). FW.4 baseline приземлено: forward-pass **972 B Flash / 0 .bss / 76 B стек** << стелі (prune/кап не знадобились). Канон леджера [`03_03 §6`](03_03_TinyML_Acoustic_Inference) + arena-оцінка [`03_03 §4.3`](03_03_TinyML_Acoustic_Inference) + build [`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA).
 - [ ] 🔗 ARM `arm-none-eabi-size` на повному `.elf` (`.bss+.data` після HAL-link; ELF-режим гейта готовий, per-target 14 800/40 960) — після FW.46 board-freeze
 
-#### FW.55 — QEMU-M4 bit-parity lane: ARM↔x86 mruby double residual → CI
+#### FW.55 — QEMU-M4 bit-parity lane: ARM↔x86 mruby double residual → CI [кластер:parity:дім]
 - **P1** · 👤 · 🟢 · → [`03_01 §12.7`](03_01_Firmware_Lifecycle_and_DMA)
 - **Стан:** QEMU-M4 bit-parity lane (`qemu-system-arm -M mps2-an386`, той самий `libmruby.a` + software-double `__aeabi_d*`, що піде на WLE5) ганяє committed-байткод реальним Cortex-M4 код-шляхом → **byte-exact** проти host-голдена (зчеплені кейси — хаос ампліфікує ULP), закриває FW.7/FW.19 ARM↔x86 Float-drift до тонкого silicon-confirm. Дві ноги (mruby + log-mel CMSIS, обидві soft-float) + заскриптована кремнієва нога `wle5_bench` (`05_parity_dump.py`). **64КБ фіт-гейт у CI зловив 4 девайс-знахідки** до кремнію (червоний 102400 → плато sbrk 38392 Б): ① runner arena save/restore; ② `MRB_CONSTRAINED_BASELINE_PROFILE`; ③ newlib-nano; ④ **`MRB_NO_BOXING` явний пін** — канон FW.19 «дефолт=NO_BOXING» був ХИБНИЙ (mruby 4.0 дефолт = `MRB_WORD_BOXING` → ~20.5КБ RFloat-транзієнту/виклик на ARM32), фіт-гейт тепер = CI-enforcement FW.19; + бонус per-wakeup `mrb_full_gc`. RAM-леджер виведено у FW.26 / [`03_03 §6`](03_03_TinyML_Acoustic_Inference). Канон [`03_01 §12.7`](03_01_Firmware_Lifecycle_and_DMA) (lane) + §12.4 (піни); межі ISA≠кремній = клас C (bench).
-- [ ] 👤 silicon-confirm: один прогін на платі — `bench/05_parity_dump.py --plan` (flash `parity_wle5.elf` → дамп по VCP → вердикт) — **консолідований дім**: закриває FW.7/FW.19 **+ FW.31 Gate L** разом (vilize 07-11)
+- [ ] 👤 silicon-confirm: один прогін на платі — `bench/05_parity_dump.py --plan` (flash `parity_wle5.elf` → дамп по VCP → вердикт) [bench:parity-dump] — **консолідований дім**: закриває FW.7/FW.19 **+ FW.31 Gate L** разом (vilize 07-11)
 
 #### FW.56 — Queen CoAP AT-граматика ≠ SIMCom: модем = UDP-труба, PDU будує хост
 - **P1** · 👤 · 🟢 · → [`03_02 §4`](03_02_Queen_Gateway_Firmware)
 - **Стан:** SIMCom CoAP App Note ≠ firmware-припущена граматика — реально модем = **UDP-труба**: хост будує сирий RFC 7252 PDU (`CCOAPNEW`/`CCOAPSEND` hex / URC `+CCOAPNMI`, домени через `CDNSGIP`). Три pure-шари + UART-клей (`uart_rx_ring.h` circular-DMA FW.3 / `at_engine.h` токенайзер / `coap_pdu.h` CON-PUT builder+parser golden-vector / `sim7070_coap.h` оркестратор) + host-тести. e2e Queen-PDU↔backend CoAP-intake софтом (golden C-білдер ↔ Rails-парсер + pure `CoapServerPdu` + повний ланцюг до `UnpackTelemetryWorker`). **Зловив/закрив 2 продакшн-баги Брами:** глобальний пошук payload-маркера (кожен 256-й `coap_mid` = фантомна доставка → FW.51 чистив кеш дарма) + Sentinel `route_queen_health` гинув на Sidekiq strict_args під broad-rescue; ACK-семантика тепер чесна до FW.51 (2.04 лише після enqueue, 4.04/RST → Королева тримає кеш). Канон [`03_02 §4`](03_02_Queen_Gateway_Firmware).
-- [ ] 👤 bench: verbatim-звірка SIM7070-ноти V1.03 + реальні URC/таймінги
+- [ ] 👤 bench: verbatim-звірка SIM7070-ноти V1.03 + реальні URC/таймінги [bench:coap]
 - [ ] 🔗 staging-smoke прогін проти задеплоєної Брами (`coap_smoke.yml` post-deploy gate; `bin/coap_smoke` + pure `lib/coap_smoke.rb` freeze-contract готовий — байт-звірка golden-векторів e2e: RST на сміття, 4.04 з 0xFF-MID піном, 2.04-після-enqueue; loopback-довід `coap_smoke_spec.rb`)
 
 #### FW.58 — Queen DNS-re-resolve on flush-fail (DNS-failover зараз мертвий на живій Королеві)
 - **P1** · 👤 · 🟢 · → [`03_02 §4`](03_02_Queen_Gateway_Firmware), [`06_08`](06_08_Resilience_and_Failover_Policy)
 - **Стан:** Знахідка pre-deploy нори 2026-07-04 (Opus-агент, верифіковано кодом): `coap_server_ip` (CDNSGIP-кеш `COAP_SERVER_HOST`) резолвиться ЛИШЕ коли порожній і НЕ скидається при провалі відправки (`g_coap_fail_count++` без інвалідації) → жива Королева довбе мертвий IP до IWDG-ребута (~26с hang) чи циклу живлення; **зміна A-запису `api.silkennet.com` — єдиний zero-infra глобальний failover — не підхоплювалась.** Фікс host-shipped (варіант B, vilize 07-11): `coap_consec_fail` streak (reset на success) + `Coap_Reresolve_Due` → інвалідація кешу після N=3 підряд → примусовий re-resolve наступного flush; host-тест `test_fw58_reresolve_predicate`. Зроблено ДО прошивки Queens (після — була б лише OTA-кампанія). Механізм канонізовано [`03_02 §4`](03_02_Queen_Gateway_Firmware) (флоу + RAM-таблиця); [`06_02`](06_02_Akash_Network_Integration) pre-flight + failure-modes і [`06_08`](06_08_Resilience_and_Failover_Policy) крок 2 реферять. Супутньо там же вичищено фантомні `CMD_SET_BACKEND`/`QUEEN_BACKEND_HOST` (команда ніколи не існувала у firmware — doc-drift).
-- [ ] 👤 bench: живий SIM7070 — A-запис фліп → Королева підхоплює без ребута (разом з FW.56-bench)
+- [ ] 👤 bench: живий SIM7070 — A-запис фліп → Королева підхоплює без ребута (разом з FW.56-bench) [bench:coap]
 
-#### E.59 — Mongabay biodiversity D-MRV pivot (acoustic fauna) [strategic]
+#### E.59 — Mongabay biodiversity D-MRV pivot (acoustic fauna) [strategic] [кластер:fauna:дім]
 - **P1** · 🤖+👤 · 🟢 · → `03_03 §10`, `08_01 §1`
 - **Стан:** Стратегічний pivot carbon-MRV → biodiversity D-MRV (acoustic), після Delgado et al. (Nicoya, 119 ділянок, 16000 год аудіо; Mongabay, тр. 2026). Defensible moat проти Pachama/Sylvera/NCX (єдиний micro-acoustic verification layer). Firmware-фундамент pivot'а вже shipped 🟢 (log-mel FW.25 → §🗄️; fauna-інфра FW.42/ARCH.40 host-done) — відкрите gated датасетом/академіками. Координує вже-трековані: FW.4-EXT (5-class TinyML + `fauna_activity`), UNI.11+UNI.13a (Cherkasy Soundscape Library), BIZ.12 (Horizon CLUSTER 6 grant), 08_01 Стаття 24a. Канон `03_03 §10` + `08_01 §1/§2` + `08_02 §1B`.
 - [ ] 🔗 FW.4-EXT 5-class `fauna_activity` — дім = FW.4 (🌿-чекбокс); gated UNI.11+UNI.13a dataset
@@ -675,28 +675,28 @@
 #### FW.8 — CRITICAL_Z_MIN/MAX hardcoded
 - **P2** · 👤 · 🟢 · → [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA)
 - **Стан:** per-species Lorenz Z-пороги OTA — Rails `build_threshold_config_block` + `effective_lorenz_thresholds` 3-tier (cluster→family→global 2.0/45.0/29.0) + firmware parser CMD `0x9A` (freeze-contract, `FW8_PARSER_ENABLED 0`) + persist Flash-KV (`lorenz_thresholds.h`, ключі `0x10/0x11`) + mount/wiring (`main.c`, спільний гейт із FW.17) — host-done + канон OTA-design [`05_02 §4а`](05_02_Proof_of_Growth_Pipeline) / persist [`03_01 §2.3.1`](03_01_Firmware_Lifecycle_and_DMA) / service [`04_02`](04_02_Business_Logic_and_Services). Production-dispatch `0x9A` свідомо deferred (TRL-6 — усі дерева на дефолтах).
-- [ ] 👤 bench: фліп `FW8_PARSER_ENABLED 1` + HAL-глю на кремнії (**Flash-KV bench-кластер 4-way** — спільний з FW.2/FW.17/FW.20, RUNBOOK §6 «ОДНЕ HAL-глю → 4 freeze-contract'и»)
+- [ ] 👤 bench: фліп `FW8_PARSER_ENABLED 1` + HAL-глю на кремнії [bench:flash-kv] («ОДНЕ HAL-глю → 4 freeze-contract'и», RUNBOOK §6)
 
 #### FW.17 — Key rotation mechanism (Hash Ratchet KDF)
 - **P2** · 👤 · 🟢 · → [`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)
 - **Стан:** Hash-Ratchet ротація LoRa-ключа (NIST SP 800-108 HMAC-KDF, pure-C SHA256 — ключ ніколи не летить ефіром) закриває «статичний ключ → немає ротації без re-flash» (backward secrecy; GDPR/ISO 27001/NIST SP 800-57). Freeze-contract + інтеграція написані обабіч, host-done: firmware `key_ratchet.h` ↔ `Cryptography::KeyRatchet` (golden-KAT byte-parity, wire `CMD_ROTATE_KEY 0x9E`) + Tree `HardwareKeyService#rotate!` (`key_version` колонка) + `KeyRotationDownlinkWorker` + Soldier-гілка 0x9E + Queen-реле `soldier_cmd_queue` — **інертна за двома дзеркальними гейтами** (ECB-downlink без MAC не сміє командувати ротацією). Нитка-знахідки: legacy `sys/key_update` (слав КЛЮЧ ефіром, чужа арність) видалено; K_ota↔Flash-KV колізія → K_ota на сторінку 125. Канон + ADR (K0-rederive / ECDH-alt) [`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security); реле [`03_02 §5б`](03_02_Queen_Gateway_Firmware).
-- [ ] 🔗 активація: гейти уточнено 2026-07-03 ([`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)) — (i) **MAC-downlink** (CCM-фліп НЕ знімає: FW.2 автентифікує лише uplink, downlink лишається ECB+CRC) · (ii) **0x9E без DID-таргета** (broadcast-чутність → сусід ротується в розсинхрон; додати DID-поле в кадр до активації) · (iii) ✅ конфлікт «ротація вбиває downlink» ЗНЯТО двоключовою FW.2 (в) — ратчет ротує лише session KEYL, KEYB недоторканий. Далі: фліп трьох гейтів + глибина черги + bench (re-key CRYP, Flash-KV erase/program) — e2e RUNBOOK §2.6
+- [ ] 🔗 активація: гейти уточнено 2026-07-03 ([`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)) — (i) **MAC-downlink** (CCM-фліп НЕ знімає: FW.2 автентифікує лише uplink, downlink лишається ECB+CRC) · (ii) **0x9E без DID-таргета** (broadcast-чутність → сусід ротується в розсинхрон; додати DID-поле в кадр до активації) · (iii) ✅ конфлікт «ротація вбиває downlink» ЗНЯТО двоключовою FW.2 (в) — ратчет ротує лише session KEYL, KEYB недоторканий. Далі: фліп трьох гейтів + глибина черги + bench (re-key CRYP, Flash-KV erase/program) — e2e RUNBOOK §2.6 [bench:flash-kv]
 - [ ] ⚖️ pin (founder 07-11): downlink-wire-rev + FW.17-активація — **ДО першого field-deploy** (дзеркало FW.2(а): OTA прошивку не оновлює → після deploy флот застигає на статичному KEYL, backward-secrecy-вікно відкрите + міграція = SWD-візити; вікно в секвенсі є — CCM-фліп теж pre-deploy)
 - [ ] 🌿 ECDH-alt — разом із SE050-L2
 
 #### FW.20 — Time Sync (Rails ↔ Queen ↔ Soldier)
 - **P2** · 🤖+👤 · 🟢 · → [`03_02 §5а`](03_02_Queen_Gateway_Firmware)
 - **Стан:** 3-рівневий time-sync (CoAP envelope `0x9C` + reflex-beacon + auth-flag + panic-sync `0x56` + per-hop mesh-relay + anti-storm журнал `0x20` + gossip-piggyback) host-готовий, канонізовано [`03_02 §5а`](03_02_Queen_Gateway_Firmware) (SSOT — §5а явно шорткозамикає 00_07 на pointer). FW.20 1-hop done; mesh-relay **INERT** за `FW20_MESH_RELAY_ENABLED`. Tick≠wall-time у STOP2 вирішено лічильниками пробуджень (БЕЗ FW.49); TTL≥3 — founder-airtime-рішення.
-- [ ] 👤 bench TRL-6: Flash-KV HAL mesh-flip (кластер FW.2/FW.8/FW.17, RUNBOOK §6) + кімнатний drift `04_lse_drift.py --hours 24` (їде з FW.49-bring-up, RUNBOOK §4.2)
+- [ ] 👤 bench TRL-6: Flash-KV HAL mesh-flip [bench:flash-kv] + кімнатний drift `04_lse_drift.py --hours 24` (їде з FW.49-bring-up, RUNBOOK §4.2) [bench:lse-rtc-wut]
 - [ ] 👤 bench TRL-7 (термокамера ЧНУ, gated): ±60°C ppm(T)-крива (RUNBOOK §4.3) — недосяжна на TRL-6 → окремо (vilize 07-11 TRL-split: інакше задача вічно-відкрита)
 - [ ] 🤖 мікро-дрейфи (vilize 07-11, buildable): warm drift-watchdog `Soldier_Should_Request_Time_Sync` без hot-path call-site → canon-caveat §5а.1③ (passive-beacon re-sync достатній) або 10-рядк hook; стейл-коментар mesh-relay (soldier); `beacon_dedup.h`-коментар «маячить після кожного конверта» ≠ код (лише 0x56). ⚠️ mesh-relay FW.20 = downlink-**маяк** (KEYB 16B ECB), НЕ ARCH.43 uplink → гейт = чистий bench-flip, не wire-rev3. + E.51 cross-ref TTL≥3 (P_delivery-крива)
 
-#### FW.27 — OTA broadcast: відсутня RX-верифікація Soldier
+#### FW.27 — OTA broadcast: відсутня RX-верифікація Soldier [кластер:rendezvous:важіль]
 - **P2** · 🤖 · 🟢 · → [`03_02 §5.1`](03_02_Queen_Gateway_Firmware)
 - **Стан:** Soldier RX-верифікація OTA вирішена Design B (Magic Re-Request) — Soldier bitmap-uplink `[0x55]` (`OTA_REQ_MARKER`) → Queen targeted re-broadcast лише missing chunks (60-90% economy vs wave) + djb2-dedup replay-protection + host-тести; «5 хв тиші» STOP2-імунна **без FW.49** (`OTA_REREQUEST_SILENT_WAKEUPS=10` тихих пробуджень з відкритим вухом — чесніше за мертвий STOP2-tick, що запізнювався у ~6-15×). Beacon anti-storm журнал реалізовано (FW.20-S2, Flash-KV `0x20` — [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA)). Канон [`03_02 §5.1.3`](03_02_Queen_Gateway_Firmware).
 - [ ] 🔗 Design A (ACK-aggregation, collective recovery) залежить від ARCH.26 TDMA RX-вікна (host-half ✅ 2026-07-02 — слот-примітив `Tdma_Slot_For_Did` готовий; активація = bench-фліп `ARCH26_TDMA_ENABLED`); Design B незалежний ✅
 
-#### FW.31 — DCI: числовий tolerance band у `check_z_divergence!` (feature-flag flip)
+#### FW.31 — DCI: числовий tolerance band у `check_z_divergence!` (feature-flag flip) [кластер:parity:важіль]
 - **P2** · 👤 · 🟢 · → [`03_04 §7.1`](03_04_mruby_Lorenz_Attractor)
 - **Стан:** Числовий DCI-band (`check_z_divergence!` + `DEFAULT_DCI_EPSILON=0.001`, два ENV-флаги default-off) ДОПОВНЮЄ категоричний check → ловить replay з валідним StatusByte, але хибною Z-magnitude. **Gate L machine-closed без заліза**: N=10 000 зчеплених кейсів mruby-VM↔CRuby = **бітова рівність 10000/10000, max|Δz|=0** (ARM-плече нульове за FW.55 QEMU byte-parity; історичні «~1e-14» superseded за pinned `MRB_NO_BOXING`) → ε=0.001 = чиста страховка. device_z wire-дім готовий (FW.2 wire-rev2 bytes 16..17, q=2⁻⁹). Канон [`03_04 §7.1`](03_04_mruby_Lorenz_Attractor).
 - [ ] 🔗 silicon-хвіст Gate L = **дім FW.55** (той самий one-command SWD-дамп закриває FW.7/FW.19/FW.31 разом — консолідовано в один чекбокс, не окремий; vilize 07-11)
@@ -708,11 +708,11 @@
 - [ ] 🔗 активація fauna-pathway після FW.4 fauna-pivot (гейт + ARCH.40-сесія готові; firmware call-site ставить diag-біти при pivot'і)
 - [ ] 🔗 Grafana-панель — після перших живих інкрементів (мертва панель без джерела = передчасний dashboard)
 
-#### ARCH.26 — Синхронні вікна (TDMA) + CAD preamble detection (Проблема Рандеву mesh relay)
+#### ARCH.26 — Синхронні вікна (TDMA) + CAD preamble detection (Проблема Рандеву mesh relay) [кластер:rendezvous:дім]
 - **P2** · 👤 · 🟢 · → [`03_01 §1.9`](03_01_Firmware_Lifecycle_and_DMA), [`03_02 §5.1.4`](03_02_Queen_Gateway_Firmware)
 - **Стан:** Рандеву-драбина host-half ПОВНА (2026-07-02): L1 Queen always-on ✅ · L2 TDMA-вікна 🟡 · L3 CAD 🟡 — обидві половини INERT за незалежними гейтами `ARCH26_TDMA_ENABLED`/`ARCH26_CAD_ENABLED`. Дім драбини + енерго-політика ролей (full-RX/нюх лише Провідник ARCH.27; PANIC = extended-preamble відправника) = [`03_01 §1.9`](03_01_Firmware_Lifecycle_and_DMA); wire-дім розкладки + стелі точності (±1 с, `ts_frac`-апгрейд, sync-бюджет ±10 мс) = [`03_02 §5а.2а`](03_02_Queen_Gateway_Firmware); CAD-енерго-double-bind (нюх ≠ EBFC → surplus-Провідник; baseline-пара 3 с ↔ 4 с) = [`02_03 §9.10`](02_03_BQ25570_MPPT_Nano_Power). Розблоковує: FW.27 Design A ([`03_02 §5.1.4`](03_02_Queen_Gateway_Firmware)) · ARCH.43 (рандеву-передумова) · mesh-TTL rev2-рішення ([`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)) · stigmergy-зворотний шлях ([`00_08 §1`](00_08_Beyond_TRL9_Planetary_Roadmap)). Активація post-TRL 6.
 - [ ] 🤖 (опц.) `ARCH26_CAD_ENABLED=1` compile-lane у `hal_check_ccm` (compile-coverage гейтованої CAD-гілки, патерн ARCH.34/ARCH.35); стеля: link-бомбу НЕ ловить — compile-lanes не лінкують ([`03_01 §12.4`](03_01_Firmware_Lifecycle_and_DMA)), справжній link-guard = FW.46 full-`.elf`
-- [ ] 👤 bench: LSE drift проти ±10 мс sync-бюджету + RTC sub-second/LPTIM wake + CAD енергопрофіль (PPK2) + фліп обох гейтів (WUT-армінг — спільний bench з FW.49/FW.20/SEC.15)
+- [ ] 👤 bench: LSE drift проти ±10 мс sync-бюджету + RTC sub-second/LPTIM wake + CAD енергопрофіль (PPK2) + фліп обох гейтів [bench:lse-rtc-wut]
 
 #### ARCH.40 — Fauna 5-сек вікно: монолітне awake-обчислення (SRAM2 wipe)
 - **P2** · 🤖+👤 · 🟢 · → [`03_03 §10.2`](03_03_TinyML_Acoustic_Inference)
@@ -722,18 +722,18 @@
 #### ARCH.41 — Cold-start Time Paradox (DCI)
 - **P2** · 👤 · 🟢 · → [`03_04 §2.1`](03_04_mruby_Lorenz_Attractor)
 - **Стан:** Cold-Start Time Paradox (VBAT loss → RTC epoch_day 10 957 default 2000-01-01 ≠ server ~20 585 → DCI false-positive до `CMD_TIME_SYNC`) закрито трьома мітигаціями обома сторонами: **A** server-side `try_time_sync_recovery` (3 epoch_day кандидати → `time_unsynced_fallback`, не падає DCI, `TimeSyncDownlinkWorker`); **B** sentinel `acoustic_events=0xFE` поки `soldier_unix_ts==0` (бекенд `apply_time_uncertain_sentinel!` нейтралізує ДО DCI — DCI не обходиться); **C** grace-вікно ≈10 хв (Лоренц відкладено — RTC-ланцюг не отруюється stale epoch_day; hello = SYNC_REQ `0x56`, Королева перемотує маяк). Firmware epoch_day — exact civil-days (FW.30 `lorenz_seed.h`); UTC tick-offset → RTC-календар timebase (FW.49). Канон [`03_04 §2.1`](03_04_mruby_Lorenz_Attractor) + [`04_02`](04_02_Business_Logic_and_Services).
-- [ ] 👤 bench: e2e cold-boot день (VBAT-pull → hello → маяк → синк → перший чистий пакет) — RUNBOOK §4.5 (сусідить з FW.49 LSE/RTC §4.1)
+- [ ] 👤 bench: e2e cold-boot день (VBAT-pull → hello → маяк → синк → перший чистий пакет) — RUNBOOK §4.5 (сусідить з FW.49 LSE/RTC §4.1) [bench:lse-rtc-wut]
 
 #### FW.52 — OTA throughput by-design: 1 RX-пакет/пробудження + give-up без печатки
 - **P2** · 👤 · 🟢 · → [`03_02 §5.1.6`](03_02_Queen_Gateway_Firmware)
 - **Стан:** Повільний OTA (порядок днів-тижнів) прийнято founder'ом як свідомий energy-first ADR — Soldier RX = 1 пакет/wake (`break` = анти-vampire; delta_t = економіка дерева E.63; 1024 B → ~94 пробудження); vcap-гейтований re-arm = опція перегляду після bench (FW.50). Дві знахідки закрито: (б) мертве вікно при запізнілій печатці = reliability-баг, **ВИПРАВЛЕНО** (`Ota_Late_Trailer_Resurrects`, `firmware/queen/ota_window.h`, host-тести); (г) `Write_OTA_Contract_To_Flash` (`flash_ota.{h,c}`, power-cut-safe magic-last) → [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA); re-request на STOP2-tick → FW.49 / §5.1.3. Канон [`03_02 §5.1.6`](03_02_Queen_Gateway_Firmware).
-- [ ] 👤 bench: HAL_FLASH erase/program-фаза (`g_ota_flash_ops`, `main.c`) на STM32 + e2e OTA-day (включно з late-trailer воскресінням) — RUNBOOK §2.5
+- [ ] 👤 bench: HAL_FLASH erase/program-фаза (`g_ota_flash_ops`, `main.c`) на STM32 + e2e OTA-day (включно з late-trailer воскресінням) — RUNBOOK §2.5 [bench:ota-day]
 
 #### FW.54 — STOP2 RTC-only 300nA: SRAM2-off → RAM-стан (Flash-KV vs RTC-реклемація)
 - **P2** · 👤 · 🟢 · → [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA)
 - **Стан:** 300nA-режим вимикає SRAM2 retention → RAM-only стан гине (RTC DR0..DR19 виживає: EMA/mesh-кеш/Lorenz/delta_t wall-маркер). Host-готово: Flash-KV (`flash_kv.{h,c}`, power-cut тести) + RAM-state інвентар (§2.3.1, групи A/B/C) + 3-осьова RTC-реклемація (§2.3.2: дешева реклемація розміщує live-набір FW.54 у RTC — Flash для нього НЕ потрібен). **DID-інверсія ВИРІШЕНА** (founder, §7): DID = детермінований `f(96-біт UID)` murmur3-fmix32 recompute-on-boot (`did_derive.h` + Ruby-дзеркало `SilkenNet::DidDerivation`, golden g1-g4; нуль → Queen Sentinel) → **DR7 звільнено** (перша реклемація з FW.2-freeze), DID VBAT-durable, однопрохідна фабрика; стара `UID⊕random` (FW.24-fallback) сиротила гаманець при EDLC-розряді. **wire_did зшито обабіч ✅ (2026-07-03):** фабричний транскрипт (`TreeResolver`: create/re-flash/bind/колізія→quarantine на `trees.silicon_uid_hex` + live wrong-board guard `-r32`-preflight до першого `-w32`) + польовий register (мертвий `last(8)`-DID → деривований, ожив double-init guard) — [`03_06 §2/§5`](03_06_Factory_Flashing_and_Key_Provisioning) + [`03_01 §7`](03_01_Firmware_Lifecycle_and_DMA). Канон [`03_01 §2.3`](03_01_Firmware_Lifecycle_and_DMA)/§2.3.1/§2.3.2 + DID-механізм [`03_01 §7`](03_01_Firmware_Lifecycle_and_DMA).
 - [ ] ⚖️ рішення: RTC-реклемація (§2.3.2) vs Flash-KV persist vs SRAM2-retain — свідомо відкладено до bench (приймати з виміряним 300nA floor PPK2/JS220, RUNBOOK 3.1, не з моделлю)
-- [ ] 👤 bench: HAL_FLASH glue + ECCD-політика + вимір 300nA + persist-roundtrip
+- [ ] 👤 bench: HAL_FLASH glue + ECCD-політика + вимір 300nA + persist-roundtrip [bench:flash-kv]
 
 #### FW.59 — Немає reset-cause / crash-телеметрії (обидва вузли)
 - **P2** · 🤖 · ⚪ · → [`03_01 §2`](03_01_Firmware_Lifecycle_and_DMA), [`03_02 §7`](03_02_Queen_Gateway_Firmware)
@@ -747,24 +747,24 @@
 - [ ] 🤖 **✅ buildable-confirmed (vilize 07-11) → окрема сесія (founder)**: `tools/mesh/` Monte-Carlo (RGG+ER, N≈100, q 0.20-0.30, TTL 1..7, depth-BFS-до-Queen, 10⁴ реалізацій; env silken_mesh або reuse silken_md). ⚠️ PREMISE-SHIFT: star-only робить «live routing const» counterfactual → reframe deliverable на 4 живих: wire-defensibility (byte18 magic 5/3), q_c→parametric-insurance (05_05/07_01), seed-deck, ARCH.43-readiness
 - [ ] 🤖 math-обґрунтування у seed-deck форму (Порубльов co-validation door open, не блокер)
 
-#### ARCH.43 — Mesh-relay повернення: wire-rev3 addressing (post-CCM star-only)
+#### ARCH.43 — Mesh-relay повернення: wire-rev3 addressing (post-CCM star-only) [кластер:rendezvous:важіль]
 - **P3** · 🤖+👤 · 🔗 · → [`03_01 §1.9`](03_01_Firmware_Lifecycle_and_DMA)
 - **Стан:** Звужено — FW.2 гейт (в) закрив uplink/demux-вісь двоключовою моделлю (session KEYL per-device + cluster KEYB, [`03_05 §3.1`](03_05_Hardware_Symmetric_Crypto_and_Security)); лишається mesh-вісь. У CCM-еру Сценарій Б мертвий by construction (`#if !FW2_CCM_ENABLED`: air-кадр гине на RX-guard сусіда, TTL у ciphertext) → **star-only прийнято** (ухвала FW.2 (а)); стеля масштабу однієї Queen (TTL=3 · relay-буфер без агрегації · CIFO) + масштаб-відповідь «більше Queen» (ARCH.1/ARCH.10) = [`03_01 §1.9.1`](03_01_Firmware_Lifecycle_and_DMA). Повернення mesh = wire-rev3-клас: cleartext TTL/адресація (mesh-TTL rev2-рішення) + opaque pass-through relay без декрипту + `0x9E` DID-таргет (FW.17 gate (ii), [`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)). Активація post-TRL 6, на масштаб-тригер.
 - [ ] 🔗 передумови: ARCH.26 рандеву-фліп + downlink-wire-ревізія (MAC/FC, [`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security))
 - [ ] 🤖+👤 wire-rev3 addressing-дизайн (cleartext TTL/DID + opaque relay + DID-таргетований downlink)
 
-#### ARCH.8 — Event-Triggered Reporting (тиша = здоров'я) [дім TX-cadence кластера]
+#### ARCH.8 — Event-Triggered Reporting (тиша = здоров'я) [кластер:tx-cadence:дім]
 - **P3** · 🤖+👤 · 🌿 · → `03_01`
 - **Стан:** **Дім TX-cadence кластера (vilize 07-11)** — legitimate far-horizon (≠vacuous, на відміну від важелів): baseline TX іде щопробудження (ФАЗА-4 TX, heartbeat-1/добу НЕ існує), panic-TX additive, не cadence-гейт. Два code-grounded блокери: DCI-precond (per-packet `device_z` anti-fraud) + PoG-конфлікт (`metabolic_health`→GP мінтить щопакет → heartbeat = економічне голодування дерева, поки GP-accrual не time-weighted). ⊃ candidate-важелі: **ARCH.23** (importance), **E.50** (redundancy), **E.12** (boolean, adj) — **cross-ref, НЕ item-merge** (founder 07-11: тримати окремими, ARCH.8=дім). Ядро cadence-policy = 👤-рішення (silence-семантика + PoG-reconciliation + anti-fraud sampling-rate). Double-gated ARCH.22-challenge + E.63. Канон `03_01`.
 - [ ] 👤 cadence-policy tradeoff-рішення (silence-семантика + PoG-accrual reconciliation + anti-fraud sampling)
 - [ ] 🤖 cadence state-machine + challenge-sampling responder (після 👤-policy + ARCH.22 + E.63)
 
 #### ARCH.29 — RTOS Deadlock-Free верифікація (Petri Nets)
-- **P3** · 👤 · 🔗 · → `03_01`
+- **P3** · ⚖️ · ⚫ · → `03_01`
 - **Стан:** vacuous-no-RTOS (vilize 07-11): grep FreeRTOS/osThread/mutex = 0 в owned firmware; Soldier = bare super-loop (soldier `while(1)` → Фази 0-5 → STOP2) → deadlock **неможливий by construction** (нема concurrent tasks/locks). ARCH.20 sibling вже Reframed→академічна «Стаття 7» (00_07 велить ARCH.29 тим самим маршрутом). Реальний liveness-ризик = WDT/IWDG (не deadlock) — покрито SEC.15 (WUT-arming) + `__disable_irq`-секції. Guard-дельта від PN = нуль. → **defer via UNI.19-триаж** (академ-deliverable), НЕ firmware-код. Канон `03_01`.
 - [ ] ⚖️ доля PN-осі через UNI.19-триаж (академ «Стаття 7», консистентно з ARCH.20) — НЕ виконувати як код (vacuous by construction)
 
-#### E.50 — Edge fuzzy_distance dedup на STM32WLE5JC [candidate-важіль ARCH.8]
+#### E.50 — Edge fuzzy_distance dedup на STM32WLE5JC [кластер:tx-cadence:важіль]
 - **P3** · 👤 · 🌿 · → `03_01`
 - **Стан:** vacuous-standalone (vilize 07-11): `fuzzy_distance` = 0 hits; 3 dedup-осі в коді (Queen cmd djb2, CIFO eviction, Soldier beacon) — жодна не E.50; Soldier telemetry-TX-gate = 0. E.50 = вироджений спецвипадок TX-cadence (novelty-suppression) → **candidate-важіль ARCH.8** (дім TX-cadence). Ядро = 👤-policy (чи дозволено гасити TX, коли delta_t = PoG-сигнал E.63 + DCI-cross-verify), не 🤖-shell. ~30-40% = та сама suppression, що ARCH.23. Cross-ref ARCH.8/ARCH.23. Канон `03_01`.
 - [ ] 👤 policy-важіль — розглянути під ARCH.8 cadence-рішенням (не окрема робота)
@@ -775,11 +775,11 @@
 - [ ] 🌿 integer-math Lorenz rewrite (deferred → zkVM-Lorenz milestone; НЕ drift — нульовий за FW.55/FW.31)
 
 #### ARCH.22 — Arithmetic compression для LoRa payload
-- **P3** · 🤖 · 🌿 · → [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)
+- **P3** · 🤖 · ⚫ · → [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)
 - **Стан:** obsolete-premise (vilize 07-11) — «2B λ замість 16B Z, ~34%» мертвий двічі: (1) `device_z` на дроті **ВЖЕ 2B** (`lora_ccm.h` `FW2_DEVICE_Z_SCALE`, uint16 z×512, з FW.2 wire-rev2) — «16B» був старий ECB-**пакет цілком**, не Z-поле → λ(2B)↔Z(2B) = 0 байт економії; (2) 34% (стиснення всього 21B payload) канон **вже відхилив** §10.3 по енергії (big-int/біт > TX-виграш; no-FEC bit-flip руйнує пакет) + airtime символьно-квантований (стрижка байтів усередині блоку безкоштовна). closed-canon-нотатка, не far-horizon-робота; будь-яка зміна device_z→λ = wire-rev3 клас (як ARCH.43). Канон [`03_05 §10.3`](03_05_Hardware_Symmetric_Crypto_and_Security).
 - [ ] 🌿 переоцінити лише в парі з ARCH.43 wire-rev3 + Z-sentinel challenge-sampling — до того premise-obsolete
 
-#### ARCH.23 — Multi-Attribute Utility Function TX (MCU) [candidate-важіль ARCH.8]
+#### ARCH.23 — Multi-Attribute Utility Function TX (MCU) [кластер:tx-cadence:важіль]
 - **P3** · 👤 · 🌿 · → `03_01`
 - **Стан:** vacuous-standalone (vilize 07-11): `utility_function` = 0 hits; per-axis TX-гейти ВЖЕ в коді (cold-defer `Should_Defer_TX`, fauna `Fauna_Should_Sample`, panic-TX `Trigger_Emergency_LoRa_TX`, grace-hello) → weighted-score не додає гейта, лише пере-параметризує. 2/4 осей мертвий сигнал pre-deploy (Vcap=VDDA-proxy, delta_t невалід E.63). Конфлікт з PoG (suppress low-utility = гасить валідний GP-beat). Ядро = 👤-policy (value-of-information), не 🤖-дедлайв. → **candidate-важіль ARCH.8** (дім TX-cadence); ~30-40% та сама suppression, що E.50. Cross-ref ARCH.8/E.50/E.12. Канон `03_01`.
 - [ ] 👤 policy-важіль — розглянути під ARCH.8 cadence-рішенням (не окрема робота)
@@ -800,13 +800,13 @@
 - [ ] 🤖 Kalman-фільтр delta_t (після E.63 bench-калібрування; не пре-білдити — untuned = EMA)
 
 #### E.12 — Boolean minimization TX decision
-- **P3** · 🤖 · 🌿 · → `03_01`
-- **Стан:** vacuous (vilize 07-11): реальна TX-boolean = 2-term AND (`temp<-15 && vcap<4000`, `Should_Defer_TX`), компілятор -O2 вже мінімізує; `Should_Defer_TX` вже винесено + 13 host-тестів (FW.10-гейт). Єдиний у TX-кластері БЕЗ числа виграшу = сигнатура порожнечі — розчиняється в компіляторі + наявному гейті. Cross-ref ARCH.8 (TX-cadence adj — інша вісь: синтаксис ≠ семантика). Канон `03_01`.
+- **P3** · 🤖 · ⚫ · → `03_01`
+- **Стан:** vacuous (vilize 07-11): реальна TX-boolean = 2-term AND (`temp<-15 && vcap<4000`, `Should_Defer_TX`), компілятор -O2 вже мінімізує; `Should_Defer_TX` вже винесено + host-тести FW.10-гейта (suite `make -C firmware/test`). Єдиний у TX-кластері БЕЗ числа виграшу = сигнатура порожнечі — розчиняється в компіляторі + наявному гейті. Cross-ref ARCH.8 (TX-cadence adj — інша вісь: синтаксис ≠ семантика). Канон `03_01`.
 - [ ] 🌿 (vacuous — компілятор мінімізує 2-term; nil-note, не робота)
 
 #### E.15 — Reed-Solomon FEC / Hamming для LoRa
-- **P3** · 🤖+👤 · 🌿 · → [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)
-- **Стан:** vacuous як написано (vilize 07-11): LoRa PHY **CR 4/5 = Hamming-FEC у кремнії SX126x** (`radio.c` LoRa `CodingRate`, `LORA_PANIC_CR_4_5`) → within-packet bit-FEC + bench-BER дублює HW (при потребі — CR-knob 4/5→4/8, одна константа `SetTxConfig`). Чесний far-horizon-залишок = **cross-packet ERASURE-coding** (RS/fountain над N кадрами) для ACK-less uplink проти packet-loss (`03_02:9`), gated frozen-wire + EBFC airtime-бюджет. owner = 👤-design-call (заробляє airtime?), не «напиши FEC». Cross-ref ARCH.22 (LoRa payload-coding; осі протилежні — FEC додає надлишковість, compression прибирає). Канон [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security).
+- **P3** · 🤖+👤 · ⚫ · → [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)
+- **Стан:** vacuous як написано (vilize 07-11): LoRa PHY **CR 4/5 = Hamming-FEC у кремнії SX126x** (`radio.c` LoRa `CodingRate`, `LORA_PANIC_CR_4_5`) → within-packet bit-FEC + bench-BER дублює HW (при потребі — CR-knob 4/5→4/8, одна константа `SetTxConfig`). Чесний far-horizon-залишок = **cross-packet ERASURE-coding** (RS/fountain над N кадрами) для ACK-less uplink проти packet-loss («Критична залежність»-інтро [`03_02`](03_02_Queen_Gateway_Firmware)), gated frozen-wire + EBFC airtime-бюджет. owner = 👤-design-call (заробляє airtime?), не «напиши FEC». Cross-ref ARCH.22 (LoRa payload-coding; осі протилежні — FEC додає надлишковість, compression прибирає). Канон [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security).
 - [ ] 👤 рішення: cross-packet erasure-coding vs CR-knob проти airtime/EBFC (математика в 03_05 airtime — bench-BER НЕ той гейт)
 
 ## §03b · Edge crypto
@@ -834,7 +834,7 @@
 - **P1** · 🤖+👤 · 🟢 · → [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
 - **Стан:** freeze-rationale + PVD-кома side-path канонізовано — `IWDG_STOP=0`+`IWDG_STDBY=0` (LSI-пес лічить у STOP2 max ~32.7с → spurious reset посеред багатогодинного сну) заскриптовано поряд з RDP у `firmware/scripts/bench/01_option_bytes.sh` (RUNBOOK §1.2). Канон [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA).
 - [ ] 👤 застосувати на платі при factory flashing
-- [ ] 👤 bench-верифікація: сон 1 год без spurious reset (RUNBOOK §4.4)
+- [ ] 👤 bench-верифікація: сон 1 год без spurious reset (RUNBOOK §4.4) [bench:lse-rtc-wut]
 - [ ] 👤 bench-audit `MX_RTC_Init`: WUT auto-reload + IT enabled + reliable multi-hour WAKE (не лише no-spurious-reset) — frozen IWDG × SEC.2 RDP-L2 → WUT = ЄДИНИЙ backstop живучості; clock-tree bring-up = FW.49. Деталі [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
 - [ ] 🤖+👤 **hard pre-L2 gate** (× SEC.2): жоден RDP-L2 burn, поки армінг WUT не (а) закоммічена ревʼюйована fn (не регенерований .ioc) і (б) bench-verified на багатогодинне пробудження. Код — на bench-день (LSE clock-tree absent → CI довів би лише compile, не WAKE); author-now додатково потребує host-stub `SetWakeUpTimer_IT` (`soldier_hal_check.c`/`hal_mock.h` стаблять лише `BKUPRead/Write`). Деталі [`03_01 §1.10`](03_01_Firmware_Lifecycle_and_DMA)
 
@@ -852,7 +852,7 @@
 #### SEC.20 — OTA anti-rollback (version-monotonicity + VM-error auto-fallback)
 - **P2** · 🤖+👤 · 🟢 · → [`03_06 §4`](03_06_Factory_Flashing_and_Key_Provisioning), [`03_01 §2`](03_01_Firmware_Lifecycle_and_DMA)
 - **Стан:** Version high-water (`common/ota_antirollback.h`, Flash-KV ключ 0x15) — кожен OTA APPLY мусить СТРОГО перевершити приплив, інакше REJECT (та сама жертва лжемагії, що й крипто-відмова). Носій = **Flash-KV, не RTC** (threat-model: RTC-слот обнулявся б при кожній зимовій смерті EDLC → перший replay старої версії проходив би без атакера; fc_hiwater-прецедент). `!mounted` → degraded-allow. VM-error counter (RTC-persist слот — розкладка [`03_01 §2`](03_01_Firmware_Lifecycle_and_DMA)) — N=3 поспіль **bytecode-exec** збоїв → erase contract → boot embedded baseline («не карати жертву»; лічить лише bytecode-fault, не no-seed/OOM — fallback їх не лікує). journal Flash-KV база вимкнена з фліп-гейтів фіч (SEC.20 = перший НЕ-gated споживач). Host-тести обабіч (flash_kv + soldier_logic); panic-independence + VBAT-persist + fallback-поріг + hiwater-survives-compact (регресія на close-review money-path bug) mutation-verified. ≠ downlink-MAC/FC ([`03_05 §2.4`](03_05_Hardware_Symmetric_Crypto_and_Security), transport-replay). Канон-дім [`03_06 §4`](03_06_Factory_Flashing_and_Key_Provisioning) (replay-нотатка виправлена) + [`03_01 §2`](03_01_Firmware_Lifecycle_and_DMA) (DR0-map). Bench + §3.6-wire ↓.
-- [ ] 👤 bench: фізичний OTA-replay старої версії REJECT на кремнії + fallback-erase спрацьовує (RUNBOOK)
+- [ ] 👤 bench: фізичний OTA-replay старої версії REJECT на кремнії + fallback-erase спрацьовує (RUNBOOK §2.5) [bench:ota-day]
 - [ ] 🔗 §3.6 pre-L2 checklist: «anti-rollback persist» як pre-req (cross-task з SEC.2 — робить one-shot verify durable-gate'ом)
 
 #### SEC.21 — Runtime memory-safety (stack-canary shipped · MPU + fielded-handler residual)
@@ -1543,13 +1543,13 @@
 - **Стан:** Зустрічі **відбулися** (Кирилюк, ректор — 6 трав. 2026; Спрягайло — 8 трав.) → очікується рішення ректорату, рамковий MoU ЧНУ↔SilkenNet **ще не підписаний**; тиша достатньо довга для ввічливого нагадування. NB субординація: ректор делегує операційну ФОТІУС-координацію декану Онищенку (UNI.1) — НЕ маршрутизувати «теплий інтро» через декана після зустрічі з ректором. Канон `08_02`, `08_01`.
 - [ ] 👤 ввічливий follow-up Кирилюк/Спрягайло + дотиснути рамковий MoU (framework — BIZ.10)
 
-#### UNI.11 — ChDTU Базіло+Бондаренко (ПМКТ): акустична валідація фононної лінзи
+#### UNI.11 — ChDTU Базіло+Бондаренко (ПМКТ): акустична валідація фононної лінзи [кластер:fauna:важіль]
 - **P2** · 👤 · ⚪ · → `08_02 §2`, `03_03 §10`
 - **Стан:** Не почато (**P1 у Mongabay-пивоті**, E.59) — ПМКТ (п'єзоелектрика + акуст. метаматеріали): EIS п'єзодиска 25-150кГц (cavitation) + верифікація гіроїдного phonon lens; ціль Q1 *IEEE TBME*. **📐 One-Home частоти кавітації (2026-07-03):** 25-150 кГц (ультразвукова AE, Tyree&Dixon 1983) = ЄДИНЕ правильне число — reframe-пас виправив drift у 4 місцях (03_03 §4.2/§1.2, 01_01 §5.4/§5.6, synthetic.py, manifest), де кавітацію хибно клали в 5-20 кГц. Поточний 16 кГц/Nyquist-8 audible-тракт її **не оцифровує** → cavitation-клас TinyML reframed до **low-freq structural water-stress proxy** (клас лишено, перейменовано наміром); справжня ultrasonic-детекція = цей UNI.11-канал / v3 AI-chip. Канон `08_02 §2`, `03_03 §10` + `03_03 §4.2` (reframe-дім).
 - [ ] 👤 зустріч Базіло+Бондаренко + EIS-протокол + acoustic стенд (HW.1)
 - [ ] 🌿 Mongabay: dawn/dusk Cherkasy Soundscape Library для 5-class TinyML «Fauna» (`08_01 Стаття 24a`) — recordings з UNI.13a (Спрягайло-Гаврилюк): AudioMoth, 4 сезони, ≥30хв dawn+dusk/ділянку, labeled таксони
 
-#### 🌿 UNI.13a — ChNU Біо-хаб (Спрягайло+Гаврилюк): Acoustic Biodiversity Baseline (Mongabay)
+#### 🌿 UNI.13a — ChNU Біо-хаб (Спрягайло+Гаврилюк): Acoustic Biodiversity Baseline (Mongabay) [кластер:fauna:важіль]
 - **P2** · 👤 · 🌿 · → `08_01 §1/§2`, `08_01 Стаття 24a`
 - **Стан:** Far-horizon (Mongabay-пивот) — Delgado et al. (Nicoya, 119 ділянок, 16k год; Mongabay 2026): dawn/dusk fauna-піки = маркер біорізноманіття (NDVI бачить покрив, не функцію). UA-аналог: **Cherkasy Soundscape Library** (4 сезони, з ЧДТУ ПМКТ UNI.11) → ground truth для 5-class TinyML (FW.4-EXT) + Q1. Канон `08_01 §1/§2`, `08_01 Стаття 24a`.
 - [ ] 👤 зустріч Спрягайло (проректор) + Гаврилюк (ННІ природничих) + студенти-біологи + joint methodology workshop (з ЧДТУ ПМКТ) + expedition runs (4 ділянки × 4 сезони × dawn/dusk ≈ 32 записи)
@@ -1645,7 +1645,7 @@
 - [ ] 👤 co-authorship + open-license MoU × 5 (паралельно UNI.4-14) → Master Collaboration Agreement (юрист, не патентний повірений)
 - [ ] 🔗 після UNI.1/9/12/13/14
 
-#### 🌿 BIZ.12 — Horizon Europe CLUSTER 6 заявка (Biodiversity Monitoring, Mongabay pivot)
+#### 🌿 BIZ.12 — Horizon Europe CLUSTER 6 заявка (Biodiversity Monitoring, Mongabay pivot) [кластер:fauna:важіль]
 - **P2** · 👤 · 🌿 · → `08_01 Стаття 24a`, `03_03 §10`
 - **Стан:** Far-horizon — Horizon CL6 Biodiversity Monitoring (2-6 М€, 36-48 міс); SilkenNet = єдиний планетарний D-MRV з micro-acoustic біорізноманіттям. Submission прив'язати до acceptance Статті 24a → «published research». Канон `08_01 Стаття 24a`, `03_03 §10`.
 - [ ] 👤 identify call (HORIZON-CL6-*-BIODIV) → consortium (SilkenNet coord + ЧНУ/ЧДТУ/біо-хаб + 1-2 EU: Linköping/CSIC) → submit при acceptance 24a
@@ -1669,8 +1669,7 @@ DOC-T трекає SSOT doc-drift (узгодження docs↔код) **та** 
 
 | ID | Пункт | Канон |
 |----|-------|-------|
-| DOC-T.33 | **`⚖️` decision-residual маркер** (голова-vs-руки в `👤`) — Фаза 1 ✅ 2026-07-11: легенда 00_07 §розмітка + `00_06 §3` + back-fill 22 чекбоксів (§05 + крос-секційні §01/03/04/06/07/08); lint-safe (чекбокс-теги поза `meta_form_violations`). Фаза 2 (🤖, deferred): `WHO_CANON += ⚖️`-комбо у `lib/tracker/dashboard.rb#meta_form_violations` → `⚖️` дозволено в meta-line WHO (scan-on-section) + легенда-апдейт. | `00_06 §3` |
-| DOC-T.34 | **Tracker structural improvements v2** — 🤖 · ⚪ · founder-approved 07-11 (усі 3); реалізація = **окрема сесія** (lint+міграція, як §02b); vilize-03a-born (38-задачний прохід): (1) 🎯 **bench-session first-class** — `[bench:flash-kv]`-tag + RUNBOOK §6 SSOT (5 сеансів: Flash-KV/parity-dump/LSE-RTC-WUT/CoAP/OTA-day) + tag-symmetry-lint; розв'язує cross-ref-дублювання/asymmetry (зловив FW.8↔FW.20), grep-планування bench-дня (найвища віддача, DRY+automation); (2) 🗄️ **vacuous-маркер** (founder-корекція: НЕ архів-move, мінімум змін) — нова STAGE-іконка `∅` («нема-що-завершувати», ≠ 🟢/🔗/🌿) на items (E.12 · E.15-as-written · ARCH.29 · ARCH.22-premise); items лишаються НА МІСЦІ, lint розрізняє vacuous↔active; легенда `00_06 §3` + STAGE-canon += `∅`; (3) 🏛️ **дім-кластер маркер** — `[кластер:X:дім|важіль]` формалізує ARCH.8/E.59/FW.55/ARCH.26 координатор⊃важелі (DRY без merge). Реалізація = окрема сесія (lint + міграція). | `00_06 §3` |
+| DOC-T.37 | **Historical stan_audit sweep** — 🤖 · ⚪ · народжений норою DOC-T.35/36 (2026-07-12): перший повний прогін `scripts/stan_audit.rb` по 234 айтемах дав ~53 нерозібрані canon-claim хіти (розібрано 3 proof-of-value: SEC.16 = FP «канон описує іншими словами» · HW.16 = справжня діра, канонізовано в `04_02` · E.15 = doc-line-ref-діалект `NN_NN:line` → HARD-guard). Решта хітів = окрема sweep-сесія: кожен розібрати очима (FP / wrong-дім / канонізувати-migrate), FP-класи вбивати В СКРИПТ (negation-exempt патерн). | `00_06 §3` |
 
 _Решта DOC-T resolved → §🗄️ нижче. Нову SSOT doc-drift / tracker-tooling знахідку додавати рядком у таблицю вище._
 
@@ -1680,6 +1679,10 @@ _Решта DOC-T resolved → §🗄️ нижче. Нову SSOT doc-drift / t
 
 | ID | Пункт | Канон |
 |----|-------|-------|
+| DOC-T.33 | `⚖️` decision-residual маркер (голова-vs-руки в `👤`) — Ф1 ✅ 2026-07-11 (легенда + back-fill чекбоксів, lint-safe поза meta-scan); Ф2 ✅ 2026-07-12: `WHO_CANON` += ⚖️-комбо (сольне/`🤖+⚖️`/`👤+⚖️`, decider trailing) + `EXECUTORS` += ⚖️→`:decider`; перший meta-line мешканець — ARCH.29 (`⚖️·⚫`) | `00_06 §3`, 00_07 §розмітка |
+| DOC-T.35 | Volatile-counts у Стан-лідах ✅ 2026-07-12 — нора довела: класи (event-history «176 спек» · скоуп-вимога «12 call-sites у 7 сервісах» · поточний-код лічильник) лексично нерозрізнимі → **HARD-lint відхилено** (FP-шторм); shipped **advisory-вісь 2** `scripts/stan_audit.rb` (число+лічильне слово, класифікація A/B/C/D очима на цемент-сесії) + разова чистка єдиного C-хіта (E.12 «13 host-тестів» → реф suite) | `00_06 §3` |
+| DOC-T.36 | «Канон X»-клейм без канону ✅ 2026-07-12 — shipped **advisory-вісь 1** `scripts/stan_audit.rb` (код-символ зі Стану ∉ заявлені доми; negation-exempt «вичищено X» — клас chain_hash-guard'а; підказка «∈ інший дім / канон ніде»); proof-of-value розбори: SEC.16 FP (04_03 описує) · HW.16 справжня діра → канонізовано `04_02` GatewayTelemetryWorker ❄️/🔥 · E.15 несло doc-line-ref у 03_02 → 4-й line-ref-діалект `NN_NN:line` HARD у `docs:check_refs`; historical sweep → DOC-T.37 | `00_06 §3` |
+| DOC-T.34 | Tracker structural improvements v2 (founder-approved, усі 3) ✅ 2026-07-12: ① bench-session first-class — RUNBOOK §6 сеанс-реєстр (flash-kv/parity-dump/lse-rtc-wut/coap/ota-day) + `[bench:slug]`-теги на bench-чекбоксах + `bench_tag_violations` двостороння симетрія (HARD; закрив FW.8↔FW.20-клас асиметрії); ② vacuous-STAGE `⚫` (founder-pick замість ∅: емодзі-ряд + діаметр-колізія) — E.12/E.15/ARCH.22/ARCH.29 позначені НА МІСЦІ; ③ `[кластер:slug:дім\|важіль]` + `cluster_marker_violations` (HARD) — tx-cadence/fauna/parity/rendezvous формалізовані | `00_06 §3`, RUNBOOK §6 |
 | E.41 | Fire-event 48h latency → severity-гілка ✅ 2026-07-03 (critical+obscured → `escalate_obscured_critical_fire!`: негайний Field-Audit + HOLD payout; non-critical → orbital retry; spec покриває обидва плеча) — residual North-Star дрон-upgrade канонізовано `[PLANNED]` і живе в **E.20** (§04 vilize-архів 2026-07-11) | `04_02 §11`, `05_01` |
 | ARCH.16 | Mobile app для foresters — ЗЛИТО в **E.20** 2026-07-11 (той самий roadmap-рядок `00_01 §4` «мобільний додаток для лісників», той самий Phase-2-блокер; прецедент S6.10; guild-client живе `[ex-ARCH.16]`-чекбоксом + PWA-актив-нотаткою в E.20) | `04_02`, `04_04` |
 | ARCH.61 | Sidekiq Web UI ✅ 2026-07-11 (§04 vilize): `mount Sidekiq::Web => "/sidekiq"` за першим callable route-constraint кодбази — admin-only (дзеркало `admin_or_above?`) + SEC.16 salt-stamp; unmatched → 404 (шлях не розкривається, fail2ban банить проби); constraint = ЄДИНИЙ шлюз (HAProxy path-ACL нема); spec 4 плеча. DeadSet-runbook'и (alerts.yaml + overview-дашборд) тепер шлють на існуючий інструмент | `04_03 §1`, `06_03 §2.8` |
