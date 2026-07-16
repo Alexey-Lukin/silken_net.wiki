@@ -25,7 +25,7 @@
 | [`00_02` — AI Native Engineering and TRL](00_02_AI_Native_Engineering_and_TRL) | AI-Native методологія (philosophy) |
 | [`00_03` — TRL Matrix HIL and Beyond](00_03_TRL_Matrix_HIL_and_Beyond) | Стратегічна дорожня карта + TRL-матриця |
 | [`00_04` — Shape Up Operations and RnD Clusters](00_04_Shape_Up_Operations_and_RnD_Clusters) | Shape Up operations; §5.2 Betting Table, §6 Academic Semester |
-| [`04_02` — Business Logic and Services](04_02_Business_Logic_and_Services) | §13b Drift Register (живиться результатами SSOT Integrity Guard) |
+| [`04_02` — Business Logic and Services](04_02_Business_Logic_and_Services) | §13b Doc↔Code Sync: механіка — гейт `model_doc_sync` (НЕ цей guard), семантика — ручний cool-down аудит ([`00_04 §5.3`](00_04_Shape_Up_Operations_and_RnD_Clusters)); відкриті drift-айтеми → [`00_07`](00_07_Action_Plan_Tracker) |
 | [`06_01` — Deployment Kamal Terraform](06_01_Deployment_Kamal_Terraform) | Kamal / Terraform CI integration |
 | [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | Open backlog (OPS.3 / OPS.4 + trl_sync/labeler) |
 
@@ -54,7 +54,7 @@
 | **Assigned Agent** | Single Select | Виконавець: `Architect`, `AI Agent`, `Lab (ChNU)`, `Factory`, `nTop Expert`. |
 | **Module** | Single Select | Компонент екосистеми (наприклад, `04: Server Core`). Формує Swimlanes. |
 | **Appetite** | Single Select | `Small Batch` (1-2w) або `Big Bet` (6w) згідно з методологією Shape Up. |
-| **SSOT Link** | URL | Пряме посилання на сторінку Wiki або звіт (Лабораторна валідація). |
+| **SSOT Link** | Text | Пряме посилання на сторінку Wiki або звіт (Лабораторна валідація). Тип Text, бо Projects V2 не має URL-dataType (`GithubBootstrap::FIELDS` = `:text`). |
 | **R&D Cluster** | Single Select | Primary кластер відповідальності — **рівно ОДИН** (accountability): `A — Hardware/EBFC`, `B — Verification/Math`, `C — Scaling/Cloud`, `D — Compliance/Legal`. *(«Cross-cluster» прибрано як resting-стан поля — крос-кластерність виражають secondary-лейбли `cluster-ref:*` (§4.2); драйвер завжди один, [`00_04 §2`](00_04_Shape_Up_Operations_and_RnD_Clusters).)* |
 | **Shape Up Stage** | Single Select | Стадія всередині 8-тижневого циклу: `Shaping`, `Bet (active)`, `Building`, `Hill (uphill)`, `Hill (downhill)`, `Park`, `Drop`, `Done` |
 | **Cycle** | Single Select | Cycle milestone (формат `YYYY.QN`): `Cycle 2026.Q2`, `Cycle 2026.Q3`, … |
@@ -106,7 +106,7 @@ done
 
 - **Тригер:** `issues: types: [closed]`
 - **Умова:** Завдання закрите (Done).
-- **Дія (TRL-stratified gate):** скрипт зчитує `Target TRL` закритого Issue. **`Target TRL ≤ 4`** → авто-перезапис `Current TRL` (картка «перелітає» у нову колонку), бо рев'ю TRL 1-4 делеговане лідам + CI ([`00_04 §3`](00_04_Shape_Up_Operations_and_RnD_Clusters)). **`Target TRL ≥ 5`** → скрипт **НЕ** рухає `Current TRL`, а ставить статус **`Pending Architect Approval`** + коментує issue; реальне просування відбувається лише за наявності лейбла `architect-approved` (його ставить виключно Архітектор). Це поважає обов'язкові TRL-гейти 4→5 / 6→7 / 8→9 (Architect/DAO approval, [`00_04 §3`](00_04_Shape_Up_Operations_and_RnD_Clusters), [`00_02 §5`](00_02_AI_Native_Engineering_and_TRL)). Додатково: рахує `completion_semester` з `closed_at` (UTC) → поле `Academic Semester`.
+- **Дія (TRL-stratified gate):** скрипт зчитує `Target TRL` закритого Issue. **`Target TRL ≤ 4`** → авто-перезапис `Current TRL` (картка «перелітає» у нову колонку), бо рев'ю TRL 1-4 делеговане лідам + CI ([`00_04 §3`](00_04_Shape_Up_Operations_and_RnD_Clusters)). **`Target TRL ≥ 5`** → скрипт **НЕ** рухає `Current TRL` (warning у run-лозі пояснює причину); просування відбувається лише за наявності лейбла `architect-approved` (його ставить виключно Архітектор). Інваріант тримає **лейбл**, не статус-поле: окремого поля `Status` схема §1.1 свідомо не має (лайфсайкл картки живе у `Shape Up Stage` — друге стан-поле було б подвійним домом), а коментар-нотифікація без другого maintainer'а — ритуал (присуд ⚖️ 2026-07-16). Це поважає обов'язкові TRL-гейти 4→5 / 6→7 / 8→9 (Architect/DAO approval, [`00_04 §3`](00_04_Shape_Up_Operations_and_RnD_Clusters), [`00_02 §5`](00_02_AI_Native_Engineering_and_TRL)). Додатково: рахує `completion_semester` з `closed_at` (UTC) → поле `Academic Semester`.
 - **Авторизація:** наразі `secrets.PROJECT_PAT` (PAT Архітектора). ⚠️ **Рекомендація безпеки:** мігрувати на **GitHub App installation token** (fine-grained, авто-ротація, short-lived) — PAT прив'язаний до акаунта, надто широкий, протермінується й тихо ламає пайплайн. **Важливо:** дефолтний `secrets.GITHUB_TOKEN` тут НЕ підходить — він **не має доступу до Projects V2** (а permission `repository-projects` покриває лише *classic* projects, не V2). Тож єдина безпечна заміна PAT для Projects V2 — **GitHub App token**. Tracked → [`00_07`](00_07_Action_Plan_Tracker).
 
 > **Чому gate, а не безумовний авто-рух:** інакше будь-який «Close Issue» (розробник або AI-агент) підняв би технологію до TRL 9, обійшовши обов'язкові Architect/DAO-гейти — і TRL-метрика з інструмента оцінки зрілості виродилась би у звичайний task-tracker. Авто-рух лишається лише для TRL 1-4 (рев'ю там і так делеговане); TRL ≥5 завжди проходить людський gate. **`trl_sync.yml` реалізує цей gate (OPS.9): для Target TRL ≥5 без лейбла `architect-approved` `Current TRL` НЕ рухається. Workflow активується по provision `PROJECT_PAT` (OPS.1 → [`00_07`](00_07_Action_Plan_Tracker)).**
@@ -134,64 +134,13 @@ jobs:
 
 Автоматична перевірка актуальності документації (The Codex).
 
-- **Умова:** Pull Request вносить зміни в `app/models/`, `app/services/`, `firmware/` або `contracts/`.
-- **Дія:** Action перевіряє наявність відповідних змін у папці `docs/` (або заповненого поля `SSOT Link` у linked issue). Мердж блокується, якщо документація не оновлена.
-- **Bypass:** PR із semantic-label з whitelist (`type:chore`, `type:deps`, `type:perf`, `type:test`) автоматично пропускається — ці типи **за визначенням** не змінюють архітектуру/контракти. **`type:refactor` та `type:bugfix` навмисно ВИКЛЮЧЕНО з auto-bypass**: рефакторинг змінює імена класів / шляхи (напр. `app/services/blockchain_minting_service.rb`), а багфікс — логіку (класичний приклад: FW.7 Lorenz BigDecimal→Float) → обидва спричиняють Context Drift у Wiki. Для них guard вимагає **або** оновлення відповідного `docs/`-файла, **або** запис у Drift Register ([`04_02 §13b`](04_02_Business_Logic_and_Services)) — а він сам є зміною у [`04_02`](04_02_Business_Logic_and_Services), тож автоматично задовольняє перевірку. Явний вибір label лишається форс-функцією: автор класифікує зміну, а не додає порожній коміт у `docs/`.
+- **Умова:** Pull Request вносить зміни в захищені зони: `app/{models,services,workers}/`, `firmware/{soldier,queen,bio_contracts,common}/` або `contracts/` (точний список — `paths:`-фільтр живого файла; він дзеркалить `mappings` у скрипті — розширювати ОБИДВА).
+- **Дія:** Action перевіряє наявність відповідних змін у `docs/` (або `README.md`/`CLAUDE.md`). Якщо документація не оновлена — чек червоніє (`core.setFailed`), але **advisory за позицією**: він не в required-списку branch-protection, мердж фізично не блокується — так ратифіковано [`06_07 §2`](06_07_CICD_and_Runbook_Index).
+- **Bypass:** PR із semantic-label з whitelist (`type:chore`, `type:deps`, `type:perf`, `type:test`) автоматично пропускається — ці типи **за визначенням** не змінюють архітектуру/контракти. **`type:refactor` та `type:bugfix` навмисно ВИКЛЮЧЕНО з auto-bypass**: рефакторинг змінює імена класів / шляхи (напр. `app/services/blockchain_minting_service.rb`), а багфікс — логіку (класичний приклад: FW.7 Lorenz BigDecimal→Float) → обидва спричиняють Context Drift у Wiki. Для них guard вимагає **або** оновлення відповідного `docs/`-файла, **або** запис відкритого drift-айтема у [`00_07`](00_07_Action_Plan_Tracker) (One-Home для backlog — саме туди їх адресує [`04_02 §13b`](04_02_Business_Logic_and_Services), а не в датований лог у каноні) — а він сам є зміною у `docs/`, тож автоматично задовольняє перевірку. Явний вибір label лишається форс-функцією: автор класифікує зміну, а не додає порожній коміт у `docs/`.
 
 > **Чому семантичні label замість `skip-ssot-guard`:** Generic skip-label буде зловживатись (натиснув-обійшов). Семантичні `type:*` змушують автора публічно класифікувати зміну. Якщо PR має `type:bugfix`, але насправді міняє схему — code reviewer одразу побачить mismatch у заголовку та назві label.
 
-```yaml
-# .github/workflows/ssot_guard.yml
-name: CI · SSOT Guard
-on:
-  pull_request:
-    paths:
-      - 'app/models/**'
-      - 'app/services/**'
-      - 'firmware/**'
-      - 'contracts/**'
-jobs:
-  guard:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-
-      - name: Check bypass labels
-        id: bypass
-        env:
-          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
-        run: |
-          # Whitelist non-architectural change types.
-          # type:refactor / type:bugfix НЕ тут — вони міняють імена/шляхи/логіку (drift). Див. §2.3.
-          BYPASS_LABELS="type:chore type:deps type:perf type:test"
-          for label in $BYPASS_LABELS; do
-            if echo "$LABELS" | grep -q "\"$label\""; then
-              echo "✅ Bypass: PR has label '$label' — non-architectural change, SSOT update not required."
-              echo "skip=true" >> $GITHUB_OUTPUT
-              exit 0
-            fi
-          done
-          echo "skip=false" >> $GITHUB_OUTPUT
-
-      - name: Check docs/ changes
-        if: steps.bypass.outputs.skip == 'false'
-        run: |
-          BASE=${{ github.event.pull_request.base.sha }}
-          HEAD=${{ github.event.pull_request.head.sha }}
-          CODE_CHANGED=$(git diff --name-only $BASE $HEAD | grep -E '^(app|firmware|contracts)/' | wc -l)
-          DOCS_CHANGED=$(git diff --name-only $BASE $HEAD | grep -E '^docs/' | wc -l)
-          if [ "$CODE_CHANGED" -gt 0 ] && [ "$DOCS_CHANGED" -eq 0 ]; then
-            echo "❌ Code changed but no docs/* updated."
-            echo ""
-            echo "Either:"
-            echo "  (a) Update the relevant SSOT file in docs/ (for type:refactor / type:bugfix a"
-            echo "      Drift Register entry in docs/04_02 §13b counts as a docs/ change), or"
-            echo "  (b) Add one of: type:chore, type:deps, type:perf, type:test"
-            echo "      if this PR genuinely does not alter architecture or logic."
-            exit 1
-          fi
-```
+> **One-Home:** живий файл — `.github/workflows/ssot_guard.yml` (`github-script`/JS: diff base...head → `mappings`-матч захищених зон → bypass-лейбли → `core.setFailed`); код тут не дублюється (прецедент §2.6 — YAML-дзеркало розійшлось із файлом і було згорнуто).
 
 **`type:*` labels потрібно додати у `.github/labels.yml`** як частину Labels-as-Code SSOT (див. §2.5). Auto-bypass SSOT Guard дають **лише** `chore/deps/perf/test` (§2.3). Запропоновані визначення:
 
@@ -255,45 +204,16 @@ jobs:
 
 Routes PRs автоматично у відповідні кластери на основі шляхів файлів.
 
-> **⚠️ Конфіг — `actions/labeler@v6` синтаксис, overlap усунено:** (1) попередній `- any: [...]` формат був v4 і не парситься на v6; (2) широкий `app/**` кластера C **поглинав** спеціалізовані піддерева B (`iotex`, `attractor*`, `seed_derivation*`) і D (`hadron_*`) → PR отримував ДВА primary-cluster labels, ламаючи взаємовиключність (§4.1). Тепер C явно виключає їх (`!`-глоби) → специфічний кластер виграє над загальним. (3) `chainlink_router_version*` прибрано з primary-B (це Router-ABI **failover**, інфраструктура — [`06_08`](06_08_Resilience_and_Failover_Policy), а не математика/ZK) → лишається primary-C через `app/**` + secondary `cluster-ref:B`, як інші web3-сервіси. PR, що чіпає одночасно різні top-level дерева (напр. `app/` + `contracts/`) — справді cross-cluster, резолвиться вручну (`cluster:cross-cluster`, §4.1). Застосування цих правок у реальному `.github/labeler.yml` — tracked у [`00_07`](00_07_Action_Plan_Tracker).
+> **Конфіг = SSOT у [`.github/labeler.yml`](https://github.com/Alexey-Lukin/silken_net/blob/main/.github/labeler.yml); тут — лише політика.** Дзеркало глобів раніше жило в цьому §, розійшлося з файлом у 5 місцях і навіть іменувало неіснуючий `module:06-infra` (живий — `module:06-matrix`, §4.4) — прибрано за One-Home, як solc-pragma. Правки застосовані (OPS.9 — вже в архіві [`00_07`](00_07_Action_Plan_Tracker)); coverage-residual → [`00_07`](00_07_Action_Plan_Tracker) OPS.3.
 
-```yaml
-# .github/labeler.yml — config (actions/labeler@v6 syntax: changed-files / *-glob-to-*-file)
-# Primary cluster labels mutually-exclusive (§4.1): спеціалізовані B/D-піддерева
-# ВИКЛЮЧЕНО з широкого app/** кластера C (!-глоби) → специфічний кластер виграє.
-'cluster:C-scaling':
-  - all:
-      - changed-files:
-          - any-glob-to-any-file: ['app/**', 'config/**', 'lib/**', 'db/**', 'spec/**']
-      - changed-files:
-          - all-globs-to-all-files:
-              - '!app/services/iotex/**'
-              - '!app/services/silken_net/attractor*'
-              - '!app/services/silken_net/seed_derivation*'
-              - '!app/services/polygon/hadron_*'
-'cluster:D-compliance':
-  - changed-files:
-      - any-glob-to-any-file: ['app/services/polygon/hadron_*', 'docs/07_*']
-'cluster:A-hardware':
-  - changed-files:
-      - any-glob-to-any-file: ['firmware/**', 'docs/01_*', 'docs/02_*', 'docs/08_*']
-'cluster:B-verification':
-  - changed-files:
-      - any-glob-to-any-file: ['contracts/**', 'app/services/iotex/**', 'app/services/silken_net/attractor*', 'app/services/silken_net/seed_derivation*']
-# secondary (RACI consult) — НЕ mutually-exclusive, співіснують з primary C:
-'cluster-ref:B':
-  - changed-files:
-      - any-glob-to-any-file: ['app/services/blockchain_*', 'app/services/celo/**', 'app/services/solana/**', 'app/services/web3/chainlink_router_version*']
-'module:04-server-core':
-  - changed-files:
-      - any-glob-to-any-file: ['app/models/**', 'app/controllers/**', 'app/services/**', 'app/workers/**', 'app/views/**']
-'module:03-firmware':
-  - changed-files:
-      - any-glob-to-any-file: ['firmware/**']
-'module:06-infra':
-  - changed-files:
-      - any-glob-to-any-file: ['deploy/**', '.kamal/**', 'terraform/**']
-```
+**Політика роутингу (durable):**
+
+- **Primary-кластери взаємовиключні** (§4.1): широкий `app/**` кластера C **мусить** явно виключати спеціалізовані піддерева B (`iotex`, `attractor*`, `seed_derivation*`) і D (`hadron_*`) — інакше PR дістає два primary-label; специфічний кластер виграє над загальним.
+- 🔴 **`all:`-обгортка обов'язкова скрізь, де є негативні глоби.** Матчери під одним `changed-files` дефолтяться в `any:` (**OR**) → негативна клауза сама матчить кожен PR поза виключеними піддеревами, і лейбл липне на все. AND дає лише `- all:` з окремими `changed-files`-блоками. Цей баг був живий (C липнув на всі PR) і пофікшений 2026-07-16 — деталь у [`00_07`](00_07_Action_Plan_Tracker) OPS.3.
+- `chainlink_router_version*` — **не** primary-B: це Router-ABI failover, інфраструктура ([`06_08`](06_08_Resilience_and_Failover_Policy)), а не математика/ZK → primary-C через `app/**` + secondary `cluster-ref:B`, як інші web3-сервіси.
+- PR, що чіпає різні top-level дерева (`app/` + `contracts/`) — справді cross-cluster → `cluster:cross-cluster` як **транзитний** triage-маркер (§4.1), резолвиться вручну.
+- **Routing-coverage = інваріант §4.1** (100% accountability): кожен шлях мусить мати primary-кластер. Відкриті діри (`.github/**`, `docs/03_*` — сьогодні без жодного `cluster:*`) → [`00_07`](00_07_Action_Plan_Tracker) OPS.3.
+
 
 ```yaml
 # .github/workflows/labeler.yml  (skeleton — реальний файл SHA-пінить `uses:` + має harden-runner першим кроком, §2.7)
@@ -390,13 +310,13 @@ jobs:
 - `complexity:XS/S/M/L/XL`
 - `agent:ai` / `agent:human` / `agent:ops` / `agent:hybrid` _(назви labels без emoji у [`.github/labels.yml`](https://github.com/Alexey-Lukin/silken_net/blob/main/.github/labels.yml); emoji `🤖 / 👤 / 🔧 / 🔗` — **візуальні маркери виконавця**: передусім swimlane-навігація у [`00_07`](00_07_Action_Plan_Tracker), а в каноні Tier I/II трапляються точково (👤 bench-residual / 🤖 AI-doable))_
 - `module:00-codex` / `module:01-anchor` / `module:02-capsule` / `module:03-firmware` / `module:04-server-core` / `module:05-ledger` / `module:06-matrix` / `module:07-naas` / `module:08-academic`
-- `type:chore` / `type:deps` / `type:perf` / `type:test` — **SSOT Guard auto-bypass**; `type:refactor` / `type:bugfix` — класифікація **без** bypass (вимагають docs-update або Drift Register, див. §2.3)
+- `type:chore` / `type:deps` / `type:perf` / `type:test` — **SSOT Guard auto-bypass**; `type:refactor` / `type:bugfix` — класифікація **без** bypass (вимагають docs-update або запису в [`00_07`](00_07_Action_Plan_Tracker), див. §2.3)
 
 ---
 
 ## ✔️ 5. Верифікація та Критерії Виходу
 
-- **Протокол тестування:** Закриття тестового Issue з `Target TRL ≤ 4` фізично переміщує колонку на дошці "Матриця TRL" без ручного втручання; Issue з `Target TRL ≥ 5` переходить у `Pending Architect Approval` і просувається лише після лейбла `architect-approved` (§2.2 gate).
+- **Протокол тестування:** Закриття тестового Issue з `Target TRL ≤ 4` фізично переміщує колонку на дошці "Матриця TRL" без ручного втручання; Issue з `Target TRL ≥ 5` лишається на місці (warning у run-лозі) і просувається лише після лейбла `architect-approved` (§2.2 gate).
 - **Критерій Виходу:** Жодного ручного перетягування карток. Єдине свідоме втручання Архітектора — `architect-approved` на TRL-гейтах ≥5 (approval, а не рутинна зміна статусу).
 - **Критерій IaC:** Жодного ручного клікання у GitHub UI для створення / видалення labels (все через `.github/labels.yml`).
 - **Результат валідації:** `[Dashboard: SilkenNet Command Center]` (URL TBD)

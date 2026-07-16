@@ -87,75 +87,75 @@
 > Process-automation, Projects-V2/IaC та SSOT-tooling — канон `00_04`/`00_05`. P0-гейти — у 🚦 Critical Path.
 
 #### OPS.1 — TRL Auto-Advancement GitHub Action
-- **P1** · 👤 · 🟢 · → `00_05`
-- **Стан:** `trl_sync.yml` реалізовано — GraphQL Projects v2 + TRL≥5 architect-approval gate (OPS.9); чекає лише secret-provision, канон `00_05 §2.2`.
+- **P1** · 🤖+👤 · 🟡 · → [`00_05 §2.2`](00_05_GitHub_Projects_and_IaC_Automation)
+- **Стан:** Машинна половина **ПОВНА** (2026-07-16): `trl_sync.yml` = GraphQL Projects v2 resolve→mutate + semester-stamp + `permissions: {}` + harden-runner + **TRL≥5 label-gate** (OPS.9: без `architect-approved` `Current TRL` НЕ рухається; warning у run-лозі) + `architect-approved` заведено в `.github/labels.yml` (Labels-as-IaC синкає сам). **Присуд ⚖️ 2026-07-16:** канон-визначення гейта звужено до реального label-gate + warning ([`00_05 §2.2`](00_05_GitHub_Projects_and_IaC_Automation)/[`§5`](00_05_GitHub_Projects_and_IaC_Automation)) — інваріант тримає **лейбл**; окреме поле `Status` було б подвійним домом лайфсайклу (`Shape Up Stage`, [`00_05 §1.1`](00_05_GitHub_Projects_and_IaC_Automation)), а `createComment` без другого maintainer'а — ритуал (і ламав би `permissions: {}` на `issues: write`). `PROJECT_OWNER`/`PROJECT_NUMBER` = дефолти `bin/bootstrap_github.sh`, не блокують. Workflow інертний до `PROJECT_PAT` — лишилась чисто 👤-половина.
 - [ ] 👤 створити `PROJECT_PAT` (project:write) + тест з issues
-- [ ] 👤 (security) мігрувати `PROJECT_PAT` → GitHub App installation token (`GITHUB_TOKEN` не вміє Projects V2; `00_05 §2.2`)
-
-#### OPS.2 — SSOT Integrity Guard
-- **P1** · 👤 · 🟢 · → `00_05`
-- **Стан:** Hard SSOT-gate **landed (2026-06-19):** `main` (branch-protection, `enforce_admins=false`) вимагає `CI passed` (ci-ok) **+ `Docs passed`** — `docs-ok` always-on aggregate у `docs.yml` (tracker:check/docs:check_refs/linter-specs/model-sync гейтяться `changes`-джобом, але `docs-ok` `if: always()`, тож надійний required-чек; path-gated `docs_check` напряму required бути не може — блокував би code-only PR). `ssot_guard.yml` (`type:*` bypass) біжить path-gated advisory поруч. Канон `06_07 §2`, `00_05 §2.3`.
-- [ ] 👤 (опц.) увімкнути "Require review from Code Owners" коли зʼявиться другий рев'юер (CODEOWNERS уже на місці)
+- [ ] 👤 (security) мігрувати `PROJECT_PAT` → GitHub App installation token (`GITHUB_TOKEN` не вміє Projects V2)
 
 #### OPS.3 — R&D Portfolio Management: Shape Up + cluster routing
-- **P1** · 👤 · 🟢 · → `00_04 §5`, `00_05 §6`
-- **Стан:** Shape Up template + Projects V2 kanban-mapping реалізовано (R&D Cluster/Stage/Cycle + auto-routing; 4 кластери A/B/C/D) — `00_04 §5`, `00_05 §6`.
-- [ ] 👤 перший betting cycle після UNI.1/UNI.14
+- **P1** · 🤖+👤 · 🟢 · → `00_04 §5`, `00_05 §6`
+- **Стан:** Shape Up template (`.github/ISSUE_TEMPLATE/shape_up_task.md`) + Projects V2 kanban-mapping реалізовано (R&D Cluster/Stage/Cycle; 4 кластери A/B/C/D) — `00_04 §5`, `00_05 §6`. ⚠️ **Auto-routing був зламаний і полагоджений 2026-07-16:** матчери під одним `changed-files` дефолтяться в `any:` (OR), тож негативна клауза сама матчила будь-який PR поза виключеними піддеревами → `cluster:C-scaling` липнув на ВСІ відкриті PR (8 із них `.github`-only). Фікс = `all:`-обгортка, форму взято з канон-блоку §2.6 (він єдиний був правий). `sync-labels: true` зніме хибний лейбл сам на наступному `synchronize`. **Оголилося те, що баг маскував — routing-coverage неповний:** `.github/**` і `docs/03_*` не матчаться ЖОДНИМ `cluster:*`, а §4.1 вимагає 100% accountability («завдання не може лишатися нічиїм»). Фікс структурно-verified (YAML + доку labeler), **не** mutation-verified — спек на роутинг у репо нема.
+- [ ] 🤖 закрити coverage-діри auto-routing: `.github/**` + `docs/03_*` без кластера (§4.1 100%-accountability)
+- [ ] 🤖 verify labeler на першому PR після фіксу (structural-only сьогодні)
+- [ ] 🔗 перший betting cycle → UNI.1/UNI.14 (gated-at-home, прецедент FW.42; eventual-WHO лишається тут)
 
 #### OPS.4 — GitHub Projects V2: семестрова синхронізація з ChNU/ChDTU
-- **P2** · 👤 · 🟢 · → `00_05 §5`
-- **Стан:** семестр-мапінг реалізовано (Fall/Spring + TRL milestones + 15.VI; `trl_sync.yml` стемпить `Academic Semester`) — `00_05 §5`.
-- [ ] 👤 узгодити календар з ФОТІУС (UNI.2) + створити `Academic Semester` single-select field у Projects V2
+- **P2** · 👤 · 🟢 · → [`00_04 §6`](00_04_Shape_Up_Operations_and_RnD_Clusters)
+- **Стан:** Host-код готовий і **інертний**: `trl_sync.yml` рахує семестр із `closed_at` (UTC) і стемпить `Academic Semester` (graceful no-op, якщо поля нема) — але весь workflow мовчить до `PROJECT_PAT` (гейт → OPS.1), а саме поле з'являється на дошці лише bootstrap-прогоном (OPS.6). Канон календаря — [`00_04 §6`](00_04_Shape_Up_Operations_and_RnD_Clusters) (мапінг Fall/Spring [`§6.2`](00_04_Shape_Up_Operations_and_RnD_Clusters); TRL↔семестр + 15.VI hard-deadline [`§6.3`](00_04_Shape_Up_Operations_and_RnD_Clusters)); схема поля — [`00_05 §1.1`](00_05_GitHub_Projects_and_IaC_Automation). «Створити field» руками не треба: `GithubBootstrap::FIELDS` уже несе `Academic Semester` — це той самий OPS.6-прогін, не окрема робота.
+- [ ] 🔗 узгодити академ-календар з ФОТІУС → UNI.2 (ті самі зустрічі; eventual-WHO живе там)
+- [ ] 🔗 створення `Academic Semester` на живій дошці → OPS.6 (`FIELDS` уже містить поле — дубль bootstrap-прогону)
 
 #### OPS.6 — Bootstrap scripts для GitHub Projects V2 + IaC initial sync
-- **P2** · 👤 · 🟢 · → `00_05 §1.2/§6`
-- **Стан:** `lib/github_bootstrap.rb` готовий (`FIELDS` SSOT, idempotent GraphQL diff, rake `github:bootstrap`, RSpec-покрито) — `00_05 §1.2/§6`.
-- [ ] 👤 запустити `bin/bootstrap_github.sh` проти живого Projects V2 при setup/fork
+- **P2** · 🤖+👤 · 🟢 · → `00_05 §1.2/§6`
+- **Стан:** Машинна частина зацементована — `lib/github_bootstrap.rb` (`FIELDS` = код-SSOT схеми, справжній idempotent GraphQL diff read→create-missing, rake `github:bootstrap`, mock-GraphQL спека). ⚠️ **Але `FIELDS` розійшовся з каноном [`00_05 §1.1`](00_05_GitHub_Projects_and_IaC_Automation), і спека дрейф ЦЕМЕНТУЄ:** `CLUSTER_OPTIONS` досі несе `Cross-cluster`, скасований §1.1 комітом `352b661e` (2026-06-02), а спека асертить його присутність — зелений CI на скасованому значенні (дзеркало `cem_canon_sync`-приводу: golden-тест локає хибне число). **Порядок робіт жорсткий:** diff іде лише за ІМЕНЕМ поля → 👤-прогін ДО фіксу запече 5-ту опцію на живій дошці назавжди (повторний прогін відрапортує `:exists`; зняти = ручна data-touching операція в UI). Похідне, не блокер: `MODULE_OPTIONS` = `"NN: Module"`-плейсхолдер, тоді як §1.1 обіцяє «Формує Swimlanes», а `.github/labels.yml` заявляє «matches Project V2 Module field» — заява сьогодні хибна (закрита дев'ятка імен живе саме там + §4.4). Походження сліпої зони: схемою володів **OPS.5** (§🗄️) з канон-рефом на §1.1 — айтем заархівували ДО того, як канон поїхав. Канон `00_05 §1.2/§6`.
+- [x] 🤖 **✅ вирівняно 2026-07-16** — `CLUSTER_OPTIONS` −`Cross-cluster` (односторонні двері зняті) · `MODULE_OPTIONS` ← закрита дев'ятка `.github/labels.yml`; спека **тепер ЧИТАЄ канон** (парсить рядок R&D Cluster із §1.1) замість hand-copy — перший такий прецедент у репо; mutation-verified
+- [x] 🤖 ✅ 2026-07-16 — `SEMESTER_OPTIONS` +`Fall 2025-2026` першою (за [`00_05 §1.1`](00_05_GitHub_Projects_and_IaC_Automation)) · `SSOT Link`-тип у §1.1 виправлено `URL`→`Text` (Projects V2 URL-dataType не має — правий був код)
+- [ ] 🤖 durable-гейт `field_canon_sync` (row-scoped: строгий 1:1 на іменах полів + опції лише на ЗАКРИТИХ рядках §1.1; Module/Cycle/Semester = еліпсис-рядки → skip або пінити проти `.github/labels.yml`). ⚠️ **обов'язково +`lib/github_bootstrap.rb` у `changes`-філтр `docs.yml`** — інакше guard декоративний (`ci.yml` `ruby`-філтр не має `docs/**`, тож спека-шлях сліпий до docs-only дрейфу)
+- [ ] 🤖 `bin/bootstrap_github.sh`: `SHAPING_STUB` документований, але ніде не читається (`exec` — останній рядок) → канон §6 крок 4 не реалізований; крок 1 друкує «✓ clean» за `git diff HEAD` = uncommitted, а шапка обіцяє **unpushed** (`labels_sync.yml` тригериться на push)
+- [ ] 👤 запустити `bin/bootstrap_github.sh` проти живого Projects V2 при setup/fork — **лише ПІСЛЯ 🤖-фіксу** (порядок ↑); потребує `gh auth --scopes project,repo` (поточний токен project-скоупу не має)
 
 #### OPS.7 — 00_07 → Projects V2 draft-issues sync (tracker-as-tasks IaC)
 - **P3** · 🤖 · ⚪ · → `00_05 §1.2`
-- **Стан:** Не почато — скрипт-парсер 00_07-пунктів (`#### ID` + meta-line + відкриті `[ ]`) → idempotent sync у Projects V2 draft-issues (поля з `lib/github_bootstrap.rb`: Module/TRL/Cluster/Appetite/SSOT Link). Спирається на канонну форму пункту (інтро 00_07) — стандартизація трекера = передумова; чернетки скрипта нема, founder відклав («як треба»). Канон `00_05 §1.2`.
-- [ ] 🤖 парсер 00_07 → draft-issues (idempotent за ID; pri/executor/module → поля)
-- [ ] 👤 прогін проти живого Projects V2
+- **Стан:** Не почато — sync 00_07-пунктів у Projects V2 draft-issues. **Передумова знята:** форма пункту вже HARD-enforced (`meta_form_violations`/`verdict_lead_violations`), а `Tracker::Dashboard.parse` віддає готовий `Item` — тож це чистий build на наявному парсері, не «новий парсер». Обсяг чесно **день+**, не пів дня: 232 айтеми × ~4 записи ≈ ~900 мутацій + пагінація наявних draft-issues, а `GithubBootstrap::PROJECT_QUERY` вибирає лише `ProjectV2FieldCommon` **без `options`** → option-ID для single-select треба дозапитати (як це вже робить `trl_sync.yml`). З трекера реально виводяться **три** поля: `Module` ← §-секція, `SSOT Link` ← канон-реф, `Assigned Agent` ← WHO (масив → колапс на провідного); `Current/Target TRL` · `Appetite` · `R&D Cluster` · `Cycle` · `Academic Semester` джерела в meta-line не мають — лишаються порожні (колишній список Стану був аспіраційний). `Priority` поля у `FIELDS` нема свідомо (P0–P3 = лейбли, [`00_05 §4.4`](00_05_GitHub_Projects_and_IaC_Automation)), але draft-issue лейблів не носить → поле додати (механіка; процедура — у шапці `github_bootstrap.rb`). Founder відклав **пріоритет** (P3), не рішення: дім ратифіковано [`00_05 §1.2`](00_05_GitHub_Projects_and_IaC_Automation).
+- [ ] 🤖 sync 00_07 → draft-issues (idempotent за ID; §-секція/канон/WHO → поля; + `Priority` у `FIELDS` + `00_05 §1.1` в lockstep)
+- [ ] 👤 прогін проти живого Projects V2 — потребує наявної дошки (OPS.6) + `gh auth --scopes project` (поточний токен скоупу не має)
 
 #### OPS.10 — Supply-chain CI hardening residuals (long tail; CI ~90% done)
 - **P3** · 🤖+👤 · 🟢 · → `00_05`
 - **Стан:** Машинна частина зацементована — SHA-pin усіх Actions + базовий Docker-образ digest-pinned (Dependabot `docker`-ecosystem) + top-level **token-permissions** least-privilege (job-рівневий write-elevation; critical `workflow_run`/`pull_request_target` untrusted-checkout прибрано → `gh api commits`) + **actionlint**-гейт (`workflow_lint`) + `harden-runner` (egress-audit) + `Sec · Scorecard` (Node-24-pined); GitHub-side звірено (secret-scanning + push-protection + CodeQL ON; стале «вимкнено/404» виправлено). Scorecard-findings оброблено: token/checkout/pin — fixed-in-code; solo-структурні (CodeReview/SAST/Fuzzing) + internal-stage false-positive — dismissed-with-reason. Політика+стан → [`00_05 §2.7`](00_05_GitHub_Projects_and_IaC_Automation); інвентар workflow → [`06_07 §1`](06_07_CICD_and_Runbook_Index). **Signed releases (2026-06-25):** GHCR-образ криптографічно підписаний Sigstore-keyless SLSA build-provenance (`actions/attest-build-provenance` у `mirror-ghcr.yml`, OIDC→Fulcio/Rekor, ефемерний ключ не на registry) → closes OpenSSF `signed_releases`; verify-процес у `SECURITY.md`. **Security assurance case (2026-06-25):** структурований `SECURITY_ASSURANCE_CASE.md` (security-claims · threat model · 6 trust-boundaries A–F + guard кожної · Saltzer-Schroeder secure-design · OWASP Top 10 (2021) countermeasure-map · чесні residuals: ECB-no-MIC/L0-custodial/RDP-L2/MFA-incomplete-S6.21/pre-mainnet) → closes OpenSSF `assurance_case`; synthesis-дім реферить canon, не дублює. Лишилися 👤-налаштування:
-- [ ] 👤 require signed commits (`required_signatures`) — runbook [`06_07 §2`](06_07_CICD_and_Runbook_Index)
-- [ ] 🤖 medusa-бінар integrity-verify: `solidity_audit.yml` качає medusa version-pinned БЕЗ верифікації (aderyn/actionlint — sha256-verified), але [`06_07 §1`](06_07_CICD_and_Runbook_Index) числить medusa серед hash-pinned → drift. **Реліз НЕ публікує `.sha256`** (звірено v1.5.1) — публікує **Sigstore attestation** (`medusa-linux-x64.tar.gz.sigstore.json`, Fulcio/Rekor keyless), сильніше за hash. Тож дзеркалити aderyn-`.sha256`-блок не можна. Рекомендація: `cosign verify-blob --bundle …sigstore.json` (identity = crytic/medusa GH-Actions OIDC) — консистентно з нашим GHCR Sigstore build-provenance (OPS.10 `signed_releases`); fallback — скоригувати `06_07 §1` на «Sigstore-signed». Supply-chain policy тут.
+- [ ] 👤 require signed commits (`required_signatures`) — 3-кроковий порядок у runbook [`06_07 §2`](06_07_CICD_and_Runbook_Index) (бот-коміти GitHub підписує сам; `enforce_admins=false` + локальний підпис = запобіжник)
+- [ ] 🤖 medusa integrity-verify: `solidity_audit.yml` крок `Install Medusa` = `curl` + `tar`, нуль верифікації — виконати за присудом ⚖️ нижче
+- [ ] ⚖️ ЧИМ верифікувати medusa (реліз `.sha256` НЕ публікує — лише Sigstore-attestation `medusa-linux-x64.tar.gz.sigstore.json`, тож дзеркалити aderyn-блок не можна): (а) `cosign verify-blob --bundle` — новий тул + egress-залежність, консистентно з нашим GHCR-provenance · (б) захардкодити sha256 `v1.5.1` по-actionlint-івськи — без мережі й нових тулів, строгіше за aderyn · (в) скоригувати клейм [`06_07 §1`](06_07_CICD_and_Runbook_Index) під реальність. Різна робота → присуд перед кодом (прецедент ARCH.59)
+- [ ] 🤖 `conda-lock` ставиться `pipx install conda-lock` (`in_silico_smoke.yml`) — без версії Й без хеша, плаваючий latest: гірше за medusa (той хоч version-pinned) і прямо ламає клейм «pip-встановлювані CI-тулзи hash-pinned» у [`06_07 §1`](06_07_CICD_and_Runbook_Index) + [`00_05 §2.7`](00_05_GitHub_Projects_and_IaC_Automation). Решта pip-поверхонь уже на `--require-hashes` — рецепт відомий
 - [x] ✅ **OpenSSF Best Practices — `silver` earned 2026-06-25** (проєкт [13358](https://www.bestpractices.dev/projects/13358); динамічна плашка в README + `00_00` авто-рендерить рівень — markdown без змін). Passing + silver критерії всі Met (FLOSS · CI · тести · `SECURITY.md` · SAST/DAST ASan+UBSan · `crypto_*` · `input_validation` · `hardening` · `signed_releases` Sigstore build-provenance · `assurance_case` → `SECURITY_ASSURANCE_CASE.md`). Закриває Scorecard `CIIBestPractices` (→ silver-level). **Gold не цілимо** (вимагає bus-factor ≥2 maintainers — solo-структурний бар'єр, як `CodeReview`/`SAST`-Scorecard)
-- [ ] 👤 (опц.) secret-scanning validity-checks + non-provider toggles · `SCORECARD_TOKEN` ([`06_04 §1.3`](06_04_Secrets_Checklist))
+- [ ] 👤 (опц.) `SCORECARD_TOKEN` — fine-grained read-only PAT: вмикає Branch-Protection/Webhooks-перевірки Scorecard, які `GITHUB_TOKEN` не читає ([`06_04 §1.3`](06_04_Secrets_Checklist))
+- [ ] 👤 (опц.) secret-scanning validity-checks + non-provider patterns — GitHub-side toggles, які [`00_05 §2.7`](00_05_GitHub_Projects_and_IaC_Automation) числить за OPS.10, але ніде не описує: перед вмиканням дати їм рядок у §2.7, інакше дім де-факто тут (DRY)
 - [ ] 🤖 [gap-pass §06] Trivy CVE-scan побудованого образу (проти вже-генерованого SBOM `mirror-ghcr.yml`) → SARIF у Security-tab (дзеркало Slither/Aderyn/Scorecard); образ публічний на GHCR для недовірених Akash-провайдерів
 
 #### ARCH.1 — Fractal topology — L2 Conductor nodes
-- **P3** · 🤖 · 🌿 · → [`00_08 §2.1`](00_08_Beyond_TRL9_Planetary_Roadmap)
-- **Стан:** Far-horizon — L2 Conductor nodes (Hub Trees; H-LDSE hierarchical routing, geohashing). Post-TRL 7 scaling. Канон [`00_08 §2.1`](00_08_Beyond_TRL9_Planetary_Roadmap).
-- [ ] 🤖 дизайн L2 Conductor role + H-LDSE routing (design-half; активація post-scale)
+- **P3** · 🤖+⚖️ · 🌿 · → [`00_08 §2.1`](00_08_Beyond_TRL9_Planetary_Roadmap), [`00_08 §2.2`](00_08_Beyond_TRL9_Planetary_Roadmap), [`03_01 §1.9`](03_01_Firmware_Lifecycle_and_DMA)
+- **Стан:** Far-horizon L2-tier (Hub Trees) — агрегація 50–200 Солдатів у один summary замість 100 пакетів ([`§2.1`](00_08_Beyond_TRL9_Planetary_Roadmap)); H-LDSE/геохешинг живе в [`§2.2`](00_08_Beyond_TRL9_Planetary_Roadmap) («цільова еволюція рівня L2», НЕ L1) — звідси другий реф. Роль частково приземлена: [`03_01 §1.9`](03_01_Firmware_Lifecycle_and_DMA) уже канонізував енерго-політику (повний RX у вікні дозволений лише Провідникові). Рандеву-передумова §2.1 знята — ARCH.26 host-half ✅, тож design-half не заблокований; гейт = масштаб. ⚠️ **Нерозв'язаний arch-lock-in:** §2.1 описує Провідника водночас як **обрану роль** («динамічно обирається на основі `vcap`») і як **окремий SKU** («Solar + LiFePO4»; §1.2 делегує спеку в «§2.1 L2 placeholder», де спеки нема) — динамічно обрати вузол в інший енергостек неможливо. Присуд вирішує, чи ARCH.1 дістає 👤-половину (як ARCH.10).
+- [ ] ⚖️ elected-role vs Solar+LiFePO4-SKU (arch-lock-in) — гейтить design-half
+- [ ] 🤖 дизайн ролі L2 поверх landed-політики [`03_01 §1.9`](03_01_Firmware_Lifecycle_and_DMA) — після ⚖️
+- [ ] 🤖 H-LDSE routing + геохешинг ([`§2.2`](00_08_Beyond_TRL9_Planetary_Roadmap)) — після ⚖️
 
-#### ARCH.6 — Federated Learning auto-retraining
-- **P3** · 🤖 · 🌿 · → [`00_08 §1.2`](00_08_Beyond_TRL9_Planetary_Roadmap)
-- **Стан:** Far-horizon — monthly cycle + A/B testing, обмежено L2 Conductors / L3 Queens (compute-budget-paradox: 0.47F supercap + STOP2 300 nA не витримує gradient epoch на L1 Soldier). Канон [`00_08 §1.2`](00_08_Beyond_TRL9_Planetary_Roadmap).
-- [ ] 🤖 federated-retraining дизайн (L2/L3-only; активація post-scale)
+#### ARCH.6 — Cluster-level Edge Retraining (канон-назва; НЕ «Federated Learning» — §1.1 їх розрізняє)
+- **P3** · ⚖️ · ⚫ · → [`00_08 §1.2`](00_08_Beyond_TRL9_Planetary_Roadmap)
+- **Стан:** Vacuous як сформульовано, три ноги. (1) Дизайн, що його просив чекбокс, уже в каноні — delegation-таблиця L1/L2/L3 [`00_08 §1.2`](00_08_Beyond_TRL9_Planetary_Roadmap) + [`§1.1`](00_08_Beyond_TRL9_Planetary_Roadmap); проєктувати нічого. (2) Premise фіз-спростовано для L3: Королева = **той самий STM32WLE5JC** ([`02_05 §2.1`](02_05_Queen_Hardware_and_Starlink)) — Cortex-M4/64 КБ не виконає TF fine-tune ані `mrbc`; тренування живе поза Rails (Python/GPU, [`03_03`](03_03_TinyML_Acoustic_Inference)), on-device потребує AI-co-processor у v3-залізі. ⚠️ §1.1 «на 4-5 порядків багатший» стосується **енергії**, не compute (§1.2 формулює це чесно) — джерело хиби. (3) Buildable-half поглинутий: справжній FL (обмін оновленнями моделі Queen↔Rails) = deliverable **E.31**; monthly-cycle + A/B-тест = **E.52** ([`04_02`](04_02_Business_Logic_and_Services)) — саме звідти колишній Стан їх і сплайснув під 00_08-реф. Реф §1.2 лишається навмисно: він тримає ARCH.6 окремо від E.31 (переїзд у §03a злив би обидва в один дубль).
+- [ ] 🌿 переоцінити в парі з ARCH.1 — L2-спека сама «TBD spec, §2.1 L2 placeholder», тож premise не визначений, поки L2-заліза нема
 
 #### ARCH.9 — Network Sharding — ізоляція секторів
-- **P3** · 🤖 · 🌿 · → [`00_08 §2.4`](00_08_Beyond_TRL9_Planetary_Roadmap)
-- **Стан:** Far-horizon — isolate anomalous clusters to prevent storm propagation. Post-TRL 7 scaling. Канон [`00_08 §2.4`](00_08_Beyond_TRL9_Planetary_Roadmap).
-- [ ] 🤖 sharding-ізоляція дизайн (активація post-scale)
+- **P3** · 🤖+⚖️ · 🔗 · → [`00_08 §2.4`](00_08_Beyond_TRL9_Planetary_Roadmap)
+- **Стан:** Premise не спростовано — він **безносійний**: inter-cluster лінки сьогодні немає жодної, тож ізолювати нічого. Кластери розділяє **двоключова модель** (per-cluster KEYB — `derive_broadcast_key` солить на `cluster:<id>`), а не star-only; спільний 868 ISM лишається (PHY-інтерференція — вісь §2.2, не ця). Носій, який ріже бокс §2.4 — це **Q2Q** (ARCH.10; `q2q_unavailable` захардкоджено в прошивці Королеви), не L1-релей. Живий L1↔L1 beacon-релей на KEYB існує, але шторм-безпечний конструкцією (журнал поколінь ≤1 ретрансляція/покоління, TTL=2) і **intra**-cluster. Backend-firehose-вісь має власника — **ARCH.52**. ⚡ ARCH.43 (wire-rev3 «opaque pass-through relay без декрипту») воскресить premise і на L1: opaque-релей ключа не потребує → знімає KEYB-межу, яка сьогодні і Є shard-межею. Канон [`00_08 §2.4`](00_08_Beyond_TRL9_Planetary_Roadmap) механізму не несе — ні тригера ізоляції, ні критерію де-ізоляції.
+- [ ] 🔗 носій: ARCH.10 (Q2Q backhaul) — первинний; ARCH.43 (wire-rev3 opaque relay) — друге джерело оживлення
+- [ ] ⚖️ тригер ізоляції + критерій де-ізоляції (коли Королева відмовляє сусідові в транзиті: розмін «втрата даних сусіда» vs «власний uplink») — після носія
 
 #### ARCH.11 — Energy-Aware Routing (load-balanced)
-- **P3** · 🤖 · 🌿 · → [`00_08 §2.5`](00_08_Beyond_TRL9_Planetary_Roadmap)
-- **Стан:** Far-horizon — route metric = f(hop_count, remaining_energy, bio_potential). Post-TRL 7 scaling mesh. Канон [`00_08 §2.5`](00_08_Beyond_TRL9_Planetary_Roadmap).
-- [ ] 🤖 energy-aware route-metric дизайн (активація post-mesh)
-
-#### ARCH.19 — BSP-кластеризація IoT-графу
-- **P3** · 🤖 · 🌿 · → [`00_08 §2.4`](00_08_Beyond_TRL9_Planetary_Roadmap)
-- **Стан:** Far-horizon — Binary Space Partitioning дерево на геокоординатах Queen замість flat TTL-mesh; зменшує broadcast collisions + енергоспоживання (кожна Queen знає лише сусідів). Post-TRL 7 scaling. Канон [`00_08 §2.4`](00_08_Beyond_TRL9_Planetary_Roadmap).
-- [ ] 🤖 BSP-tree дизайн (активація post-scale)
-
-#### ARCH.10 — Queen-to-Queen Backhaul Mesh
-- **P3** · 🤖+👤 · 🌿 · → [`00_08 §2.1`](00_08_Beyond_TRL9_Planetary_Roadmap)
-- **Стан:** Far-horizon — LoRa SF12 inter-Queen relay (Starlink fallback). Post-TRL 8 scaling. Канон [`00_08 §2.1`](00_08_Beyond_TRL9_Planetary_Roadmap).
-- [ ] 🤖+👤 backhaul-relay дизайн + hardware (активація post-scale)
+- **P3** · 🤖+⚖️ · 🔗 · → [`00_08 §2.5`](00_08_Beyond_TRL9_Planetary_Roadmap)
+- **Стан:** ADR ухвалено — метрика на `vcap_headroom`, `bio_potential` **явно відхилено** (observer-effect: воно вимірюване, а не ресурс маршрутизації), балансування вирівнює Vcap, а не шукає «найбагатшого». Предмета сьогодні нема: L1 mesh-relay гейтовано, **star-only** (ухвала FW.2 (а), [`03_01 §1.9.1`](03_01_Firmware_Lifecycle_and_DMA)) → оживе лише з ARCH.43 (wire-rev3); route-metric-половина потребує ще й L2-Провідника (ARCH.1 — L1 лишається TTL-flood, [`00_08 §2.2`](00_08_Beyond_TRL9_Planetary_Roadmap)). Друга передумова, у каноні не записана — **FW.50**: `vcap_mv` = VDDA-проксі регульованої шини, не заряд EDLC → headroom ≈ const, метрика вироджується у `f(hop_count)` (той самий shortest-path, який §2.5 відкидає), а поріг на реальній Vcap-шкалі fail-closed (дзеркало `FAUNA_VCAP_MIN_MV`); `VCAP_SAFE_THRESHOLD` — канон-словник, у коді не існує. Канон [`00_08 §2.5`](00_08_Beyond_TRL9_Planetary_Roadmap).
+- [ ] 🔗 передумови: ARCH.43 (повернення mesh, wire-rev3) + FW.50 (живий Vcap-канал з дільником)
+- [ ] ⚖️ вага `hop_count`↔`vcap_headroom` (латентність vs довговічність вузла) + значення `VCAP_SAFE_THRESHOLD` — після FW.50-шкали
+- [ ] 🤖 route-metric дизайн — після ⚖️-присуду
 
 ## §01a · Anchor — Geometry & Metallurgy
 
@@ -1401,6 +1401,12 @@
 - **P3** · 🤖 · 🌿 · → `06_01`, `00_01`
 - **Стан:** Far-horizon scale-tier (Series D) над Ruby CoAP-демоном: `lib/daemons/coap_listener` стеля ~10k вузлів (**E.5**, load_test-grounded — `lib/silken_net/load_test/README.md`) → за межею Rust/Go Ingress Proxy + Kafka для >1M packets/hour (**ARCH.2**). Дотично INF.17 (prod-процес демона) + INF.6 (Ingress Anchor). Канон [`06_01`](06_01_Deployment_Kamal_Terraform) + `00_01`.
 
+#### ARCH.10 — Queen-to-Queen Backhaul Mesh
+- **P3** · 🤖+👤 · 🌿 · → [`06_08 §1.2`](06_08_Resilience_and_Failover_Policy), [`00_08 §2.1`](00_08_Beyond_TRL9_Planetary_Roadmap)
+- **Стан:** Far-horizon — LoRa SF12 inter-Queen relay (Starlink fallback); L2 тієї самої 4-рівневої failover-таблиці [`06_08 §1.2`](06_08_Resilience_and_Failover_Policy), що й ARCH.35 (L1) / ARCH.34 (L3) вище (re-home §00→§06 2026-07-16 — дім першого рефа). Коду НУЛЬ: `RELAY_QUEEN`/`delegate_uplink_frame` = канон-вигадані назви (1 влучання в репо = сам рядок канону), а прошивка Королеви несе `q2q_unavailable` хардкодом → умова «сусіди недоступні» істинна порожньо, тобто ARCH.10 = жива залежність ARCH.34. Фіз-гейт чесніший за «post-TRL 8»: потрібні **≥2 Queen у радіусі 5–15 км** — при одній Queen не будується й не тестується. ⚠️ **Канон мис-homed:** `00_08 §2.1` дає один ASCII-рядок; субстанція (SF12, `RELAY_QUEEN`, TTL=4, тригер) живе в [`06_08 §1.2`](06_08_Resilience_and_Failover_Policy), а `02_05` — futurum («планується»), секції Q2Q не має.
+- [ ] 🤖+👤 backhaul-relay дизайн + hardware (активація post-scale)
+- [ ] ⚖️ link-budget + смуга: `06_08 §1.2` обіцяє дренаж за «Minutes», рахуючи чистий TOA (200×21 Б ≈ 134 с на 250 bps) — але **не застосовує EU868 1% duty-cycle**, ту саму фізику, якою документ двома рядками нижче вбиває Helium-як-бекхол; при 1% це години. Або Q2Q сідає в 10%-смугу g3 (канон її ніде не називає), або claim падає на ~2 порядки. Суміжно: HW.31 заморозив 5 dBi omni під кластер 3–5 км, не під 15 км SF12
+
 #### E.27 — Chaos Engineering (Chaos Mesh / kill-scripts)
 - **P3** · 👤 · 🌿 · → `06_08`
 - **Стан:** Chaos Mesh (Akash) або kill-scripts (Kamal) для відмовостійкості — post-TRL 7 production hardening. Дотично DR.1 (DR drill) + `06_08` resilience policy.
@@ -1603,6 +1609,11 @@
 - [ ] 🤖 (post-gates) Sentinel-2 NDVI-адаптер (STAC по `cluster.geo_center`, cloud-mask → biodiversity_trend confirm) — open-data, будувати коли є з чим fusion'ити
 - [ ] ⚖️ fusion-методологія (ANN+RF+GA / CNN) — партнерська голова (Любченко+Бушин, після угоди)
 
+#### ARCH.19 — BSP-кластеризація просторового розподілу аномалій (академічний фасет — Стаття 10, Бушин)
+- **P3** · 👤 · 🔗 · → [`08_01` Стаття 10](08_01_Joint_Publications_and_IP_Strategy), [`08_02`](08_02_Academic_Institutions_Registry)
+- **Стан:** Партнерський вектор (re-home §00→§08a 2026-07-16 — айтем дрейфанув від власного джерела: BSP у `00_08` = 0 входжень, колишній реф §2.4 осиротілий, а трекер переписав тему як mesh-роутинг на координатах Queen — хибна схожість із §2.2-геохешингом, який шлюзує на L2). Справжній дім — академічний: [`08_02`](08_02_Academic_Institutions_Registry) веде доц. **Бушина І.М.** («CNN / computer vision / **BSP**; BSP IoT-кластеризація»), [`08_01`](08_01_Joint_Publications_and_IP_Strategy) Стаття 10 (Q1, IEEE TNNLS) — «**BSP-кластеризація просторового розподілу аномалій**» → аналітика мапи аномалій → Digital Twin ([`03_03 §10`](03_03_TinyML_Acoustic_Inference)); сиблінг-фасет тієї самої Статті 10 — E.14 ↑. Merge в ARCH.1 відхилено (знищив би академ-провенанс + злив L3 у L2-дім); канон-додаток у `00_08` **не робити** — канонізує дрейф.
+- [ ] 🔗 гейт = зустріч з Бушиним → UNI.2 (метод належить названому партнеру; solo-«BSP-tree дизайн» pre-empt'ить внесок колаборанта — контраст ARCH.25, де machine-half був self-ownable й заявлений)
+
 ## §08b · External Stakeholders (B2G / B2B / Cultural)
 
 > **Поточний стан:** Зовнішні залежності виокремлені в [`08_03`](08_03_External_Stakeholders_Registry) (Cultural Layer) та [`08_03`](08_03_External_Stakeholders_Registry) (B2G/B2B Matrix). Це не операційні залежності hot-path — це outreach pool, що активується за TRL-тригерами у відповідних модулях. Імена нижче — публічна інформація; контакти живуть у gitignored CRM.
@@ -1690,6 +1701,8 @@ DOC-T трекає SSOT doc-drift (узгодження docs↔код) **та** 
 
 | ID | Пункт | Канон |
 |----|-------|-------|
+| DOC-T.40 | **Guard-registry ⟷ код + guard-meta-хвіст** (§00 vilize 07-16). Реєстр [`00_06 §3`](00_06_SSOT_Documentation_Standard) гниє **однонаправлено** (0 мертвих рядків, 0 хибних HARD/advisory-клеймів — контраст §04, де ручний реєстр розійшовся в ОБИДВА боки), але нові гейти рядка не дістають: **`canonical_block_drift`** (HARD! пінить SHA `bio_contract.rb`/`telemetry_unpacker_service.rb` до дзеркал — нуль згадок у 00_06) · `scc_rate.rb --assert` + `queen_energy_budget.rb --assert` (§2+§3 gap — нуль згадок узагалі). 🤖-форма (рецепт від flagship-агента): кожен `run:`-крок джоба `docs_check` ∈ Команда-колонка §3 · кожен `failed <<`-лейбл `docs.rake` + abort-умова `tracker.rake` мапиться в рядок §3 · кожен названий у §3 скрипт існує на диску; ~100 рядків pure-Ruby як `model_doc_sync.rb`, `paths` уже покриває вхід. **Guard-meta-хвіст ✅ 2026-07-16:** pins-`mirrors:` → `CLAUDE.md §5` + `attractor.rb` (шлюли ремонтника в §3 «Середовище»; `SIGMA_LIMITS`/`RHO_LIMITS` у CLAUDE.md не існували) · `stan_audit` 🔴-фантом знято (статус-клас = `Dashboard::STAGES`-набір) + camelCase-стеля задокументована в шапці (селектор вимагає `_`/`#`/`()` — свідома стеля, не регекс-розширення) · `canon_blocker_sections` +🚨 у `STATUS_EMOJI` (діру довів `05_02 ## 🚨 Блокери та статус` — заголовок перейменовано на компліантний, спека-кейс доданий) · **латентна міна лишається:** `tokenomics_rate_drift` хардкодить 10 000/2000, які сам зве «governance-CHANGEABLE» → при ре-прайсингу тихо втратить One-Home-функцію | [`00_06 §3`](00_06_SSOT_Documentation_Standard) |
+| DOC-T.41 | **Canon-first sweep: 4 ніколи не свіпані поверхні** — `manifest.md` · `SECURITY_ASSURANCE_CASE.md` · `02_04` · `## ✅ Статус`-рядки всіх 50 доків (кожен = клейм зрілості, що міг стейлитись роками). Корінь (§00 vilize 07-16): метод аудитує РОБОТУ, не КАНОН — 11 проходів свіпали §-секції 00_07, тож канон-док потрапляє в поле зору лише через реф айтема; доки без айтемів не бачив ніхто (там і сиділа SSOT-інверсія). Закрите цим класом: інверсія 00_00/00_02 (`2b69760d`) + точкові 00_01/00_03 (`1cce8d44`) | [`00_06 §1`](00_06_SSOT_Documentation_Standard) |
 
 _Нову SSOT doc-drift / tracker-tooling знахідку додавати рядком у таблицю вище._
 
@@ -1699,6 +1712,7 @@ _Нову SSOT doc-drift / tracker-tooling знахідку додавати р�
 
 | ID | Пункт | Канон |
 |----|-------|-------|
+| OPS.2 | SSOT Integrity Guard — code↔doc drift-гейт двоярусний: `docs-ok` always-on aggregate = **required** check (дім ратифікації `06_07 §2`) + path-gated `ssot_guard.yml` **advisory за позицією** (`type:*` bypass; `core.setFailed` = червоний X, не блок). Фінальний пас 2026-07-16: paths-дірка `firmware/common/**`+`app/workers/**` закрита **парно** (`paths:` І `mappings` — parity-rule закоментовано обабіч) · `types:` +`labeled`/`unlabeled` (bypass-механізм = лейбли, без цього лейбл не ре-ранив чек / знятий лейбл лишав stale-зелений) · мертвий `docPatterns`×6 + зайвий `pull-requests: write` зрізані · канон §2.3 вирівняно (advisory-правда · фантомний `SSOT Link`-шлях знято · bash-skeleton згорнуто в One-Home-вказівник на живий JS) | [`00_05 §2.3`](00_05_GitHub_Projects_and_IaC_Automation) + [`06_07 §2`](06_07_CICD_and_Runbook_Index) |
 | DOC-T.39 | RUNBOOK.md actuality-аудит (`firmware/scripts/bench/RUNBOOK.md` §0-6 проти коду/канону) — ядро здорове (фліп-гейти/скрипт-прапори/канон-§-рефи/0x-адреси/wire-розміри живі); 8 фіксів: мертвий CLAUDE.md-§10-реф → `06_01` Pre-Flight + `02_01 §5` · §5.7 FW.60 poll-крок доданий (реєстр [bench:coap] обіцяв, секція не мала) · §5.1 residual звужено до CoAP(S)-ноти · Flash-KV +`0x15` SEC.20-hiwater (ota-day залежить від flash-kv-глю) · `bme280_forced_read` фантом → чесне «I2C-транспорту нема» · ARCH.35 BOM-клейм застарів (поз.16 🟡) · SE05x/SE051C2 + роль SE provisioning-only · volatile «8/8» знято. Деталь — git `687ca098` | `00_06 §3` (+ RUNBOOK) |
 | DOC-T.38 | stan_audit residual verify-at-cement (founder «нащо архівувати незакінчене») — 3 діагностики DOC-T.37-залишку розібрані код+канон: усі чесні FP, механізми ВЖЕ канонізовані (SEC.16 salt-stamp `04_03 §1` · UI.3 N+1 `04_04 §6` · I18N.1 `humanize`=Rails-метод), символи = код-цитати Стан-наративів, не canon-діри. Verify-контроль мігровано чекбоксами в самі SEC.16/UI.3/I18N.1 (post-ship stan-re-flag-звірка) — тут закрито | `00_06 §3` |
 | DOC-T.33 | `⚖️` decision-residual маркер (голова-vs-руки в `👤`) — Ф1 ✅ 2026-07-11 (легенда + back-fill чекбоксів, lint-safe поза meta-scan); Ф2 ✅ 2026-07-12: `WHO_CANON` += ⚖️-комбо (сольне/`🤖+⚖️`/`👤+⚖️`, decider trailing) + `EXECUTORS` += ⚖️→`:decider`; Ф3 ✅ 2026-07-12: meta-line WHO back-fill за owner=A (WHO = виконавці ВІДКРИТИХ чекбоксів; ⚫ ⇒ сольне `⚖️` — лишається хіба присуд-переоцінка) по §02b/§03a/§03b/§04/§05/§06 (§04 дожато окремо — його vilize пройшов ДО народження Ф2/Ф3, «при їх vilize» його б не наздогнав); решта секцій — при їх vilize | `00_06 §3`, 00_07 §розмітка |
