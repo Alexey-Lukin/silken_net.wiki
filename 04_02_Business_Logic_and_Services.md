@@ -335,6 +335,36 @@ peaq_node_url: "https://peaq-node.example.com"
 
 > **Зв'язок:** Emergency Revocation Runbook → [`06_04 §5.4`](06_04_Secrets_Checklist)
 
+### `Mrv::TelemetryLeaf` [ARCH.12/E.60]
+
+| | |
+|---|---|
+| **Файл** | `app/services/mrv/telemetry_leaf.rb` |
+| **Вхід** | `log` (TelemetryLog AR instance) |
+| **Що робить** | Код-дім canonical leaf-формули Merkle-дерев (leaf-контент канонізовано у [`05_02 §E.60`](05_02_Proof_of_Growth_Pipeline)): будує **пінений** payload `{telemetry_log_id, device_uid = tree.did (attr_readonly — лист не «переїжджає»), z_value = BigDecimal#to_s("F") (plain fixed-point, НЕ scientific; NULL → JSON null — рядок ніколи не виключається з дерева), bio_status = сирий enum-integer (rename-proof), created_at = utc.iso8601(6)}` → `Filecoin::CidGenerator.cidv1`. `LEAF_VERSION = 1`: зміна формули = bump (historical-верифікація за версією). Споживачі: тижневий Eth-L1 `state_root` (ARCH.12 Фаза 1а), mint-lineage вікна (MRV.1), майбутній Polygon `archive_root` (E.60 Фаза 1б). Golden-vector spec пінить CID. |
+| **Зовнішні виклики** | — (pure; лише `Filecoin::CidGenerator`) |
+| **Вихід** | `payload_for(log)` → Hash · `cid_for(log)` → CIDv1 String (`bafkrei…`) |
+
+### `Mrv::LineageWindow` [MRV.1]
+
+| | |
+|---|---|
+| **Файл** | `app/services/mrv/lineage_window.rb` |
+| **Вхід** | `tx` (BlockchainTransaction з lineage-вікном) |
+| **Що робить** | One-Home запиту «логи вікна tx»: tuple-діапазон `(from_at, from_id) < (created_at, id) <= (to_at, to_id)` по логах дерева гаманця — суміжні вікна не перетинаються і не лишають дір; порожнє вікно (from == to або to NULL) = нуль рядків. Юзають fail-open обчислення кореня при мінті (`Wallet#attach_lineage_root`) і lineage-bundle (аудиторський перерахунок). `root_for(tx)` = `MerkleTree.root` над leaf-CID'ами вікна (nil для порожнього). GRACE-лаг меж = `Mrv::WINDOW_GRACE` (One-Home константи, спільна з тижневим якорем). |
+| **Зовнішні виклики** | — (pure AR-запит + `MerkleTree`/`Mrv::TelemetryLeaf`) |
+| **Вихід** | `logs_for(tx)` → AR-relation (ordered) · `root_for(tx)` → 64-hex String \| nil |
+
+### `Mrv::LineageReportService` [MRV.1/ARCH.12 — перший inclusion-proof-споживач]
+
+| | |
+|---|---|
+| **Файл** | `app/services/mrv/lineage_report_service.rb` |
+| **Вхід** | `organization:, from:, to:` |
+| **Що робить** | ISO lineage-bundle `silken.mrv.lineage.v1` (founder-присуд 2026-07-19): для кожного confirmed-мінту організації (org-scoping через cluster-ланцюг, created_at = partition-pruning) — вікно вимірів + canonical-payload'и листя + двоярусні inclusion-proof'и до якорених `state_root` (covering-lookup = найранішій confirmed v1-якір; tier2-шлях зі збережених `subtree_roots` O(#кластерів), tier1 = report-time перевибірка кластерного вікна) + референси якоря (etherscan). Чесні статуси: `anchored` / `pending_anchor` (лист новіший за останній якір) / `unprovable_regrouped` (дерево змінило кластер після якоря — перерахований субкорінь ≠ збереженому). Failed-спроби успадковуються в наступний успішний кредит («чесна межа (г)»); covering-якорі й кластерні leaf-list'и мемоїзуються per-виклик (без мемо — O(листя × вікно)). Продюсер: rake `mrv:lineage_bundle[org_id,from,to]`. **Споживач пруфів = `scripts/verify_lineage_bundle.rb`** (pure Ruby, офлайн, без Rails/БД/мережі: leaf-CID recompute + did-binding + **mint-root sealed-кредитів** + tier1-субкорінь recompute + tier2 → state_root; JSON dup-key reject; exit 1 на будь-який crypto-mismatch). **Trust-boundary задекларована в самому bundle** (анти-overclaim): issuer-asserted = amount/повнота набору/континуїтет вікон (backstop = AuditLog-ланцюг у leaf0); on-chain звірку кореня робить людина — tx мусить таргетити `anchor_contract`, адреса звіряється з НЕЗАЛЕЖНИМ джерелом, не з файлу. HTTP-ендпоінт deferred (YAGNI — реальний споживач офлайновий). |
+| **Зовнішні виклики** | — (чисті AR-запити + `MerkleTree`/`Mrv::TelemetryLeaf`/`Mrv::LineageWindow`) |
+| **Вихід** | Hash-bundle (серіалізовний у JSON) |
+
 ### `Chainlink::OracleDispatchService`
 
 | | |
