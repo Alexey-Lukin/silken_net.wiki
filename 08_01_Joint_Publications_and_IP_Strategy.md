@@ -49,7 +49,7 @@
 
 - **Лабораторні дані відсутні** — більшість статей нижче gated на лабораторію (мокра хімія / ICP-MS / VNA / акустичний стенд). **Виняток — Стаття 1**: суто in-silico, дані готові, **submission-ready** без лабораторії й без партнера.
 - **Авторський колектив не сформований** — партнери ідентифіковані, але **жоден не залучений** (MoU не підписаний; UNI.12 = «cold contact» ще не зроблено). Планування виходить з того, що **founder пише сам**; двері для партнерів відкриті.
-- **Co-authorship + open-license MoU** — до початку спільних робіт (§2; BIZ.10). Патентної заявки немає (defensive-publication постава §2)
+- **Co-authorship + open-license MoU** — до початку спільних робіт (§2). Патентної заявки немає (defensive-publication постава §2)
 
 > 🔪 **Критерій складу портфеля:** стаття лишається, лише якщо потрібна для **наукового підтвердження silken_net** — доводить, що система працює / легітимна / defensible (або знадобиться в майбутньому). **НЕ критерій** «алгоритм є в коді»: мокра хімія, лабораторна фізика й радіо-виміри за природою не в коді, і саме вони — найбільші фізичні невідомі (TRL-3-гейт anchor/EBFC). **Ключове розрізнення:** «робота потрібна» ≠ «стаття про неї потрібна» — SOP треба написати ([`00_07` ARCH.31](00_07_Action_Plan_Tracker)), юніт-економіку перерахувати ([`07_02 §7.3`](07_02_Unit_Economics_and_BOM) сам зве себе «НЕ committed-число»), але це не Q1-публікації. **Виконавець не важить** (партнери мовчать — founder робить сам); партнер вибуває з портфеля, лише якщо не лишилось **жодної** живої ланки. Вилучене git тримає — повернення коштує один `git show`.
 
@@ -79,7 +79,7 @@ SilkenNet об'єднує сім академічних та індустріа�
 **Ролі трьох вершин:**
 
 1. **Бізнес-інтегратор як Mission Controller (TRL 8).**
-   Silken Net (IP holder + system integrator) разом з ActiveBridge (software development) діють як **Mission Controller**: перетворюють фундаментальні дослідження п'яти університетів на робочий код (`app/services/`, [`05_02`](05_02_Proof_of_Growth_Pipeline)), мікросхеми (STM32WLE5JC firmware, [`03_01`](03_01_Firmware_Lifecycle_and_DMA)) та смарт-контракти (`contracts/SilkenCarbonCoin.sol`, `contracts/SilkenForestCoin.sol`). Mission Controller володіє правом ухвалення рішень про напрям R&D, розподіл ресурсів між WP та фінальною інтеграцією; академічні партнери постачають верифіковані модулі.
+   Silken Net (IP holder + system integrator) разом з ActiveBridge (software development) діють як **Mission Controller**: перетворюють фундаментальні дослідження п'яти університетів на робочий код (`app/services/`, [`05_02`](05_02_Proof_of_Growth_Pipeline)), мікросхеми (STM32WLE5JC firmware, [`03_01`](03_01_Firmware_Lifecycle_and_DMA)) та смарт-контракти (`contracts/SilkenCarbonCoin.sol`, `contracts/SilkenForestCoin.sol`). Mission Controller володіє правом ухвалення рішень про напрям R&D, розподіл ресурсів між модулями та фінальною інтеграцією; академічні партнери постачають верифіковані модулі.
 
 2. **Академічний консорціум — ортогональний.**
    Кожен з п'яти університетів закриває **виключно свою** ланку без дублювання. Розподіл нижче (§0.3) є **інваріантом MOIC** — будь-яке нове залучення (наприклад, додатковий університет або дослідницький інститут) повинно або займати порожню комірку, або еволюціонувати існуючу без перекриття.
@@ -104,36 +104,9 @@ SilkenNet об'єднує сім академічних та індустріа�
 | **ЧМА** | Hard Science | Токсикологія Ti-6Al-4V (Суховий), фітотоксикологія покриттів (Глущенко), фарм-стабілізація ферментів (Бушуєва — дотично); глибока EBFC-ензимологія → профільний біохімік (TBD); інституційний доступ — персонально | [`08_02 §4`](08_02_Academic_Institutions_Registry) | [§1E](#-1e-публікації-чма-біохімія-ebfc-токсикологія) |
 | **ЧІПБ** | Business (regulated safety) | SOP реагування ДСНС на кіберфізичні тривоги: диспетчеризація + drone-розвідка (Биченко — тактика гасіння), SOP per alert_type (Ротар — правова регламентація) | [`08_02 §3`](08_02_Academic_Institutions_Registry) | [`00_07` ARCH.31/UNI.12](00_07_Action_Plan_Tracker) |
 | **СЄУ** | Business | UA-правова рамка RWA + господарське право (Аблязов Д.), фінансовий облік криптоактивів (Гедз), цифрова економіка + моделювання (Ус); дизайн — self | [`08_02 §5`](08_02_Academic_Institutions_Registry) | — |
-| **Silken Net + ActiveBridge** | Mission Controller | IP holder, system integrator, firmware/backend/contracts, фінальна інтеграція WP1–WP9 у TRL 8 продукт | [`08_02 §5`](08_02_Academic_Institutions_Registry), [`07_03`](07_03_Grant_Applications_Tracker) | — |
+| **Silken Net + ActiveBridge** | Mission Controller | IP holder, system integrator, firmware/backend/contracts, фінальна інтеграція всіх модулів консорціуму у TRL 8 продукт | [`08_02 §5`](08_02_Academic_Institutions_Registry) | — |
 
 > **Принцип ортогональності:** жодна комірка `(ВНЗ, ніша)` не дублюється. Якщо два університети потенційно претендують на одну тему то межа проходить за **об'єктом аналізу** (напр. ЧДТУ веде статистичне виявлення аномалій та шахрайства — Ст.13); перетин фіксується як **міжуніверситетська синергія** (зона §1C).
-
-### 0.4. Цінність Кластера — Зовнішня Валідація
-
-MOIC додає до кожного технічного твердження проєкту зовнішню наукову валідацію (Q1-публікація + лабораторний тест профільного інституту):
-
-| Параметр | Без MOIC | З MOIC |
-|----------|----------|--------|
-| Кожен ключовий системний параметр (смарт-контракт: `MAX_SUPPLY=1B SCC`, `Dynamic Tax=2%`; backend anti-fraud: `FRAUD_DEVIATION_THRESHOLD=30%`) | Код стартапу | + Q1-публікація + лабораторний тест профільного інституту |
-| Кожен хардверний вузол (тризонний Ti-6Al-4V анкер з Zone 1 гіроїд / Zone 2 PEEK + mechanical lock barbs / Zone 3 фланець з anti-overgrowth shield, **EBFC Gen 2.0** — dgrFAD-GDH + Os у Genipin-Chitosan-CNC матриці з Nafion-g-PSBMA + Laccase/ZIF-nanozyme DET, BQ25570 MPPT, SX1262 LoRa, PEEK-радом IoT-капсули з anti-overgrowth-захистом радома — super-hydrophobic-покриття = кандидат ⚖️, не зафіксовано) | Концепт | + DFT/FEM/ICP-MS/VNA/EMC дані з акредитованих лабораторій |
-| D-MRV pipeline як замінник Verra/Gold Standard | Вимога довіри | + ISO 14064 / ICROA mapping (профільний carbon-методолог, [`00_07` BIZ.9](00_07_Action_Plan_Tracker)) |
-| Біорізноманіттєвий шар | NDVI-only | + acoustic ground-truth (Mongabay pivot, Стаття 24a) + ботанічна валідація (Спрягайло) |
-
-Сукупно це робить консорціум кандидатом на гранти **Horizon Europe Cluster 6** (Biodiversity Monitoring + Bioeconomy, [`07_03`](07_03_Grant_Applications_Tracker)).
-
-### 0.5. Зв'язок MOIC з рештою Модуля 08
-
-| Розділ | Роль у MOIC | Як читати |
-|--------|--------------|------------|
-| [`08_01`](08_01_Joint_Publications_and_IP_Strategy) (цей документ) | MOIC head: концепція кластера + план публікацій + IP framework | SSOT публікаційного плану та IP |
-| [`08_02 §1`](08_02_Academic_Institutions_Registry) | ЧНУ — Hard Science (§1A: фізика/хімія/біологія) + ФОТІУС (§1B: mruby-Lorenz-аудит + GA/NSGA-II ML) | Лабораторні протоколи + матем. основа Статей 1, 2, 23, 24, 24a, 28, 29 |
-| [`08_02 §2`](08_02_Academic_Institutions_Registry) | Data / RF / Acoustics ortho-niche (ЧДТУ) | 3 кафедри ЧДТУ |
-| [`08_02 §3`](08_02_Academic_Institutions_Registry) | Regulated Safety ortho-niche (ЧІПБ) | Інтеграція з ДСНС, fire model, SOP |
-| [`08_02 §4`](08_02_Academic_Institutions_Registry) | Biomedical ortho-niche (ЧМА) | EBFC біохімія, токсикологія |
-| [`08_02 §5`](08_02_Academic_Institutions_Registry) | Business Layer (СЄУ: право (Аблязов) / облік (Гедз) / економіка (Ус)) | Horizon-заявки; консорціум-лідерство → ЧНУ Спрягайло ([`07_03`](07_03_Grant_Applications_Tracker)) |
-| [`08_03`](08_03_External_Stakeholders_Registry) | External Stakeholders (B2G/B2B + культурний шар) | Не академічні партнери — поза MOIC core |
-
-> **Операційне правило:** при підготовці будь-якої зовнішньої комунікації (pitch deck, grant proposal, академічний візит) спочатку звіряти позиціонування з §0 цього документа, потім — з відповідним доменним 08_0X, і тільки потім — з конкретним розділом-§1A…§1E нижче.
 
 ---
 
@@ -294,8 +267,6 @@ _«Дослідження акустичних властивостей пори
 - [`08_02 §1B` NSGA-II GA](08_02_Academic_Institutions_Registry) — Любченко 5-class оптимізація
 - [`08_02 §2`](08_02_Academic_Institutions_Registry) — ПМКТ калібрувальний датасет
 - [`00_07` — UNI.11](00_07_Action_Plan_Tracker) — операційний tracker
-
-**Грантовий вектор:** Стаття 24a → Horizon Europe Cluster 6 (Biodiversity Monitoring) — Q1-acceptance переводить заявку з «концепт» у «published research».
 
 **Магістерські та PhD роботи:**
 - (магістерська ЧНУ біо) _«Динаміка денних та сутіночних піків акустичної активності фауни Черкаського бору як індикатор екологічного здоров'я»_ (Спрягайло)
