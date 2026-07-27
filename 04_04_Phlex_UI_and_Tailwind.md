@@ -820,14 +820,25 @@ Canvas-ефект Matrix digital rain з hex-символами (`0-9A-F`). Canv
 
 Оновлення DOM в реальному часі через `ActionCable` (Solid Cable).
 
-| Stream | Підписка у | Оновлюється ким |
-|---|---|---|
-| `"telemetry_stream"` | `Telemetry::LiveStream` | `UnpackTelemetryWorker` (черга: `uplink`) |
-| `@wallet, :transactions` | `Wallets::Show` | `BlockchainMintingService` / TX workers |
-| `"ota_channel_{uid}"` | `Gateways::Show` · `Firmwares::Index` (секція активних кампаній) | `Downlink::PendingQueueService` [SEC.20] (FW.60 poll-тракт, coap-демон) |
-| `"ews_updates_{cluster_id}"` · `"ews_live_feed"` | ⚠️ **ніким** | `EwsAlert#broadcast_status_change` — мертвий тракт, реєстр решти таких → [`00_07`](00_07_Action_Plan_Tracker) UI.4 |
+Реєстр звірено з кодом ПОВНІСТЮ (UI.4, 2026-07-27) — обидва боки, і продюсери, і підписники.
 
-> ⚠️ Таблиця **неповна** — живих `turbo_stream_from` у репо більше, ніж рядків тут; звірка обох таблиць (§8.1 і §8.3) із реальністю — відкритий пункт UI.4. Перед тим як покластися на цей реєстр, перевір грепом.
+| Stream | Підписка у | Продюсер(и) |
+|---|---|---|
+| `"telemetry_stream"` | `Telemetry::LiveStream` | `UnpackTelemetryWorker` (черга `uplink` — firehose) |
+| `[wallet, :transactions]` | `Wallets::Show` | `BlockchainTransaction#broadcast_status_change` (рядок tx) · `Wallet#broadcast_balance_update` (frame-заглушка балансу, клас 2 §8.1а) |
+| `"ota_channel_{uid}"` | `Gateways::Show` · `Firmwares::Index` | `Downlink::PendingQueueService` [SEC.20] — живий FW.60 poll-тракт; `OtaTransmissionWorker` теж пише сюди, але сам **не має енкʼюера** (superseded) |
+| `[cluster, :alerts]` | `Clusters::Show` | `EwsAlert#broadcast_new_alert` · `#broadcast_alert_update` |
+| `"ews_alerts_org_{id}"` | `Alerts::Index` | `EwsAlert#broadcast_alert_update` |
+| `"geospatial_matrix"` | `Dashboard::Map` | `Tree#broadcast_map_update` |
+| голий `Organization` | ⚠️ **ніхто** | 4 продюсери: `ActuatorCommand` · `ResetActuatorStateWorker` (×2) · `ActuatorCommandWorker` · `InsurancePayoutWorker` |
+| голий `NaasContract` | ⚠️ **ніхто** | `BurnCarbonTokensWorker` |
+| `"global_events"` | ⚠️ **ніхто** | `InsurancePayoutWorker` |
+
+> 🔴 **Стріми з підписником ≠ робочий тракт — ціль теж мусить існувати в DOM тієї сторінки.** Саме тут ховались усі знайдені дефекти, і жоден із них не був видимий із коду продюсера. Три приклади, кожен іншого роду: `Wallet#broadcast_balance_update` слав у голий `wallet`-стрім (підписник був — на ІНШИЙ, композитний); `BlockchainMintingService` цілив у `transaction_{id}`, тоді як `Wallets::TransactionRow` рендерить `dom_id` = `blockchain_transaction_{id}`; `ResetActuatorStateWorker` цілить у `actuator_card_{id}`, а `Actuators::Card` рендерить `actuator_{id}` (і той самий контролер у синхронному шляху вживає ПРАВИЛЬНИЙ id).
+>
+> ⚠️ **Три останні рядки — живі продюсери в порожнечу**, свідомо лишені до продуктового рішення «дотягнути чи знести» ([`00_07`](00_07_Action_Plan_Tracker) UI.4). П'ять із них б'ють у голий `Organization`-стрім — це **одна архітектурна діра, не п'ять недоглядів**: жодна сторінка не підписана на `turbo_stream_from(@organization)`, і `"ews_alerts_org_{id}"` тут не рахується (це рукописний РЯДОК, структурно інший стрім).
+>
+> ⚠️ `[cluster, :alerts]` має **розбіжність форми**: `Alerts::Row` віддає `<tr>`, а `Clusters::Show` тримає список як `<div>`-и, не таблицю. Тракт «живий» за парою стрім+ціль, але вставка структурно невалідна — окремий відкритий пункт UI.4.
 
 **Патерн:**
 
@@ -887,11 +898,16 @@ end
 
 | Target ID | Компонент | Оновлюється ким |
 |---|---|---|
-| `wallet_balance_{id}` | `Wallets::BalanceDisplay` | `BlockchainMintingService` |
-| `transactions_ledger` | `Wallets::Show` | TX confirmation workers |
-| `telemetry_feed` | `Telemetry::LiveStream` | `UnpackTelemetryWorker` |
+| `wallet_balance_frame_{id}` | `Wallets::BalanceFrameStub` → після фетчу `Wallets::BalanceFrame` | `Wallet#broadcast_balance_update`. ⚠️ Ціль — сам **turbo-frame**, а не `wallet_balance_{id}` усередині нього: payload = локаль-вільна заглушка зі `src`, фрагмент кожен глядач тягне своїм запитом (клас 2, §8.1а) |
+| `blockchain_transaction_{id}` | `Wallets::TransactionRow` | `BlockchainTransaction#broadcast_status_change` (`dom_id`, не рукописний рядок) |
+| `telemetry_feed` · `feed_placeholder` | `Telemetry::LiveStream` | `UnpackTelemetryWorker` |
+| `alerts_list` · `ews_alert_{id}` | `Alerts::Row` | `EwsAlert#broadcast_new_alert` (prepend) · `#broadcast_alert_update` (replace) |
+| `map_node_{id}` | `Dashboard::MapNode` | `Tree#broadcast_map_update` — **еталон класу 1** (нуль `t()`) |
 | `ota_progress_{uid}` | `Firmwares::OtaProgressBar` | `Downlink::PendingQueueService` [SEC.20]: hint → 0% · chunk-fetch → `ch+1/total` · `fw=` → COMPLETE (Rails бачить кожен fetch Королеви; initial-render = `Gateways::Show` + `Firmwares::Index`) |
-| `alert_badge_{id}` | `Alerts::Badge` | `EwsAlert#broadcast_status_change` — ⚠️ класу `EwsAlertWorker` у репо НЕМАЄ, а реальний стрім `ews_updates_{cluster_id}` **не має жодного підписника** → тракт мертвий; реєстр решти таких → [`00_07`](00_07_Action_Plan_Tracker) UI.4 |
+
+> ⚠️ **Цілі БЕЗ сторінки, що їх рендерить** (продюсер живий, вставляти нема куди): `recent_commands_feed` · `command_status_{id}` · `actuator_card_{id}` (реальний id — `actuator_{id}`) · `insurance_card_{id}` · `contract_status_badge_{id}` · `events_feed`. Реєстр і рішення по кожному → [`00_07`](00_07_Action_Plan_Tracker) UI.4.
+>
+> `Alerts::Badge` тут більше немає: його єдиний продовий рендерер (`EwsAlert#broadcast_status_change`) знято 2026-07-27 як тракт, ціль якого не існувала в DOM жодної сторінки. Сам компонент лишається змонтованим лише в Lookbook — доля як design-system-активу відкрита в UI.4.
 
 ---
 
@@ -1180,7 +1196,7 @@ Layout-компоненти (`AuthLayout`, `DashboardLayout`) використо
 ### 12.1 Архітектурні правила (foundational)
 
 1. **Жодних hardcoded user-facing strings.** Все, що користувач бачить (UI текст, flash, error JSON, mailer body) — через `I18n.t`. Hardcoded UA/EN рядки у `app/views/components/**/*.rb` та `app/controllers/api/v1/**/*.rb` **мають** блокуватись CI. ⚠️ **Фактично не блокуються:** job `i18n_check` (`ci.yml`) ганяє лише `i18n-tasks missing` / `check-consistent-interpolations` / `check-normalized` — усі три звіряють **парність ІСНУЮЧИХ `t()`-ключів** між локалями; сканера сирих строкових літералів у репо немає, тож хардкод у «захищеній» зоні проходить зеленим. Робота → [`00_07`](00_07_Action_Plan_Tracker) I18N.1.
-2. **Per-domain YAML layout.** Файли локалізації лежать як `config/locales/<domain>/{uk,en}.yml`. Кожен «домен» = верхньокореневий namespace (`wallets`, `codex`, `actuators`, `flash`, `errors`, ...). Масштабовано до десятків доменів без monolithic `en.yml`. Детальна структура — §12.3.
+2. **Per-domain YAML layout.** Файли локалізації лежать як `config/locales/<domain>/<locale>.yml`. Кожен «домен» = верхньокореневий namespace (`wallets`, `codex`, `actuators`, `flash`, `errors`, ...). Масштабовано до десятків доменів без monolithic `en.yml`. Детальна структура — §12.3.
 3. **Class-name autoscope для Phlex.** `ApplicationComponent` override'ить `t` (від `Phlex::Rails::Helpers::Translate`):
    - `t(".key")` всередині `Codex::Show` резолвить у `I18n.t("codex.show.key")`
    - Абсолютний ключ (`t("flash.errors.unauthorized")`) працює без autoscope
@@ -1229,6 +1245,20 @@ Array, Hash і `OrderedOptions`; з `true` він будує `Fallbacks.new(defa
 > для користувача — `UA · Українська`, де довга назва береться з
 > `locale.available.<code>` у YAML, а дволітерний префікс — з Ruby-мапи в
 > `locale_switcher.rb` (з фолбеком `code.upcase`).
+>
+> 🧱 **Ендоніми живуть ЛИШЕ в базовій локалі — і це не економія, а тип даних.**
+> «Українська» однакова в будь-якому UI: користувач шукає в перемикачі власну
+> назву своєї мови, не її переклад. Тобто таблиця локаль-**інваріантна**, і
+> кожна зайва копія — не переклад, а запрошення її «виправити». Копії росли як
+> N×N (чотири мови = 16 рядків, при орієнтирі 150+ — 22 500), тож решта каталогу
+> тепер бере значення fallback-ланцюгом. Ruby-мапа з §12.14 тут НЕ потрібна саме
+> тому, що `i18n-tasks missing` цей скоуп і так ігнорує (динамічний ключ) —
+> механізм, яким §12.14 обґрунтовує заморожену мапу, на цю поверхню не діяв.
+> Вісь тримає `spec/i18n/locale_catalog_invariance_spec.rb`: базова визначає
+> ендонім для КОЖНОЇ налаштованої локалі · жодна не-базова не має власної копії
+> (`fallback: false`) · усі UI-локалі резолвлять однаково. Спека ітерує
+> `available_locales`, тож п'ята мова не потребує правки спеки, але одразу
+> потрапляє під неї.
 
 > 🧱 **Базовий шар перекладів дає гем `rails-i18n` — і він МУСИТЬ лишатись у
 > головній групі `Gemfile`.** Власні YAML під `config/locales/` покривають лише
@@ -1253,18 +1283,20 @@ Array, Hash і `OrderedOptions`; з `true` він будує `Fallbacks.new(defa
 
 ```
 config/locales/
-├── defaults/{uk,en}.yml       # app-shell: name, theme, locale-switcher, accessibility
-├── components/{uk,en}.yml     # cross-cutting UI components
-├── navigation/{uk,en}.yml     # sidebar, top bar, breadcrumb
-├── sessions/{uk,en}.yml       # login screen
-├── dashboard/{uk,en}.yml      # dashboard home
-├── trees/{uk,en}.yml          # tree show page
-├── wallets/{uk,en}.yml        # wallet page
-├── flash/{uk,en}.yml          # controller flash messages
-└── errors/{uk,en}.yml         # error JSON
+├── defaults/<locale>.yml       # app-shell: name, theme, locale-switcher, accessibility
+├── components/<locale>.yml     # cross-cutting UI components
+├── navigation/<locale>.yml     # sidebar, top bar, breadcrumb
+├── sessions/<locale>.yml       # login screen
+├── dashboard/<locale>.yml      # dashboard home
+├── trees/<locale>.yml          # tree show page
+├── wallets/<locale>.yml        # wallet page
+├── flash/<locale>.yml          # controller flash messages
+└── errors/<locale>.yml         # error JSON
 ```
 
-Один домен = одна папка × чотири мови (`uk.yml` + `en.yml` + `lv.yml` + `lt.yml`). Nesting тримати shallow (≤ 4 рівнів). Fallback-ланцюжок (`lv/lt → en`) гарантує, що частково перекладений файл не ламає UI. Додавання нового домену — створіть повний набір `{uk,en,lv,lt}.yml`, `i18n-tasks missing` має лишатися зеленим.
+Один домен = одна папка × **по файлу на кожну налаштовану локаль**. Nesting тримати shallow (≤ 4 рівнів). Fallback-ланцюжок (§12.2) гарантує, що частково перекладений файл не ламає UI. Додавання нового домену — повний набір файлів, `i18n-tasks missing` має лишатися зеленим.
+
+> 🧱 **Роздрібнення локалей у цьому документі НЕ повторюється — і це навмисно.** Єдиний дім переліку — `config.i18n.available_locales` (§12.2); канон називає **правило** («по файлу на локаль»), а не **реєстр**. Причина емпірична: коли документ носив `{uk,en}`, роздрібнення застаріло мовчки при доданні lv/lt — і рецепт §16.2 почав радити створити два файли там, де HARD-гейт парності вимагає всі. Реєстр, скопійований у прозу, старіє рівно тоді, коли каталог росте, тобто саме тоді, коли на нього дивляться. Це той самий one-home-борг, що трекається [`00_07`](00_07_Action_Plan_Tracker) I18N.3 — тут він закритий тим, що дублю просто немає.
 
 ### 12.4 Resolution priority (`LocaleSettable` concern)
 
@@ -1365,13 +1397,15 @@ uk:  { one: "1 фото", few: "%{count} фото",                     # 4 фо
 
 ### 12.9 Spec convention
 
-Default locale у production = `:uk`, але component specs пишемо англійською (як код). У `spec/rails_helper.rb`:
+**Базова локаль застосунку — `:en` (§12.2), тож специ рендеряться англійською без жодного хука.** Єдине, що для цього робить `spec/rails_helper.rb`, — гасить *витік*: ендпоінт `LocalesController#update` мутує `I18n.locale` глобально (thread-local), тож без скидання один POST-спек фарбував би всі наступні приклади.
 
 ```ruby
-config.before(:each, file_path: %r{spec/views/components/}) { I18n.locale = :en }
+config.after { I18n.locale = I18n.default_locale }   # after, НЕ before — щоб per-example `around { I18n.with_locale(:uk) }` лишався чинним
 ```
 
-Спеки, які явно перевіряють UK-default — обгортають у `I18n.with_locale(:uk) { … }`. Це задокументовано у топ-комменті sidebar spec як приклад.
+Спека, що перевіряє НЕ базову локаль, обгортається в `I18n.with_locale(:uk) { … }` явно.
+
+> ⚠️ **Назва прикладу мусить казати, що він реально пінить.** `it "… in Ukrainian by default"` з тілом `I18n.with_locale(:uk) { … }` — самосуперечність: ім'я обіцяє пін на **дефолтну поведінку**, а тіло фіксує поведінку **конкретної локалі**. Такий приклад лишиться зеленим, якщо `default_locale` завтра стане будь-чим іншим, тобто читається як сторож і ним не є. Сам дефолт пінить один рядок у `spec/requests/api/v1/locales_controller_spec.rb` — і це правильний дім для нього. (Формулювання «дефолт = `:uk`» пережило в цьому документі перемикання дефолту на `:en`; клас — той самий, що в §12.3: скопійований у прозу стан старіє мовчки.)
 
 ### 12.10 CI-гейт
 
@@ -1383,9 +1417,25 @@ bundle exec i18n-tasks check-consistent-interpolations  # %{var} drift між lo
 bundle exec i18n-tasks check-normalized                 # YAML не у нормалізованій формі
 ```
 
-Будь-який з цих → red build. Runtime safety net (test env): `config.i18n.raise_on_missing_translations = true` — будь-який spec, що проходить по missing-ключу, валить CI.
+Будь-який з цих → red build. Runtime safety net (test env): `config.i18n.raise_on_missing_translations = true` — будь-який spec, що проходить по missing-ключу, валить CI. ⚠️ Ця сітка **не покриває Phlex** (§12.14): `ApplicationComponent#t` для абсолютних ключів кличе голий `I18n.t`, якого цей конфіг не хукає.
 
-Конфіг: `config/i18n-tasks.yml` (base locale `:en`, scan `app/` + `lib/`, `app/javascript` + `app/assets` excluded).
+Конфіг: `config/i18n-tasks.yml` (base locale `:en`, scan `app/` + `lib/`, `app/javascript` + `app/assets` excluded). **Перелік локалей там не дублюється** — деривується з `available_locales` (§12.2) через Erubi, fail-closed; шов «конфіг гейта ⟷ конфіг Rails» пінить `spec/i18n/i18n_tasks_config_spec.rb`, бо поодинці обидва боки лишаються зеленими навіть розійшовшись.
+
+#### Політика повноти: «завершені» проти «наздоганяючих» (founder 2026-07-27)
+
+Парність — захист, поки локалей чотири, і **блокатор онбордингу**, щойно їх більше: неповний переклад робить CI червоним, тож додати мову інкрементально стає неможливо. Розділення обов'язків:
+
+| Клас | Обов'язок | Механізм |
+|---|---|---|
+| **Базова** (`en`) | ключ мусить існувати завжди | вона й є еталон diff'у |
+| **Завершені** (`uk`, `lv`, `lt`) | повна парність, HARD | входять у `-l`-субсет CI |
+| **Наздоганяючі** (кожна нова) | нічого; fallback легальний | не входять у `-l`, але лишаються в `locales:` |
+
+Мова переїжджає з «наздоганяючих» у «завершені» **однією правкою `-l`-списку в CI**, коли переклад дороблено. Ключ, доданий лише в наздоганяючу локаль, гейт усе одно спіймає — зворотний diff обходить усі локалі з `locales:`, а не лише субсет.
+
+> 🔴 **«Очевидний» шлях — пастка, і вона мовчазна.** Напрошується `ignore_missing:` з per-locale хешем (у самому гемі навіть є коментар `# ignore per locale`). Але перевірка `missing` **не передає локаль** у `ignore_pattern`, тож селектор вироджується в `/\b\b/`, матчить кожен ключ і **вимикає гейт для ВСІХ локалей одразу**, лишаючись зеленим (i18n-tasks 1.1.2; per-locale scoping реально працює лише для `ignore_eq_base`). Це рідний брат маски `ignore_inconsistent_interpolations: ['*']`, яка тут уже одного разу вимкнула цілий CI-крок: **конфіг-виключення здатне зняти гейт, не лишивши жодного сліду в його виводі.** Тому субсет — на боці CLI (`-l`), де він видимий у логах білда.
+>
+> Поки «завершені» = усі налаштовані локалі, прапорець `-l` **не додається**: він був би незадіяною машинерією, а незадіяний гейт-шлях ніхто не перевіряє. Політика чинна як рішення, вмикається першою ж наздоганяючою мовою. Стан → [`00_07`](00_07_Action_Plan_Tracker) I18N.3.
 
 Запуск авто-нормалізації локально:
 ```bash
@@ -1400,7 +1450,7 @@ bundle exec i18n-tasks unused       # довідково: не gated у CI (fals
 ### 12.12 Чек-ліст для нових компонентів
 
 - [ ] Всі user-facing strings проходять через `t(".key")` (relative-lookup), `tr()` helper не використовувати
-- [ ] YAML-ключі є для **обох** локалей (`uk` + `en`)
+- [ ] YAML-ключ є в **кожній** налаштованій локалі — `i18n-tasks missing` сьогодні HARD-гейт парності по всьому каталогу (§12.10). ⚠️ Саме це й робить його блокатором онбордингу нової мови; політика «завершені проти тих, що наздоганяють» — відкрите ⚖️ [`00_07`](00_07_Action_Plan_Tracker) I18N.3, доти правило вище чинне без винятків
 - [ ] ARIA-label з `t(...)` (бо screen-reader читає його)
 - [ ] Зарезервовані ключі не перетинаються (`:locale`, `:scope`, `:default` — не використовувати як interpolation)
 - [ ] Pluralization через `t(..., count:)` + CLDR rules (UA — 4 форми, EN — 2)
@@ -1643,13 +1693,15 @@ bin/migrate-tailwind-tokens --dry-run app/views/components/wallets/
 # 2. apply
 bin/migrate-tailwind-tokens app/views/components/wallets/
 
-# 3. add i18n
-mkdir -p config/locales/wallets && touch config/locales/wallets/{uk,en}.yml
-# … use t(".key") in each component (see § 12.5)
+# 3. add i18n — по файлу на КОЖНУ налаштовану локаль (перелік: available_locales, §12.2).
+#    Створювати підмножину = червоний `i18n-tasks missing` (§12.10).
+mkdir -p config/locales/wallets
+for f in config/locales/defaults/*.yml; do touch "config/locales/wallets/$(basename "$f")"; done
+# … use t(".key") in each component (see § 12.6)
 
 # 4. update specs
-# wrap English assertions in `around { |ex| I18n.with_locale(:en) { ex.run } }`
-# add `default locale (uk)` describe-block
+# базова локаль = :en, тож англійські assertions працюють без обгортки (§12.9)
+# перевіряєш ІНШУ локаль — явний `I18n.with_locale(:uk) { … }`, і назви приклад по локалі, не «by default»
 
 # 5. verify
 bundle exec rspec spec/views/components/wallets/
@@ -1796,7 +1848,7 @@ The mobile labels come from `data-label`, which itself is i18n'd through the sta
 
 ### 18.2 Internationalization — Rails I18n + Unicode CLDR
 
-- **Файлова структура** за доменом (`config/locales/<domain>/{uk,en}.yml`) — Rails Guide "Lazy Lookup" pattern, § 12.2.
+- **Файлова структура** за доменом (`config/locales/<domain>/<locale>.yml`) — Rails Guide "Lazy Lookup" pattern, § 12.3.
 - **Pluralization:** `t(..., count:)` + CLDR rules (UA — 4 форми: one/few/many/other; EN — one/other).
 - **Інтерполяція:** ніяких зарезервованих ключів (`:locale`, `:scope`, `:default`).
 - **`<html lang>`:** SEO + screen readers (W3C HTML 5.2). Виставляється у `dashboard_layout`/`auth_layout` через `I18n.locale`.
