@@ -724,6 +724,15 @@ faulty ──recover──► idle              # [ARCH.54 Шар 0] sweeper п�
 
 **AASM:** `activate` (idle→active), `deactivate` (→idle), `go_offline` (→offline), `report_fault` (→maintenance_needed).
 
+**Ключові поля:**
+
+| Поле | Тип | Опис |
+|------|-----|------|
+| `endpoint` | string | Шлях CoAP на конкретній Королеві (unique у скоупі `gateway_id`) |
+| `max_active_duration_s` | integer | Safety envelope: фізична стеля безперервної роботи; валідує `duration_seconds` команди |
+| `last_activated_at` | datetime | Мітка останнього `activate` (пише `before`-хук події) |
+| `estimated_mj_per_action` | decimal | Орієнтовна витрата енергії за активацію (мДж) |
+
 **Методи:** `ready_for_deployment?`, `mark_active!`, `mark_idle!`, `require_maintenance!(reason)`.
 
 ---
@@ -753,10 +762,13 @@ faulty ──recover──► idle              # [ARCH.54 Шар 0] sweeper п�
 
 | Поле | Тип | Опис |
 |------|-----|------|
-| `command_payload` | jsonb | Команда (action, params) |
-| `idempotency_token` | string | UUID для захисту від дублів |
-| `duration_seconds` | integer | Тривалість дії (safety envelope) |
-| `expires_at` | datetime | Термін придатності |
+| `command_payload` | text | Скалярна команда `ACTION` або `ACTION:value` (`ALLOWED_PAYLOAD_FORMAT`) — **НЕ** jsonb: дротова форма `CMD:<payload>:<duration>:<actuator_id>:<token>` ([`03_02 §6`](03_02_Queen_Gateway_Firmware)) тримається на скалярності, а двокрапка всередині payload зсуває вікно дедупу Королеви |
+| `idempotency_token` | uuid | Захист від дублів; Королева дедуплікує за ним ([`03_02 §6`](03_02_Queen_Gateway_Firmware)) |
+| `duration_seconds` | integer | Тривалість дії (safety envelope, ≤ `actuator.max_active_duration_s`) |
+| `sent_at` | datetime | Мітка `dispatch` — момент видачі в downlink |
+| `executed_at` | datetime | Мітка `acknowledge` — момент, з якого дія вважається початою (колонка UI «Started») |
+| `completed_at` | datetime | Мітка `confirm` — закриття наказу |
+| `expires_at` | datetime | Термін придатності (TTL); команда від контролера його НЕ отримує |
 | `priority` | enum | Рівень пріоритету |
 
 **Методи:** `estimated_completion_at`, `expired?`, `dispatch_to_edge!`, `cancel_pending_for_actuator!`.
@@ -1130,7 +1142,7 @@ active/draft ──cancel──► cancelled
 |------|----------|
 | `status` | `active(0) / resolved(1) / ignored(2)` |
 | `severity` | `low(0) / medium(1) / critical(2)` |
-| `alert_type` | `severe_drought(0) / insect_epidemic(1) / vandalism_breach(2) / fire_detected(3) / seismic_anomaly(4) / system_fault(5) / entropy_anomaly(6) / field_audit(7) / queen_offline(8) / queen_uplink_lost(9) / chainsaw_detected(10) / firmware_fault(11) / firmware_reverted(12) / firmware_canary_trip(13)` (prefix: true) — `field_audit` = аудит на місці (причина невизначена: no-data blackout / freeze без прямого доказу A / insurance-кандидат), свідомо окремий від `system_fault` (поломка заліза/зв'язку), щоб не накручувати penalty_factor через `comms_no_ack?` (gap-D) і не конфлатити дедуп ([SLASH-1](00_07_Action_Plan_Tracker)); `queen_offline(8)`/`queen_uplink_lost(9)` = дзеркальна пара gateway-health (Rails помітив тишу / Королева кричить через Helium — ARCH.54/34); `chainsaw_detected(10)` = acoustic-anomaly АБО panic-TX без термального сигналу ([SLASH-1] спліт + P0-фікс гейта `panic? \|\| bio_status_anomaly?`: реальна пилка їде panic-кадром зі status=homeostasis; non-fire маршрут dClimate → Field-Audit; ⚠️ НЕ в A-сет slash'а до field-validation TinyML); `firmware_fault(11)` = софт-збій прошивки (wire `vm_error`: mruby-crash/OOM/unprovisioned — vendor-attributable ops-тріаж; НЕ в A-сеті, НЕ в `comms_no_ack?`, виключений з `critical_unmaintained?`); `vandalism_breach(2)` — [SLASH-1 P0] авто-writer'а немає, створюється лише ручною Field-Audit C→A ескалацією ([`06_08 §4`](06_08_Resilience_and_Failover_Policy)) |
+| `alert_type` | `severe_drought(0) / insect_epidemic(1) / vandalism_breach(2) / fire_detected(3) / seismic_anomaly(4) / system_fault(5) / entropy_anomaly(6) / field_audit(7) / queen_offline(8) / queen_uplink_lost(9) / chainsaw_detected(10) / firmware_fault(11) / firmware_reverted(12) / firmware_canary_trip(13) / actuator_stuck(14)` (prefix: true) — `field_audit` = аудит на місці (причина невизначена: no-data blackout / freeze без прямого доказу A / insurance-кандидат), свідомо окремий від `system_fault` (поломка заліза/зв'язку), щоб не накручувати penalty_factor через `comms_no_ack?` (gap-D) і не конфлатити дедуп ([SLASH-1](00_07_Action_Plan_Tracker)); `queen_offline(8)`/`queen_uplink_lost(9)` = дзеркальна пара gateway-health (Rails помітив тишу / Королева кричить через Helium — ARCH.54/34); `chainsaw_detected(10)` = acoustic-anomaly АБО panic-TX без термального сигналу ([SLASH-1] спліт + P0-фікс гейта `panic? \|\| bio_status_anomaly?`: реальна пилка їде panic-кадром зі status=homeostasis; non-fire маршрут dClimate → Field-Audit; ⚠️ НЕ в A-сет slash'а до field-validation TinyML); `firmware_fault(11)` = софт-збій прошивки (wire `vm_error`: mruby-crash/OOM/unprovisioned — vendor-attributable ops-тріаж; НЕ в A-сеті, НЕ в `comms_no_ack?`, виключений з `critical_unmaintained?`); `vandalism_breach(2)` — [SLASH-1 P0] авто-writer'а немає, створюється лише ручною Field-Audit C→A ескалацією ([`06_08 §4`](06_08_Resilience_and_Failover_Policy)); `actuator_stuck(14)` = [ARCH.58] Rails загубив слід ВЛАСНОЇ команди (актуатор числиться active понад вікно наказу) — vendor-attributable, як `firmware_fault`, тож поза A-сетом, поза `comms_no_ack?` і виключений з `critical_unmaintained?`; носій свідомо ВЛАСНИЙ, бо `system_fault` дав би подвійний уплiфт, а cluster-level `field_audit` осліпив би per-tree dead-man switch ([`06_08 §1.3`](06_08_Resilience_and_Failover_Policy)); машинного resolve не має — фізичний стан пристрою невідомий |
 | `satellite_status` | `unverified(0) / verified(1) / rejected_fraud(2) / inconclusive(3)` (prefix: :satellite) |
 
 **AASM:** `mark_resolved`, `ignore`, `reopen` (resolved/ignored→active).
