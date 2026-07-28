@@ -306,7 +306,7 @@ dormant ──reactivate──► active
 | `charge_percentage` | `(voltage - MIN) / (MAX - MIN) * 100` |
 | `low_power?` | `voltage > 0 && voltage < 3300` |
 | `under_threat?` | `ews_alerts.unresolved.exists?` |
-| `broadcast_map_update` | Turbo Stream → `geospatial_matrix` |
+| `broadcast_map_update` | Turbo Stream → `geospatial_matrix_org_{cluster.organization_id}` — імʼя **org-скоуплене** (SEC.25); дерево без кластера не броадкастить узагалі (fail-closed, `dependent: :nullify` робить це звичайним станом) |
 | `effective_lorenz_thresholds` | [FW.8] `{ min:, max:, optimal: }` з 3-рівневим пріоритетом: Cluster override → TreeFamily → Global default. Використовується `TelemetryUnpackerService#check_z_divergence!` та `OtaPackagerService.build_threshold_config_block`. |
 
 **Callbacks:**
@@ -1440,7 +1440,7 @@ Lore-шар SilkenNet — read-only бібліотека "архетипів" (�
 
 **Scopes:** `for_node(node)`, `for_user(user)`, `ordered` (за `created_at DESC`).
 
-**Workflow:** `Codex::AttunementsController` (create/destroy) → `Codex::AttunementBroadcastWorker.perform_async(node_id, user_id)` (queue: `default`) → broadcasts `attunement_count` на public-канал `codex_node_<id>_attunements` + `attuned: bool` на private-канал `codex_node_<id>_attunements_user_<uid>`.
+**Workflow:** `Codex::AttunementsController` (create/destroy) → запис/видалення, і все. **Realtime:** немає — `Codex::AttunementBroadcastWorker` видалено 2026-07-27 ([`UI.2`](00_07_Action_Plan_Tracker) descope): він слав сирий `ActionCable.server.broadcast` у канали, на які ніхто ніколи не підписувався, а без броадкастів клас ставав no-op'ом, що робив два запити в БД на кожен attune. Дзеркало сусіда — `Codex::Comment` ↑.
 
 ### `Codex::Fraction` — Особиста Ідентичність (Phase 3)
 
