@@ -14,7 +14,7 @@
 
 ## ✅ Статус
 
-- **Поточний TRL:** TRL 8 — CI/IaC-постава впроваджена й гейтована. **`main` захищено branch-protection** (required status checks = усі **8** детермінованих PR-гейтів — `CI`/`Docs`/`Solidity`/`CAD`/`ML`/`In-silico`/`IaC`/`DCO passed`, `enforce_admins=false` — owner лишає прямий push; канон [`06_07 §2`](06_07_CICD_and_Runbook_Index)). Відкриті residual'и supply-chain → [`00_07`](00_07_Action_Plan_Tracker) OPS.10 / OPS.21.
+- **Стан:** CI/IaC-постава впроваджена й гейтована; шкала готовності тут **незастосовна** — предмет процес, не технологія ([`00_03 §1`](00_03_TRL_Matrix_HIL_and_Beyond), DOC-T.70). **`main` захищено branch-protection** (required status checks = усі **8** детермінованих PR-гейтів — `CI`/`Docs`/`Solidity`/`CAD`/`ML`/`In-silico`/`IaC`/`DCO passed`, `enforce_admins=false` — owner лишає прямий push; канон [`06_07 §2`](06_07_CICD_and_Runbook_Index)). Відкриті residual'и supply-chain → [`00_07`](00_07_Action_Plan_Tracker) OPS.10 / OPS.21.
 
 ---
 
@@ -118,8 +118,10 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: EndBug/label-sync@v2
+      # ⚠️ Скелет ілюстративний: у ЖИВОМУ файлі кожен зовнішній `uses:` запінено на
+      # повний 40-символьний SHA з коментарем `# vN` — рухомий тег заборонено (§2.7).
+      - uses: actions/checkout@<40-char-sha>   # v7
+      - uses: EndBug/label-sync@<40-char-sha>  # v2
         with:
           config-file: .github/labels.yml
           delete-other-labels: false  # НЕ видаляти лейбли ботів (Dependabot/Snyk) і GitHub-дефолти; прибирання — свідомо, див. §2.5
