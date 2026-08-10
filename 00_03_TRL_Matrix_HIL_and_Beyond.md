@@ -9,7 +9,7 @@
 ## ✅ Статус
 
 - **Поточний TRL (System):** TRL 3 — anchor/EBFC на TRL 3 (Zero-Lab **in-silico** L1-L4 завершено 2026-05-25 = аналітичний PoC; фізичний TRL 4 = breadboard Ti-coin in-vitro, Stage 2 — ще не закрито). Програмні домени TRL 6-9 (декаплінг через HIL, §3).
-- **Per-domain TRL (декаплінг):** суть зняття TRL-Lock — програмні домени (Rails, Web3, Firmware, Security) рухаються до TRL 8–9 незалежно від фізичного відставання металу/хімії (anchor/EBFC **TRL 3** — Zero-Lab L1-L4 in-silico завершено 2026-05-25; фізичний TRL 4 = in-vitro Ti-coin, Stages 1-3 ще не закрито). За строгим NASA / ISO 16290 in-silico = TRL 3 (analytical PoC), TRL 4 = breadboard/component validation **у залізі** — тому «Zero-Lab gate PASSED» = «TRL 3 валідовано + GO на TRL 4», не «на TRL 4». **Канонічні per-module числа — `§1 Per-module TRL` нижче (єдиний дім; тут свідомо НЕ дублюються, щоб уникнути drift).** Оновлюється на кожному TRL Gate Event ([`00_02 §5.1`](00_02_AI_Native_Engineering_and_TRL)) — тобто тоді, коли рівень справді змінюється.
+- **Per-domain TRL (декаплінг):** суть зняття TRL-Lock — програмні домени (Rails, Web3, Firmware, Security) рухаються до TRL 8–9 незалежно від фізичного відставання металу/хімії (anchor/EBFC **TRL 3** — Zero-Lab L1-L4 in-silico завершено 2026-05-25; фізичний TRL 4 = in-vitro Ti-coin, Stages 1-3 ще не закрито). За строгим NASA / ISO 16290 in-silico = TRL 3 (analytical PoC), TRL 4 = breadboard/component validation **у залізі** — тому «Zero-Lab gate PASSED» = «TRL 3 валідовано + GO на TRL 4», не «на TRL 4». **Канонічні per-module числа — `§1 Per-module TRL` нижче (єдиний дім; тут свідомо НЕ дублюються, щоб уникнути drift).** Оновлюється на кожному TRL Gate Event (§4.1) — тобто тоді, коли рівень справді змінюється.
 
 ---
 
@@ -18,8 +18,6 @@
 | Ресурс | Опис |
 |--------|------|
 | [`00_01` — Vision Mission and Roadmap](00_01_Vision_Mission_and_Roadmap) | Бізнес-візія та slashing |
-| [`00_02` — AI Native Engineering and TRL](00_02_AI_Native_Engineering_and_TRL) | AI-Native TRL philosophy (метрика прогресу) |
-| [`00_02 §5.1`](00_02_AI_Native_Engineering_and_TRL) | TRL Gate Events (4→5 · 6→7 · 8→9) — де підняття рівня НЕ автоматичне |
 | [`06_07` — CICD and Runbook Index](06_07_CICD_and_Runbook_Index) | CI-гейти, що несуть рев'ю на TRL 1-4 |
 | [`04_06` — Testing Guide and Coverage](04_06_Testing_Guide_and_Coverage) | §B Gap Analysis — відомі обмеження тестів + відкриті ризики |
 | [`07_03` — Academic Institutions Registry](07_03_Academic_Integration_and_IP) | Фізичні валідаційні протоколи ВНЗ (TRL 1-4) |
@@ -31,6 +29,7 @@
 - [1. Матриця готовності Silken Net (The TRL Matrix)](#-1-матриця-готовності-silken-net-the-trl-matrix)
 - [2. Принцип "TRL-Layered Independence"](#-2-принцип-trl-layered-independence)
 - [3. HIL Simulators — Програмне розблокування Software TRL](#-3-hil-simulators--програмне-розблокування-software-trl)
+- [4. Критерій закриття задачі та TRL Gate Events](#-4-критерій-закриття-задачі-та-trl-gate-events)
 <!-- TOC:AUTO:END -->
 
 ---
@@ -38,6 +37,15 @@
 ## 📊 1. Матриця готовності Silken Net (The TRL Matrix)
 
 Ми адаптували шкалу NASA TRL для кіберфізичних екосистем. Проєкт рухається від фундаментальної лабораторії до глобальної фіналізації.
+
+### Рівні шкали (NASA/ISO 16290, 1–9)
+
+- **TRL 1-3 (Research & Physics):** доведення базових принципів — папір, розрахунки, лабораторні пробірки.
+- **TRL 4-5 (Prototyping):** MVP і макетні плати — валідація **в залізі**, перший код. ⚠️ **Симуляції / in-silico сюди НЕ входять:** за строгим NASA/ISO 16290 вони лишаються TRL 3 (та сама ригористика, що й «без TRL 10-12» ↓; Zero-Lab-підхід → [`01_02 §6`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS)).
+- **TRL 6-7 (Field Testing):** анкер вкручено в справжнє дерево, дані йдуть через тестову мережу (Canopy).
+- **TRL 8-9 (Operational):** кваліфікована система в реальних умовах, mainnet. ⚠️ Серійне виробництво — це **MRL, не TRL**: технологія на TRL 9 не стає «технічно готовішою» від друку мільйона анкерів.
+- **Beyond TRL 9 — НЕ «TRL 10-12».** Шкала закінчується на **9** і міряє виключно готовність самої ТЕХНОЛОГІЇ; масштаб, cross-biome адаптація та forest-level emergence є системною й виробничою зрілістю. Вигадувати «TRL 10-12» ми не станемо — це читалось би некомпетентно перед ESA/NASA, які тримаються 1–9. Натомість профільні шкали: **SRL** (System Readiness — інтеграційна зрілість: cross-biome generalization, forest-level emergence, edge self-evolution, AI-adversarial security) і **MRL** (Manufacturing Readiness, 1-10 — серійний друк SKU, заводське штампування). Деталі → [`00_08 §1`](00_08_Beyond_TRL9_Planetary_Roadmap).
+
 
 | Рівень | Етап | Технічний критерій (Evidence) | Лабораторія / Хаб |
 |:---|:---|:---|:---|
@@ -49,7 +57,7 @@
 
 ### Per-module TRL (канонічне джерело)
 
-> SSOT для per-domain TRL. **System TRL = найнижчий модуль критичного шляху (01–06 build-path)** — наразі **3** (модуль 01 anchor/EBFC на TRL 3: Zero-Lab in-silico завершено, фізичний Ti-coin in-vitro pending; модуль 02 на TRL 4 — реальний breadboard CJMCU-2557 + EDLC). Оновлюється на кожному TRL Gate Event ([`00_02 §5.1`](00_02_AI_Native_Engineering_and_TRL)) — тобто тоді, коли рівень справді змінюється. Канон тут.
+> SSOT для per-domain TRL. **System TRL = найнижчий модуль критичного шляху (01–06 build-path)** — наразі **3** (модуль 01 anchor/EBFC на TRL 3: Zero-Lab in-silico завершено, фізичний Ti-coin in-vitro pending; модуль 02 на TRL 4 — реальний breadboard CJMCU-2557 + EDLC). Оновлюється на кожному TRL Gate Event (§4.1) — тобто тоді, коли рівень справді змінюється. Канон тут.
 >
 > ⚖️ **Модулі 00 і 07 у таблиці НЕ рядки — ратифіковано 2026-08-09 (DOC-T.70).** Обидва вимірювали не технологію: Фундамент — візію й метод, модуль 07 — договірну, вартісну й партнерську зрілість. Тримати їх на шкалі означало щодня стверджувати те, що наступний абзац називає категорійною помилкою, і платити за це двічі: рядок `00` стояв **9** при найвищому члені **3**, рядок `07` — **5** при мінімумі **3**, тобто обидва порушували власне правило агрегату, а гейт цього не бачив за дизайном (перевіряє лише верхні межі). Їхній стан живе прозою у власних `✅ Статус`, а машинну половину тримає `TRL_NOT_APPLICABLE` у `lib/tasks/docs.rake` — **двобічний** пін: така сторінка не сміє ані бракувати TRL, ані його мати.
 >
@@ -129,3 +137,51 @@
 | | | | |
 
 **Принципи:** (1) самописна модель периферії **не може** атестувати кремній (модель AES писалась би проти того ж OpenSSL — циркулярно; тому Renode-порт STM32WL відхилено — perif-моделі WL відсутні upstream, а питання класу C вони не закривають); (2) клас C **не означає «чекати»** — bench-день кодифікується наперед (runbook + скрипти + атестаційна граматика KAT-звітів), щоб залізо відповідало на вичерпний список питань за години, а артефакти лягали в репо; (3) той самий вхідний скрипт локально і в CI (патерн `cppcheck.sh`/`qemu_parity.sh`).
+
+---
+
+### 3.6 In Silico як HIL-аналог для Hardware Stream (Zero-Lab)
+
+Hardware Stream історично був «повільним» (друк металу → лабораторія → in vitro → поле). Це усувається двома паралельними Code-as-Engineering треками: **Трек A — Code-as-Chemistry** ([`01_03 §3.4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)) і **Трек B — Code-as-CAD** ([`01_02 §6`](01_02_Ti_6Al_4V_Metallurgy_and_DMLS)).
+
+🔑 **У треку B дві РІЗНІ ролі, які не можна плутати:** **PicoGK** (C#) — справжній CAD-as-code, де агент пише детермінований генератор геометрії (CEM-методологія — *алгоритм, НЕ генеративний ML*); **nTop Automate** — це headless parameter-sweep уже створеного в GUI шаблону, тобто базовий `.ntop` спершу «наклацує» інженер. From-scratch generation = PicoGK; автоматизована параметризація готового шаблону = nTop Automate.
+
+> ⚖️ **«Трек C — Code-as-Mechanics» ВИДАЛЕНО, і підстава не технічна.** Важка механіка полімерів (в'язкопружність PEEK, Prony series, термонапруження Ti+PEEK, 20-річний creep) канонічно закріплена за лабораторією ЧНУ на ANSYS LS-DYNA ([`01_01 §4.3`](01_01_Coaxial_Gyroid_Topology_and_PEEK) · [`07_03`](07_03_Academic_Integration_and_IP)). Паралельний AI-трек на CalculiX дав би **другий, неузгоджений** результат і знецінив би роботу професорів. Наш конвеєр покриває хімію, геометрію, кінетику та **легкий closed-form mechanics-bound** (аналітичний Lamé, БЕЗ mesh) — швидку оцінку-границю, що ЯВНО відкладає авторитетну mesh-FEA і Prony-fit до партнера.
+
+**Архітектурний принцип — НЕ «відмова від GUI», а headless/API-driven доступ.** Проблема не в тому, що nTop чи ANSYS погані (nTop — найпотужніший TPMS-рушій у світі), а в тому, що агент не клікає по GUI. Рішення — керувати тими самими індустріальними інструментами через їхні офіційні Python/CLI API, а не переписувати CAD «бо так зручніше LLM»:
+
+| Категорія | GUI-режим (для людини) | Code/API-driven (для агентів) |
+|---|---|---|
+| Chemistry | Gaussian / ORCA | **PySCF** (Python) — галузевий стандарт |
+| CAD parametric / TPMS | nTop Workbench, SolidWorks | **PicoGK** (C#, from-scratch) + **nTop Automate** (sweep готового шаблону) |
+| FEA mechanical | ANSYS Workbench | **PyAnsys / PyMAPDL / PyDPF** (headless — у партнера) |
+| Molecular Dynamics | VMD, NAMD GUI | **OpenMM** (Python) — галузевий стандарт |
+| Кінетика | (Custom GUIs) | **scipy/numpy** analytical models |
+
+**Ефект і його межа:** конвеєр дозволяє відшліфувати TRL 3 і підготувати хімічну/CAD-базу ПЕРЕД дорогим переходом на TRL 4, збиваючи R&D-бюджет на хімію в 5–10 разів, а на CAD-варіанти — в 10–20. ⚠️ Але за строгим NASA/ISO 16290 in-silico ≠ TRL 4 (§1 вище), тож «Zero-Lab gate PASSED» означає «TRL 3 повністю валідовано + GO фінансувати TRL 4», а НЕ «ми вже на TRL 4».
+
+---
+
+## 📊 4. Критерій закриття задачі та TRL Gate Events
+
+Кожна задача несе рівень TRL; відкритий залишок живе в [`00_07`](00_07_Action_Plan_Tracker), поточні рівні — у §1 вище. Задача не вважається закритою, доки її реалізація не буде підтверджена:
+
+- (a) фізичними даними або результатами лабораторних тестів — партнерський/лабораторний шар живе у [`07_03`](07_03_Academic_Integration_and_IP), **АБО**
+- (b) HIL-симуляційними даними з валідною специфікацією контракту з реальним hardware, **АБО**
+- (c) детермінованими CI-гейтами — **тільки для Logic/Verification стрімів (Bytes/Proofs)** і тільки для TRL 1-4. Периметр гейтів = вісім required-чеків branch-protection ([`06_07 §2`](06_07_CICD_and_Runbook_Index)); окремого ритуалу схвалення на цьому рівні немає, бо рев'ювер і власник — одна особа.
+
+> **⚠️ Корекція: для Hardware/Chemistry (Atoms) самих CI-перевірок НЕДОСТАТНЬО.** Зелений CI доводить, що **код виконується**, а не що **фізика коректна** — PySCF-скрипт може відпрацювати без помилок і видати термодинамічно абсурдний результат. Тому:
+> - **Logic / Verification (Bytes / Proofs):** CI + HIL-симуляції + рев'ю діфу — достатньо (критерій (c)).
+> - **Hardware / Chemistry (Atoms):** CI необхідний, але НЕ достатній. Вимагаються **згенеровані ТА валідовані фізичні метрики** (напр., ΔG < 0, RMSD < поріг, k_ET у літературному діапазоні), підтверджені домен-експертом або крос-перевіркою (cross-validated In-Silico report, [`PIPELINE_STATUS.md`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/ebfc/in_silico/PIPELINE_STATUS.md)) — тобто пройдений **🚦 Validation Gate** ([`00_06 §5`](00_06_SSOT_Documentation_Standard)).
+
+### 4.1 TRL Gate Events — де підняття рівня НЕ автоматичне
+
+Три переходи вимагають свідомого рішення власника, а не зеленого CI:
+
+- **4 → 5** — з лабораторії до pilot: потребує HIL-валідації (§3 нижче).
+- **6 → 7** — вихід у canopy environment: реальний LoRa-лінк і реальний CoAP-інтейк, не симулятор.
+- **8 → 9** — **зняття «тренувальних коліс»:** передача повного управління контрактами від Multi-sig (`Gnosis Safe`) до децентралізованого DAO (`SilkenGovernor` + Timelock) + зняття штучних лімітів емісії, за **доведеної стабільної безперебійної роботи повноцінного комерційного кластера** (Operational Canopy, 1000+ дерев) без втручання. Масштаб до мільйонів вузлів — це SRL/виробнича зрілість **поза** TRL ([`00_08`](00_08_Beyond_TRL9_Planetary_Roadmap)).
+
+Для **Atoms** гейт **3 → 4** замикає підписаний фізичний лаб-звіт (in-vitro): in-silico сам по собі дає лише TRL 3 (🚦 Validation Gate → [`00_06 §5`](00_06_SSOT_Documentation_Standard)). Академічний «апрув» тут — це підписаний лабораторний протокол (PDF/Markdown), а не Git-approve: науковці-партнери не оперують GitHub.
+
+> **⚠️ Корекція:** мінтинг SCC — **НЕ перемикач**, який вмикають на TRL 9. Він керується Guard Clauses: живий периметр = KYC (`hadron_kyc`); oracle-гілка (`verified_by_iotex` + `oracle_status_fulfilled`) = latent PATH 1, замикання відмовлено (ARCH.53 §🗄️ — superseded by Merkle-lineage) ([`05_02`](05_02_Proof_of_Growth_Pipeline) / [`00_01 §5`](00_01_Vision_Mission_and_Roadmap)). На TRL 7-8 система **вже** в mainnet — з малим лімітом емісії та multi-sig на DAO-скарбниці. TRL 9 = доведена стабільна комерційна робота + децентралізація, а не «deploy» і не «мільйони вузлів».
