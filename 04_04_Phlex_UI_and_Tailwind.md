@@ -1927,6 +1927,8 @@ bundle exec i18n-tasks check-normalized                 # YAML не у норм�
 
 Мова переїжджає з «наздоганяючих» у «завершені» **однією правкою `-l`-списку в CI**, коли переклад дороблено. Ключ, доданий лише в наздоганяючу локаль, гейт усе одно спіймає — зворотний diff обходить усі локалі з `locales:`, а не лише субсет.
 
+**Джерело перекладів на масштабі (⚖️ founder 2026-08-20): МАШИННЕ З НАТИВНИМ РЕВʼЮ.** LLM-переклад — чернетка «наздоганяючої»; в «завершені» мову переводить лише нативне ревʼю (реєстр ревʼю-боргу — `protocols/i18n/translation_audit_*.md`). Підстава — власний lv/lt-прецедент: агресивний машинний переклад без нативного ока дав зламані узгодження й неіснуючі слова. Per-locale файлова розкладка лишається — машинному джерелу байдужа форма, а всі гейти цієї секції вже стоять на ній. Прапорець `-l` вмикається з ПЕРШОЮ наздоганяючою мовою ([`00_07`](00_07_Action_Plan_Tracker) I18N.3 — 🔗 на цю подію).
+
 > 🔴 **«Очевидний» шлях — пастка, і вона мовчазна.** Напрошується `ignore_missing:` з per-locale хешем (у самому гемі навіть є коментар `# ignore per locale`). Але перевірка `missing` **не передає локаль** у `ignore_pattern`, тож селектор вироджується в `/\b\b/`, матчить кожен ключ і **вимикає гейт для ВСІХ локалей одразу**, лишаючись зеленим (i18n-tasks 1.1.2; per-locale scoping реально працює лише для `ignore_eq_base`). Це рідний брат маски `ignore_inconsistent_interpolations: ['*']`, яка тут уже одного разу вимкнула цілий CI-крок: **конфіг-виключення здатне зняти гейт, не лишивши жодного сліду в його виводі.** Тому субсет — на боці CLI (`-l`), де він видимий у логах білда.
 >
 > Поки «завершені» = усі налаштовані локалі, прапорець `-l` **не додається**: він був би незадіяною машинерією, а незадіяний гейт-шлях ніхто не перевіряє. Політика чинна як рішення, вмикається першою ж наздоганяючою мовою. Стан → [`00_07`](00_07_Action_Plan_Tracker) I18N.3.
@@ -1944,7 +1946,7 @@ bundle exec i18n-tasks unused       # довідково: не gated у CI (fals
 ### 12.12 Чек-ліст для нових компонентів
 
 - [ ] Всі user-facing strings проходять через `t(".key")` (relative-lookup), `tr()` helper не використовувати
-- [ ] YAML-ключ є в **кожній** налаштованій локалі — `i18n-tasks missing` сьогодні HARD-гейт парності по всьому каталогу (§12.10). ⚠️ Саме це й робить його блокатором онбордингу нової мови; політика «завершені проти тих, що наздоганяють» — відкрите ⚖️ [`00_07`](00_07_Action_Plan_Tracker) I18N.3, доти правило вище чинне без винятків
+- [ ] YAML-ключ є в **кожній** налаштованій локалі — `i18n-tasks missing` сьогодні HARD-гейт парності по всьому каталогу (§12.10). ⚠️ Політика «завершені проти наздоганяючих» ухвалена й записана в §12.10 (включно з присудом про машинне джерело з нативним ревʼю); правило вище чинне без винятків, доки в каталозі немає жодної наздоганяючої мови — з першою вмикається `-l`-субсет
 - [ ] ARIA-label з `t(...)` (бо screen-reader читає його)
 - [ ] Зарезервовані ключі не перетинаються (`:locale`, `:scope`, `:default` — не використовувати як interpolation)
 - [ ] Pluralization через `t(..., count:)` + CLDR rules (UA — 4 форми, EN — 2)
@@ -2374,7 +2376,7 @@ The mobile labels come from `data-label`, which itself is i18n'd through the sta
 
 ### 18.1 Accessibility — WCAG 2.2 AA + WAI-ARIA 1.2
 
-- **Контрастність:** мінімум 4.5:1 для тексту, 3:1 для UI-елементів та non-text — **вимога, в обох темах.** 🔴 Доти цей рядок казав «**Перевіряємо** обидві теми через Lighthouse / axe DevTools» — заява про практику, якої не існує: ані Lighthouse, ані axe у дереві немає, жодного прогону не було, і саме під цим реченням жили виміряні 1.11–1.13:1 у світлій темі. Чинний стан: вимога є, машинного вимірювача **немає** — статичним сканом він і неможливий (фактичний фон приходить від батьківського компонента або з `<body>`, §9). Доступний шлях — браузерний: cuprite уже підключений, тож пару fg/bg можна читати з `getComputedStyle` у зібраній сторінці. Черга → [`00_07`](00_07_Action_Plan_Tracker) UI.3 (axe-runner) + UI.1 (міграція тем).
+- **Контрастність:** мінімум 4.5:1 для тексту, 3:1 для UI-елементів та non-text — **вимога, в обох темах.** 🔴 Доти цей рядок казав «**Перевіряємо** обидві теми через Lighthouse / axe DevTools» — заява про практику, якої не існує: ані Lighthouse, ані axe у дереві немає, жодного прогону не було, і саме під цим реченням жили виміряні 1.11–1.13:1 у світлій темі. Чинний стан: вимірювачі Є — контраст тримають браузерні контури (§9: `contrast_root_tokens_spec` · `auth_contrast_spec`, обидві теми), решту axe-правил — advisory axe-lens (§18.9, `spec/features/axe_audit_spec.rb`). Кампанія сирої палітри → [`00_07`](00_07_Action_Plan_Tracker) UI.1.
 - **Focus visible:** `focus-visible:ring-2 focus-visible:ring-gaia-primary` на всіх інтерактивних елементах (canon WCAG 2.4.7).
 - **Reduced motion:** глобальний `@media (prefers-reduced-motion: reduce)` у `application.css` — § 14.4.
 - **Semantic landmarks:** `<header role="banner">`, `<nav role="navigation">`, `<main role="main">`, `<aside>`, `<footer role="contentinfo">`.
@@ -2444,7 +2446,7 @@ The mobile labels come from `data-label`, which itself is i18n'd through the sta
 
 Кожен PR із змінами у `app/views/` має у description checklist:
 
-- [ ] WCAG AA contrast verified у обох темах (axe DevTools / Lighthouse), мінімум 4.5:1 для тексту
+- [ ] WCAG AA contrast verified у обох темах (браузерні контури `contrast_*_spec` — двотемні; додатково axe-lens нижче), мінімум 4.5:1 для тексту
 - [ ] Keyboard reachable — Tab + Escape, focus order логічний
 - [ ] `prefers-reduced-motion` поважається (без важких decorative animations при reduce)
 - [ ] `focus-visible:ring-2 focus-visible:ring-gaia-primary` на нових інтерактивних елементах
@@ -2456,7 +2458,7 @@ The mobile labels come from `data-label`, which itself is i18n'd through the sta
 - [ ] `bin/rails gaia:lint_tokens` зелено (§ 16) — дефолт покриває `shared/`, а торкнуті доменні файли ганяй через `LINT_SCOPE=`
 - [ ] `parallel_validation` (Code Review + CodeQL) пройшов або addressed
 
-Sandbox-обмеження: автоматичний прогін axe-core / Lighthouse у CI потребує headless Chromium з мережевим доступом. Поки що це **manual gate** для рев'ювера. Коли `cuprite` тести отримають axe-runner — переведемо у автомат і відмітимо чек-бокс програмно.
+**Axe-lens існує з 2026-08-20** (⚖️ ADVISORY, не HARD — [`00_07`](00_07_Action_Plan_Tracker) UI.3): `COVERAGE=0 bin/rspec spec/features/axe_audit_spec.rb --tag advisory` ганяє axe-core по обох контурах `ContrastRegistry` (дефолтний прогін і CI спеку не бачать — тег вимкнено у `rails_helper`; знахідки тріажаться в трекер). Стелі названі в шапці спеки: одна тема за прогін, `color-contrast` вимкнено (вісь тримають власні двотемні контури), популяція = контури реєстру. ⚠️ Matcher гема `be_axe_clean` на Cuprite мертвий ОБОМА шляхами (selenium `driver.manage` ⊥ `execute_async_script` на сирому Browser — виміряно) — спека кличе axe власним poll-ом, а гем є носієм `axe.min.js` (версія їде атомарно з `bundle update`).
 
 ### 18.10 Authoring micro-conventions (Phlex + Tailwind)
 
