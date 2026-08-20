@@ -282,6 +282,26 @@
 
 ## 🛡️ 5. Домен: Верифікація та Ідентичність (Verification & Identity)
 
+### `Gdpr::DataExportService` [SEC.18 — DSAR Art.15/20]
+
+| | |
+|---|---|
+| **Файл** | `app/services/gdpr/data_export_service.rb` |
+| **Вхід** | `user` (User AR instance — субʼєкт запиту) |
+| **Що робить** | Збирає структурований машиночитний зліпок User-owned персональних даних за PII-реєстром ([`04_01 §11`](04_01_Data_Models_and_Entities)): рядок users · sessions (слід входу) · identities (OAuth-профіль `auth_data` БЕЗ токенів) · audit_logs де субʼєкт є актором · maintenance_records авторства з МЕТАДАНИМИ фото (байти блобів не вбудовуються — оригінали доступні штатним авторизованим шляхом). Креденшели (password_digest · otp_secret · recovery_codes · access/refresh_token) свідомо поза віддачею — DSAR віддає дані ПРО особу, не секрети автентифікації. Schema-parity приклад у власній спеці червонить нову PII-колонку users, доки вона не дістане рішення про експорт |
+| **Виклик** | `GET /account_security/data_export` (self-service, JSON-attachment) |
+| **Вихід** | `Hash` (format_version + секції); контролер віддає `send_data` файлом |
+
+### `Gdpr::AnonymizeUserService` [SEC.18 — erasure Art.17, безсуперечна половина]
+
+| | |
+|---|---|
+| **Файл** | `app/services/gdpr/anonymize_user_service.rb` |
+| **Вхід** | `user` (субʼєкт) · `actor:` (ініціатор; дефолт — сам субʼєкт) |
+| **Що робить** | Атомарно: синхронний `AuditLog.create!` ПЕРЕД мутаціями (слід незворотного акту без жодного PII в metadata) → `sessions.destroy_all` → `identities.destroy_all` → tombstone users-рядка (email → `erased-{id}@anonymized.invalid`, решта PII → nil, digest/OTP зняті). Після цього вхід неможливий за побудовою — анонімізація Є ефективним offboarding-ом без окремого механізму деактивації. 🔒 Стелі оголошені в докблоці й у [`04_01 §11`](04_01_Data_Models_and_Entities): audit_logs (ip/user_agent у chain_payload — псевдонімізація вимагає ⚖️ про форму) і maintenance_records (Evidence Protocol) свідомо НЕ чіпаються; спека пінить, що ланцюг переживає анонімізацію цілим |
+| **Виклик** | оператор (консоль) або майбутній workflow — UI-кнопки свідомо немає |
+| **Вихід** | `user` (анонімізований) |
+
 ### `Iotex::W3bstreamVerificationService`
 
 | | |
@@ -1322,8 +1342,19 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 | **Retry** | 5 |
 | **Тригер** | `EcosystemHealingWorker` при `biomass_extraction` |
 | **Вхід** | `maintenance_record_id` (Integer) |
-| **Сервіси** | Phase 1: `PuroEarth::PassportService.new(payload).anchor!` (on-chain anchoring → Polygon D-MRV Registry). Phase 2: `PuroEarth::RegistryApiService.new(payload, tx_hash:).submit!` (REST API → Puro.earth CORC) |
-| **Side Effects** | `record.update!(biomass_passport_tx_hash: tx_hash)`. `record.update!(puro_earth_corc_ref: corc_ref)` (якщо REST API успішний). `BlockchainConfirmationWorker.perform_in(30.seconds, tx_hash)`. Phase 2 non-blocking: REST API failure не скасовує on-chain anchoring. |
+| **Сервіси** | Phase 1: `PuroEarth::PassportService.new(payload).anchor!` (on-chain anchoring → Polygon D-MRV Registry, стан `:sent`). Phase 2: `PuroEarthConfirmationWorker` (receipt-полл). Phase 3 — ЛИШЕ після `:confirmed`: `PuroEarth::RegistryApiService.new(payload, tx_hash:).submit!` (REST API → Puro.earth CORC) |
+| **Side Effects** | `record.update!(biomass_passport_tx_hash:, biomass_passport_status: :sent)`. `PuroEarthConfirmationWorker.perform_in(30.seconds, record.id)` при `:sent`. `record.update!(puro_earth_corc_ref:)` при `:confirmed` (Phase 3 non-blocking: REST-збій не скасовує on-chain anchoring). `:failed`/`:manual_review` — термінальні для оркестратора. ⚠️ Позначена стеля: stuck-`:sent` sweep відкладено до активації шляху ([`00_07`](00_07_Action_Plan_Tracker) PERF.1) |
+
+#### `PuroEarthConfirmationWorker`
+
+| Параметр | Значення |
+|----------|----------|
+| **Черга** | `web3_low` (не money-path — кошти не заблоковані) |
+| **Retry** | 10 (≈15-20 хв горизонт, дзеркало `BlockchainConfirmationWorker`; `unique_for: 10.minutes`) |
+| **Тригер** | `PuroEarthPassportWorker` (Phase 2) — [PERF.1(д), 2026-08-20]: доти конфірмейшн-нога вела в `blockchain_transactions`, куди паспортний хеш не потрапляє ніколи |
+| **Вхід** | `maintenance_record_id` (Integer) |
+| **Сервіси** | `Web3::EvmReceiptClassifier.classify(receipt)` по `ALCHEMY_POLYGON_RPC_URL` (без reorg-depth gate — Polygon, не L1) |
+| **Side Effects** | `:confirmed` → `confirm_biomass_passport!` + re-enqueue оркестратора (відкриває Phase 3). `:reverted` → `fail_biomass_passport!` (термінал; re-anchor = console). Pending → raise (retry). `retries_exhausted` → ФІНАЛЬНИЙ receipt re-check (прецедент ARCH.66: сліпий escalate записав би підтверджений анкер у `:manual_review`), лише все-ще-не-готовий/RPC-збій → `escalate_biomass_passport!` |
 
 #### `MintBatchCollectorWorker`
 
