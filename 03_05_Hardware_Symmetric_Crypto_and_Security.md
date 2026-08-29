@@ -755,7 +755,7 @@ Load_AES_Key();  // reads from FLASH_KEY_ADDR, validates magic "KEYL",
      puts "OK"
    ' < /path/to/new_key.txt
    ```
-3. Записати у Bitwarden / 1Password / Kamal secrets / Akash SDL (див. [`06_04`](06_04_Secrets_Checklist)).
+3. Записати у Bitwarden / 1Password / Kamal secrets (див. [`06_04`](06_04_Secrets_Checklist)).
 4. Re-deploy — initializer перезапустить guard з боку production.
 
 **Сервіс автоматично запускається при кожному production boot — будь-яка ротація, яка пройшла повз runbook, буде заблокована до старту HTTP сервера.** Це й закриває SEC.9 🤖.
@@ -1391,7 +1391,7 @@ HAL_CRYP_Init(&hcryp);
 
 | Зміна | Контур | Деталі |
 |-------|--------|--------|
-| **Cloudflare PQC TLS** | Queen ↔ Rails (вже активно) | Нічого не робимо — Cloudflare auto-rolls hybrid Kyber-768 + X25519. Документація у `06_02 INF.4` |
+| **Cloudflare PQC TLS** | Queen ↔ Rails (вже активно) | Нічого не робимо — Cloudflare auto-rolls hybrid Kyber-768 + X25519. Документація у [`06_01 §TLS`](06_01_Deployment_Kamal_Terraform) (INF.4) |
 | **Hash Ratchet KDF** | LoRa AES-128 | `[FW.17]` — щотижнева ротація `K_LoRa[i+1] = AES_KDF(K_LoRa[i])`. PFS досягається: компрометація поточного ключа не розкриває минулих пакетів |
 | **W3bstream PQC anchoring** | IoTeX ZK-proof | Якщо IoTeX мігрує на PQC-friendly proving system (zk-STARK замість Groth16) — оновимо `Iotex::W3bstreamVerificationService` через RPC bump |
 | **Hybrid signature на provisioning** | peaq DID Ed25519 + Dilithium-2 | Подвійний підпис під час provisioning: Ed25519 (compat з peaq Substrate сьогодні) + Dilithium-2 (forward compat). При злам Ed25519 — Dilithium залишається валідним |
@@ -1421,7 +1421,7 @@ HAL_CRYP_Init(&hcryp);
 | Питання | Документ |
 |---------|----------|
 | Чому AES-128 LoRa достатньо на 25-річний горизонт | Цей §10 + ARCH.42 у [`00_07`](00_07_Action_Plan_Tracker) |
-| Як Cloudflare hybrid Kyber+X25519 інтегровано | `06_02 INF.4` (Akash TLS strategy) |
+| Як Cloudflare hybrid Kyber+X25519 інтегровано | [`06_01 §TLS`](06_01_Deployment_Kamal_Terraform) (INF.4) |
 | Hash Ratchet KDF дизайн | `[FW.17]` у [`00_07`](00_07_Action_Plan_Tracker) (placeholder) |
 | peaq DID міграція на Substrate-PQC | `05_01 Multichain Architecture` §peaq |
 | OTA HMAC-SHA256 dual-gate | 03_06 §4 цього файла + `[FW.23]` у [`00_07`](00_07_Action_Plan_Tracker) |
