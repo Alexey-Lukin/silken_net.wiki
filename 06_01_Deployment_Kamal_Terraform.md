@@ -13,7 +13,7 @@
 ## ✅ Статус
 
 - **Поточний TRL:** TRL 4 — інфраструктура РОЗГОРНУТА (перший `terraform apply` 56/56, 2026-08-31), а **`kamal deploy` ПРОВОДИВСЯ й провів увесь ланцюг до запущеного контейнера** (2026-09-01: WIF → AR → OS Login → IAP → SSH-під-SA → мережа → proxy → build/push/pull → старт → Rails-бут). 🔑 **Точне формулювання несуче в обидва боки, і доти цей рядок брехав у бік бідності — а цитували його як «дім факту» щонайменше чотири інші сторінки:** «деплою не було» БІЛЬШЕ НЕ ПРАВДА, «застосунок працює» — ЩЕ НЕ ПРАВДА. Бут не завершується (`web3_network_guard` на незаведених адресах слоту), тож **трафіку не обслуговувано жодного разу**, і саме це, а не відсутність деплою, робить інертними всі console-рецепти репо.
-- **Відкрите:** deploy-readiness (акаунт GCP, Ingress IP, GitHub Secrets) → [`00_07`](00_07_Action_Plan_Tracker) (S1.1, INF.4/6, S5.6).
+- **Відкрите:** deploy-readiness (акаунт GCP, Ingress IP, GitHub Secrets) → [`00_07`](00_07_Action_Plan_Tracker) (S1.1, INF.4; INF.6 і S5.6 — у §🗄️).
 
 ---
 
@@ -29,7 +29,7 @@
 | [`06_04` — Secrets Checklist](06_04_Secrets_Checklist) | секрети — SSOT |
 | [`06_06` — Disaster Recovery and Backup](06_06_Disaster_Recovery_and_Backup) | backup / restore / RTO·RPO |
 | [`06_07` — CICD and Runbook Index](06_07_CICD_and_Runbook_Index) | CI/CD pipeline + runbook index |
-| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | S1.1, S1.5, INF.4/6, S5.6 |
+| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | S1.1, S1.5, INF.4 (INF.6 · S5.6 → §🗄️) |
 
 ## 📑 Зміст
 
@@ -218,7 +218,7 @@ Redis при ЗЕЛЕНОМУ деплої · перелік `terraform output` 
 | **ActionCable (Solid Cable)** | ✅ | — | — | Спільна Cloud SQL БД `cable`, **POLLING** (`polling_interval`), НЕ LISTEN/NOTIFY — механіка й наслідки для ємності в `config/cable.yml` (без sticky sessions) |
 | **Redis** | — | ✅ | — | Upstash Serverless, TLS (`rediss://`) |
 | **Prometheus + Grafana + Alerting** | — | — | ✅ | SaaS, Alloy → remote_write |
-| **Ingress Anchor** | ✅ | — | — | `e2-small`, статична IP: CoAP-демон (PRIMARY) + HAProxy 80/443 → app-хост + socat (fallback) — ⚠️ HAProxy на живому анкері ще НЕ встановлений станом на 2026-09-02 (§DEPLOY-DAY Фаза 1, крок 10) |
+| **Ingress Anchor** | ✅ | — | — | `e2-small`, статична IP: CoAP-демон (PRIMARY) + HAProxy 80/443 → app-хост + socat (fallback) — ✅ HAProxy живий з 2026-09-02 після трьох фіксів startup-скрипта (крок 10) |
 | **Artifact Registry (Docker)** | ✅ | — | — | Kamal пушить у GCP AR |
 | **GHCR (Docker mirror)** | ✅ | — | — | `.github/workflows/mirror-ghcr.yml` — ПУБЛІЧНЕ дзеркало, бо анкер тягне свій образ systemd-юнітом поза Kamal/WIF-ланцюгом і не має реєстрового credential'а |
 
@@ -435,7 +435,9 @@ kamal app exec --interactive --reuse "bin/rails console" -d canopy
 # ⚠️ [OPS.20, виміряно 2026-09-02] З НОУТБУКА ОПЕРАТОРА `kamal app exec` НЕ ПРАЦЮЄ:
 #   `Net::SSH::AuthenticationFailed for user sa_…` — `ssh.user` у deploy.yml = posix-акаунт
 #   SA (OS Login), ключ під який реєструє лише CI; локальна gcloud-ідентичність мапиться на
-#   ВЛАСНИЙ posix-акаунт. Робоча дорога з ноутбука (read-only `rails runner` виконано так):
+#   ВЛАСНИЙ posix-акаунт. `kamal app exec` лишається ЧИННИМ рецептом для CI-half — там ключ під
+#   SA реєструє сам воркфлоу (INF.20 хід 5). Робоча дорога з ноутбука (read-only `rails runner`
+#   і `db:drop` виконано так 2026-09-02):
 gcloud compute ssh silken-net-app --tunnel-through-iap --zone europe-west1-d --project silkennet \
   --command 'C=$(sudo docker ps --format "{{.Names}}" | grep web-canopy | head -1); sudo docker exec -it "$C" bin/rails console'
 kamal logs -f -d canopy
@@ -841,6 +843,7 @@ coap-client -m get coap://$INGRESS_IP:5683/health -v 6
 | Симптом | Ймовірна причина | Виправлення |
 |---------|------------------|-------------|
 | `curl https://… → 525 SSL handshake failed` | Cloudflare→origin не може встановити TLS | Перевірити, що origin має валідний сертифікат; CF SSL/TLS режим знизити до `Full` (без strict) на час діагностики |
+| `curl https://… → 521 Web server is down` (без 525) | Cloudflare не дістає origin ВЗАГАЛІ — не сертифікат: анкер без HAProxy (startup-script помер — Pre-Flight крок 10) або мертвий бекенд `10.0.0.3:443`; виміряно 2026-09-02 при заведеній парі Origin CA | `gcloud compute ssh silken-net-ingress --tunnel-through-iap …` → `systemctl is-active haproxy` + `journalctl -u google-startup-scripts -b`; origin з ноутбука не пробити (Zscaler/CF) — міряти з VM або CI |
 | `301 → http://...` нескінченний loop | Rails бачить `X-Forwarded-Proto: http`, hot-redirect-loop | CF Page Rules — має бути `Always Use HTTPS`. У Rails — `config.force_ssl = true`, `config.ssl_options = { redirect: { exclude: ->(req) { req.path == "/up" } } }` для health-check |
 | WebSocket падає одразу | ⛔ **НЕ план** — «CF Free лімітує WebSocket» спростовано 2026-09-01 (Pre-Flight #3: доки CF кажуть «supported on all plans»). Дивись на plan-незалежні причини: idle timeout без heartbeat · рестарт CF-серверів рве сокети · увімкнений **Argo Smart Routing** (документовано НЕсумісний із WebSockets) · `/cable` не проходить проксі анкера | Heartbeat/реконект на клієнті; вимкнути Argo, якщо вмикали; перевірити 101 крізь проксі кроком 6 вище. ⛔ Апгрейд плану тут не лік — він не купує нічого з переліченого |
 | CoAP запити від Queen не доходять | A-запис `api.silkennet.com` став CF-proxied (UDP крізь CF не проходить) АБО Королева тримає застарілий DNS-пін | Повернути запис у DNS-only → Ingress-IP; Королева підхопить сама після N=3 flush-провалів підряд ([FW.58], [`03_02 §4`](03_02_Queen_Gateway_Firmware)) або post-reboot |
@@ -1024,6 +1027,8 @@ cd contracts && forge script script/Deploy.s.sol --rpc-url "$SEPOLIA_RPC_URL" --
 🔴 **Пін газу на Amoy купує ЗДІЙСНЕННІСТЬ у межах крана — але величин тут ДВІ, і плутати їх
 коштувало хибного канону в перший же день.** Σ **ЛІМІТІВ** = скільки треба МАТИ на балансі
 (перевіряється при сабміті кожного кадру); Σ **ВИТРАЧЕНОГО** = скільки насправді списано.
+⛔ **Адреси Amoy живуть ТУТ, бо `contracts/broadcast/` у `.gitignore`** — інакше єдиний їх слід поза ланцюгом зник би з деревом: Timelock `0xC2E8d2120aD3576b03d32211c918b6D434b91c8f` · **`CARBON_COIN_CONTRACT_ADDRESS` `0x18a8A50e0DC0103aA94de51b78f352E2d26E1b22`** · **`FOREST_COIN_CONTRACT_ADDRESS` `0x9366a4CbA0461E150A3409CD2767Ff7b8db6d4b7`** · StateRootAnchor `0x9F70c79786130b2861ccd0947F0b7f482E3CE02C` · Governor `0x503C216A33f9A9f2bd2967d11Ae2D3159dc9902F` · ProtocolParameters `0x1F20032142C98BBcfD3DcB115f62Ae1230802Be2`; `DAO_TREASURY_ADDRESS` = операторська EOA (ВХІД скрипта, не вихід), чотири ENV-адреси продубльовані в `config/deploy.canopy.yml`. ⛔ Amoy-`StateRootAnchor` НЕ є `ETHEREUM_ANCHOR_CONTRACT` (той — Sepolia, [`00_07`](00_07_Action_Plan_Tracker) INF.27). Усі пройшли boot-предикат `EthAddressValidatable.eip55_valid?`.
+
 Живі квитанції broadcast'у 2026-09-01 (`contracts/broadcast/Deploy.s.sol/80002/run-latest.json`,
 12 квитанцій, усі `status: 0x1`, `effectiveGasPrice` рівно `0x6fc23ac00` = 30 gwei):
 
@@ -1049,6 +1054,8 @@ EVM (`gasLimit × gasPrice + value ≤ balance`) дала б лише ПІК о�
 Σ лімітів стає вимогою тому, що `forge` без `--slow` кладе всі 12 кадрів у мемпул ОДРАЗУ, а txpool
 перевіряє **сукупну** вартість pending-черги акаунта. ⊕ **Отже `--slow` є важелем: він знижує вимогу
 до балансу з 0.4999 до ≈0.389 POL** ціною послідовного майнінгу.
+🔑 Кран Chainlink: **Дискримінатор не «який кран», а «чи тримаємо ми будь-що на будь-якому мейннеті»: одна купівля відчиняє кілька каналів одразу й назавжди. ⚠️ І кулдаун крана Chainlink **ГЛОБАЛЬНИЙ на акаунт, не per-network** (виміряно: після POL той самий акаунт дістав `rate limit 24 hours` на Sepolia) — тобто нативний дрип там один на добу, попри те що UI показує мережі окремо. 🔑 **Форма запиту: перевірка LINK іде проти ПІДКЛЮЧЕНОГО гаманця, а адреса призначення — окреме поле**, тож наступні дрипи цілити ОДРАЗУ в деплоєра, і переказ із гаманця не потрібен узагалі.
+
 🔴 **ЗАПАС НАЗВАТИ ОБОВʼЯЗКОВО, бо його практично немає, і мовчання тут коштує дорожче за
 перебільшення.** Стеля одного заходу крана Chainlink — `0.50000000`; вимога Σ лімітів @30 gwei —
 `0.49991436`; **запас = `0.00008564` POL, тобто 0.017%.** Тобто «одного заходу крана вистачає» —

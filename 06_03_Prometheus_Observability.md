@@ -12,7 +12,7 @@
 | **Time-series / Metrics** | Prometheus (`prometheus-client`) + Grafana Alloy | ✅ `/metrics` endpoint існує, ✅ Alloy scrapes + remote_write → Grafana Cloud |
 | **Logs** | GCP Cloud Logging + Structured JSON | ✅ GCP/Kamal-шлях (Cloud Logging, WARNING+, JSON+Sentry correlation); ⊕ **[OPS.37] Друга гілка знята разом із платформою:** мотив Rails-push у Loki був саме «ефемерний lease-log»; на GCP-VM stdout тече в Cloud Logging штатно, тож питання Loki звузилось до ретенції й пошуку ([`INF.22`](00_07_Action_Plan_Tracker)) |
 | **Visualization** | Grafana Cloud | ✅ **Імпортовано 2026-08-29** — дашборд `silkennet-overview-v1` у стеку (folder `SilkenNet`) |
-| **Alerting** | Grafana Cloud Alerting | ✅ **Імпортовано 2026-08-29**; ✅ **contact point (Email) + route `slot=canopy` задротовано 2026-08-30** — firing-правила доставляються founder-у (заміна каналу на `ops@` — після ESP; [`00_07`](00_07_Action_Plan_Tracker) S2.4: лишились переімпорт виправлених правил + post-deploy verify) |
+| **Alerting** | Grafana Cloud Alerting | ✅ **Імпортовано 2026-08-29** (⚠️ стек `violetmamba3330.grafana.net` — free trial 14 днів від 2026-08-30, далі ліміти free-тарифу: єдиний годинник, що цокає БЕЗ нашого коміту; ліміт правил проти імпортованого ще не звірено — [`00_07`](00_07_Action_Plan_Tracker) DEPLOY-1 Фаза −1); ✅ **contact point (Email) + route `slot=canopy` задротовано 2026-08-30** — firing-правила доставляються founder-у (заміна каналу на `ops@` — після ESP; [`00_07`](00_07_Action_Plan_Tracker) S2.4: лишились переімпорт виправлених правил + post-deploy verify) |
 
 ---
 
@@ -70,7 +70,7 @@
 | Alertmanager | Grafana Cloud Alerting | ✅ **Правила імпортовано 2026-08-29**; ✅ канал доставки задротовано 2026-08-30 (Email; ⚖️ таймінг перевернув сам founder — Grafana Cloud має вбудований sender, ESP не потрібен; [`00_07`](00_07_Action_Plan_Tracker) S2.4) |
 | `SENTRY_DSN` у secrets | `.kamal/secrets-common` | ✅ Додано |
 | Grafana Alloy config | `deploy/alloy/config.alloy` | ✅ Scrape + remote_write |
-| Grafana Alloy accessory | `config/deploy.yml` (`accessories.alloy`) | ✅ монтування `files:`; ⚠️ мережевий доступ до таргетів — ВІДКРИТА нога OPS.37, `network:` у конфізі свідомо НЕМАЄ |
+| Grafana Alloy accessory | `config/deploy.yml` (`accessories.alloy`) | ✅ монтування `files:`; ✅ мережевий доступ до таргетів ратифіковано 2026-08-30 (⚖️ OPS.37: адресація per-role `network-alias`, носій `spec/deploy/alloy_scrape_topology_spec.rb`); `network:` у конфізі свідомо НЕМАЄ |
 | Grafana Cloud secrets | `.kamal/secrets-common` + обидва deploy-workflow (RUNTIME-тір) | ✅ 3 змінні |
 | Prometheus scrape config | `deploy/alloy/config.alloy` | ✅ 3 таргети `silken-web:80`/`silken-job:9394`/`silken-coap:9395` (лейбл `process`; реєстр in-process — §2.9; ⚖️ [OPS.37 2026-08-30] адресація = per-role `network-alias` у спільній docker-мережі `kamal` — механіка й виміряна rolling-поведінка в ноті web-ролі `config/deploy.yml`; `coap` = дормантна Kamal-**fallback**-роль — PRIMARY-демон на Ingress Anchor поза scrape, стеля §2.9(б); 15s, Basic Auth опційний обабіч) |
 | Grafana dashboards | `deploy/grafana/` IaC → `import.rb` | ✅ 2026-08-29 (звірка — `import.rb --verify`) |
