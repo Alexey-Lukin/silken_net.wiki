@@ -465,14 +465,17 @@ gcloud compute ssh silken-net-app --tunnel-through-iap --zone europe-west1-d --p
 
 ```
 terraform/
-├── main.tf       # Provider (google ~> 7.0), GCP APIs, Artifact Registry
+├── main.tf       # Provider (google ~> 8.0), GCP APIs, Artifact Registry
 ├── vpc.tf        # VPC, subnet (10.0.0.0/20), Cloud Router, Cloud NAT, Firewall
 ├── compute.tf    # ДВА інстанси: Ingress Anchor (e2-small, silken-net-ingress, Static IP + CoAP-демон PRIMARY)
 │                 #              + app-хост (e2-standard-2, silken-net-app — Kamal web+job+coap, приватний IP) [OPS.37]
 ├── database.tf   # Cloud SQL PostgreSQL 17, 3 databases (primary/cache/cable — Solid Queue pruned INF.18) + canopy-тріо, Private Service Access
 ├── iam.tf        # Service Account silken-net-deploy + IAM roles (deploy-SA + IAP-operator)
 ├── variables.tf  # Всі input variables з валідацією
-└── outputs.tf    # ingress_ip, DB URL тощо
+├── outputs.tf    # ingress_ip, DB URL тощо
+└── .terraform.lock.hcl  # КОМІЧЕНИЙ з 2026-09-06: точна версія провайдера + per-platform хеші
+                  # ⛔ оновлювати ЛИШЕ `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64`;
+                  #    простий `init -upgrade` пише хеші однієї платформи й кладе обидва CI-шні `init` (06_07 §1a)
 ```
 
 > **Примітка:** `redis.tf` видалено — Redis тепер обслуговується Upstash (serverless, зовнішній сервіс, не GCP). `compute.tf` містить ДВА інстанси — Ingress Anchor (`e2-small`) і app-хост (`e2-standard-2`, `google_compute_instance.app`, повернений [OPS.37] 2026-08-30; canopy-VM свідомо НЕМАЄ — це відкритий ⚖️, а не пропуск). Анкер: CoAP-демон (PRIMARY інтейк, docker + systemd, секрети в `/etc/silkennet/coap.env` 0600 — НЕ в metadata) + HAProxy 80/443 → app-хост + socat-fallback. Grafana Alloy `config.alloy` живе в `deploy/alloy/config.alloy` і монтується у контейнер accessory нативно (`files:` у `config/deploy.yml`) — base64-канал зник разом із платформою, що не вміла монтувати файли.
@@ -1388,6 +1391,7 @@ Series D архітектура (>1M вузлів):
 - **Правило:** Лише Primary DB пише. Усі аналітичні запити, Oracle-виклики, Grafana-дашборди, The Graph indexer — читають з Read-Only Replicas
 - **GCP конфігурація:** Cloud SQL → Add Read Replica (Terraform: `google_sql_database_instance` з `master_instance_name`)
 - **Rails конфігурація:** `connects_to(database: { writing: :primary, reading: :replica })`
+- 🔴 **ТРИГЕР, і він НЕ «хочемо швидше читати»** (мігровано сюди 2026-09-06 із трекера, де жило єдиним носієм). RO-репліка Cloud SQL є **ДРУГОЮ оплачуваною інстанцією того самого тіру**, тож рішення лежить на осі ЦІНИ — і на тій самій осі, що DR-постава ([`00_07` DR.1](00_07_Action_Plan_Tracker) `edition`/тір): **рішення ОДНЕ, не два**. Активує його вимір, у якому читання ВИМІРЯНО конкурує з записом; сьогодні база обслуговує нуль продового трафіку, тож конкуренції немає за побудовою. ⏳ Прилад — 👤-нога [`00_07` INF.23](00_07_Action_Plan_Tracker) (staging із prod-adapters). ⛔ **Не активувати з відчуття «повільно»: спершу назвати, ЩО саме конкурує** — сам конфіг тут дрібний (multi-DB component-style уже стоїть, [`00_07` INF.16](00_07_Action_Plan_Tracker)), дорогою є стояча інстанція, і саме тому рецепт вище без цього абзацу читався як запрошення.
 
 #### Статус
 
@@ -1397,7 +1401,7 @@ Series D архітектура (>1M вузлів):
 | Ingress Anchor (`e2-small`) | ✅ Виправлено (`terraform/compute.tf`) | Bottleneck при >10M дерев — див. нижче |
 | Ingress Proxy (Rust/Go) | 🔴 Не реалізовано | Series D milestone |
 | Kafka / Pub-Sub | 🔴 Не реалізовано | Series D milestone |
-| Read-Only Replicas | 🔴 Не налаштовано | Terraform: `google_sql_database_instance` replica |
+| Read-Only Replicas | 🔴 Не налаштовано — **свідомо, не забуто** | Активує ВИМІР read-contention (INF.23), не відчуття «повільно»: репліка = друга оплачувана інстанція того ж тіру, вісь спільна з DR-тіром (DR.1). Конфіг тривіальний — див. тригер вище |
 | conntrack + UDP rate limit | ✅ Виправлено | `terraform/compute.tf` `metadata["startup-script"]` анкера |
 
 #### 🌍 Front-Door Bottleneck — Ingress Anchor на `e2-small` (Series D)
