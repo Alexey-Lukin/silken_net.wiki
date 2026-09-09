@@ -648,7 +648,7 @@ HAL_CRYP_Init(&hcryp);
 - **RTC WUT** (періодичний fine-tick, LSE йде у STOP2) — ОСНОВНИЙ wake. Вузол прокидається за розкладом, перевіряє Vcap-енергогейт ([FW.50](00_07_Action_Plan_Tracker)) і робить повний sense→Lorenz→TX цикл лише при достатньому перезаряді; інакше — назад у STOP2. `delta_t` = wall-різниця між energy-sufficient циклами через `Wall_Seconds_Now()` (RTC-календар), а НЕ active-tick.
 - **GPIO EXTI** на GPIO_PIN_0 (п'єзодиск — async chainsaw/panic).
 - **PVD Callback** (напруга < 2.2V — аварійне, не пробудження).
-- **VBAT_OK** ([`02_03 §7`](02_03_BQ25570_MPPT_Nano_Power)) — апаратний buck/brownout-**гейт** (нижче порогу MCU знеструмлений → recovery = power-on-reset), **НЕ** GPIO-EXTI wake: при буфері 4.39 Дж VBAT_OK залипає HIGH (нема періодичного edge), а cold-start = power-on робить EXTI надлишковим.
+- **VBAT_OK** ([`02_03 §7`](02_03_BQ25570_MPPT_Nano_Power)) — апаратний buck/brownout-**гейт** (нижче порогу MCU знеструмлений → recovery = power-on-reset), **НЕ** GPIO-EXTI wake: при буфері **2.75 Дж** (⚖️ ратифікований `VBAT_OV`=4.822В, [`00_07` — HW.7](00_07_Action_Plan_Tracker); було 4.39 Дж на теоретичній 5.5В-стелі) VBAT_OK і далі залипає HIGH (нема періодичного edge — буфер несе ≈47 TX-циклів запасу, висновок не змінюється зі зниженням стелі), а cold-start = power-on робить EXTI надлишковим.
 
 > **Два різні пороги — не плутати (FW.49):** `VBAT_OK ON ≈ 3.4 В` — апаратний поріг **увімкнення buck'а** (BQ25570, [`02_03 §7`](02_03_BQ25570_MPPT_Nano_Power)): нижче нього MCU просто знеструмлений. **Vcap-енергогейт** — firmware-політика, що перевіряється вже ПІСЛЯ RTC-WUT-пробудження (пороги listen / cold-TX-defer / fauna ≈ 4.5 В — значення + сирий-ADC застереження у §1.4 [FW.50](00_07_Action_Plan_Tracker)) — і вирішує, чи цей конкретний цикл робить корисну роботу. Тобто «3.4 В» (HW-гейт живлення) ≠ «4.5 В» (FW-гейт fauna-сесії): різні шари, а не суперечливі значення одного порогу.
 
@@ -958,7 +958,10 @@ Init → Radio.Init → Radio.Rx(0xFFFFFF) [infinite]
 | `OnRxDone(payload, size, rssi, snr)` | LoRa RX complete (SX1262) | `memcpy` → volatile buffer, RSSI clamp [-128,127], `lora_rx_flag = 1` | Апаратний |
 | `HAL_GPIO_EXTI_Callback(GPIO_PIN_0)` | Piezo EXTI (п'єзодиск) | `vibration_detected = 1` | EXTI Line 0 |
 | `HAL_PWR_PVDCallback()` | Vcap < 2.2V | **[ARCH.21]** BKUPWrite packed DR0 (`panic_counter` + `acoustic`) + DR1 (`last_wakeup`) + DR16-DR19 (Lorenz state + magic), Radio.Sleep, Enter STOP2 | NMI-рівень |
-| `HAL_ADC_ConvCpltCallback()` | DMA buffer повний (512 семплів) | `audio_ready = 1` | DMA IRQ |
+| `HAL_ADC_ConvCpltCallback()` | DMA buffer повний (512 семплів) | `audio_ready = AUDIO_DMA_DONE` (≡ 1) | DMA IRQ |
+| `HAL_ADC_ErrorCallback()` | ADC overrun / DMA transfer-error | **[ARCH.102]** `audio_ready = AUDIO_DMA_ERROR` — вихід із вікна негайний, інференс по напівзаписаному буферу НЕ біжить | DMA IRQ |
+
+> **[ARCH.102] Вектори двох цих рефлексів з'явились 2026-09-09** — `DMA1_Channel1_IRQHandler` і `EXTI0_IRQHandler` (`soldier/main.c`, поруч із колбеками; власного `stm32wlxx_it.c` репо не має). Доти обидва колбеки й `HAL_GPIO_EXTI_Callback` були **мертвим кодом**: п'єзо не будило, DMA не рапортувало. Board-freeze ([`FW.46`](00_07_Action_Plan_Tracker)) зведе їх із `.ioc`-івським `_it.c` — зіткнення буде на лінку, тобто гучним.
 
 **PVD — аварійний рефлекс смерті [ARCH.21]:**
 ```c
