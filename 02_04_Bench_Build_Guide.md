@@ -102,6 +102,7 @@ silicon-атестація (µА-профілі, crypto-KAT) — у `firmware/sc
 | Макетка + дроти + мультиметр | — | ✅ | — |
 | Прилади виміру | Nordic PPK2 · Joulescope JS220 / SMU · осцилограф — що навіщо: `firmware/scripts/bench/RUNBOOK.md` §0 | 🛒 PPK2 · позичити решту | PPK2 бачить ~100 нА, тож сон 300 нА атестує лише JS220/SMU; осцилограф — просадки під TX-сплеском |
 | Джерело рампи нижче 0.8 В | лабораторне джерело з кроком ≤ 10 мВ АБО 10-обертовий потенціометр від елемента 1.5 В + резистор 4.7 кΩ | 🛒 | вимір `VIN(CS)` партії BQ25570 (HW.46, RUNBOOK §6 `[bench:bq-coldstart]`): PPK2 як джерело нижче 0.8 В не йде, а рампа стартує з 0.40 В |
+| Генератор сигналів | синус 2–8 кГц із кроком ≤ 1 Гц + режим пачки; для кривої спрацювання DNP ще й 50–200 Гц | позичити | `[bench:acoustic]` (HW.30 · HW.11): прилади, rig і три осі — аркуш [`acoustic_bench_sheet`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/hardware/acoustic_bench_sheet.md); осцилограф там потрібен 2-канальний (драйв + приймач), збудник — ЗП-3 з Блоку 6 |
 
 ### Блок 1 — Power harvester (legacy 44 мВ)
 | Компонент | Модель | Статус | ⚠️ Кусає |
@@ -348,7 +349,7 @@ E(0.47Ф до 3.4В)=½·0.47·3.4²=2.71 Дж → t=2.71/1µВт≈31 доба
 ### LoRa-антена
 | Компонент | Модель | ⚠️ Кусає |
 |---|---|---|
-| 868 антена | **tuned** 5 dBi fiberglass omni (Mobilemark OD8-868 / Taoglas ALL.4101) SMA | 🔴 НЕ dual-band (VSWR>2.5 @868 → −3-5 дБ); 🔴 антена ПЕРЕД живленням |
+| 868 антена | **tuned** 5 dBi fiberglass omni — кандидати з паспортом у [`queen_antenna_shortlist`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/hardware/queen_antenna_shortlist.md) §3 (названі тут доти OD8-868 / ALL.4101 первинкою не підтверджені 2026-09-25) | 🔴 НЕ dual-band (VSWR>2.5 @868 → −3-5 дБ); 🔴 антена ПЕРЕД живленням |
 
 ### Power (Phase 1/2.5 — зафіксовано HW.39/HW.15)
 | Компонент | Модель | ⚠️ Кусає |
