@@ -138,7 +138,7 @@ STM32WLE5JC ─[UART AT]─▶ SIM8200G-M2 ─[WiFi]─▶ Starlink Mini
 
 Критичний ризик автономності Королеви взимку при використанні Starlink Mini (Phase 3). Повний енергобюджет — §4; нижче — зимова solar-специфіка.
 
-> ⚠️ Phase 2.5 (DTC) цей ризик **не зачіпає** — SIM7070G у LTE-режимі (Cat-M чи NB-IoT — не задано, [`00_07`](00_07_Action_Plan_Tracker) HW.41) споживає ~370 мВт TX burst, а не 20–40 Вт.
+> ⚠️ Phase 2.5 (DTC) цей ризик **не зачіпає** — SIM7070G у LTE-режимі (Cat-M чи NB-IoT — обирає мережа, `CMNB=3`) споживає ~370 мВт TX burst, а не 20–40 Вт.
 
 > 🏠 **SSOT зимових чисел — модель `tools/firmware/queen_energy_budget.rb` (HW.39):** значення нижче — дзеркало її прогону на defaults (правити модель, не таблицю). Повний покомпонентний бюджет — §4.
 
@@ -162,7 +162,7 @@ STM32WLE5JC ─[UART AT]─▶ SIM8200G-M2 ─[WiFi]─▶ Starlink Mini
 
 ### Вибір модему: SIM7070G
 
-Модем кластера — **SIM7070G** (не SIM7000G). Firmware вже орієнтований на нього (`AT+CNMP=38` — режим «лише LTE»; вибір Cat-M ⊥ NB-IoT задає окрема `AT+CMNB`, якої init не шле — SIMCom AT Command Manual V1.03 §5.2.16–5.2.17, [`00_07`](00_07_Action_Plan_Tracker) HW.41). Обґрунтування вибору — нижче.
+Модем кластера — **SIM7070G** (не SIM7000G). Firmware вже орієнтований на нього (`AT+CNMP=38` — режим «лише LTE»; Cat-M ⊥ NB-IoT задає окрема `AT+CMNB` — init шле `=3`, обидва, ⚖️ 2026-09-26 — SIMCom AT Command Manual V1.03 §5.2.16–5.2.17; дім присуду — [`03_02 §4`](03_02_Queen_Gateway_Firmware)). Обґрунтування вибору — нижче.
 
 **SIM7000G vs SIM7070G — різні пристрої:**
 
@@ -274,7 +274,8 @@ EdgeCache forest_cache[50]; // 50 × 22 байти = 1.1 KB
 ```c
 // firmware/queen/main.c (init: SIM7070_Transact)
 SIM7070_SendATCommand("AT\r\n", 500);          // Перевірка зв'язку
-SIM7070_SendATCommand("AT+CNMP=38\r\n", 1000); // LTE only (Cat-M ⊥ NB-IoT — AT+CMNB, не задано)
+SIM7070_SendATCommand("AT+CNMP=38\r\n", 1000); // LTE only
+SIM7070_SendATCommand("AT+CMNB=3\r\n", 1000);  // Cat-M і NB-IoT (⚖️ 2026-09-26)
 ```
 
 **CoAP Uplink (при кожному flush):**
@@ -716,7 +717,7 @@ if (Helium_Sos_Should_Fire(min_since_uplink_ok, min_since_last_sos,
 | 9 | **DC-DC buck 12V→3.7V** | ≥3А continuous, ≥5А peak | 1/2.5 | ✅ Архітектурно |
 | 10 | **DC-DC buck 12V→3.3V** | ≥500 мА | 1/2.5/3 | ✅ Архітектурно |
 | 11 | **LTE-M / NB-IoT антена** | Wideband Cellular **700–2700 МГц** (покриває смуги Kyivstar ∩ SIM7070G: **B1/B3/B8**, згодом B28; ⚠️ «B7/B20», що тут стояли, хибні — B7 модем не підтримує, B20 в українських джерелах не знайдено, [`queen_antenna_shortlist`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/hardware/queen_antenna_shortlist.md) §2.1). Зовнішня SMA, IP67. **БЕЗ суміщення з 868 МГц LoRa** — окремі чіпи (STM32WLE5JC vs SIM7070G), окремі RF-порти. Опційно: LTE+Active GNSS combo — додає GPS L1 1575 МГц для PPS time-sync SIM7070G; ⚠️ названі тут Taoglas FXUB63 (наліпна вбудовувана з U.FL, без IP-класу й без активного GNSS) і Pulse W3007 (у первинці не знайдено) цьому класу не відповідають — шортлист §1. «868/LTE-M dual-band» **виключено** (поганий VSWR на вузькому 868, низьке gain). | 1/2.5 | ✅ Архітектурно |
-| 12 | **LoRa антена** | 868 МГц **tuned** (вузькодіапазонна, 863–870 EU ISM), 5 dBi Fiberglass collinear omni. Зовнішня SMA, IP67. ⚠️ Названі тут доти Mobilemark OD8-868 і Taoglas ALL.4101 первинкою не підтверджені (сторінка виробника — 404 · пошук за P/N — нуль, 2026-09-25), а трійки «5 dBi + SMA + IP67» у первинці немає: обидва 5-dBi колінеари з паспортом мають N-type (кандидати, ЕВП і кабель — [`queen_antenna_shortlist`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/hardware/queen_antenna_shortlist.md) §1, §3). Призначена для пробивання вологого лісу 150+ м до Soldiers. **НЕ використовувати dual-band/wideband** — VSWR > 2.5 на 868, втрата ~3-5 дБ EIRP → втрата покриття. ⚠️ З цією антеною провідну потужність TX Королеви знижено до +10 дБм — стеля ЕВП НКЕК 13.98 дБм (⚖️ founder 2026-09-24, [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)); чи дозволені 5 dBi взагалі — п. 104 постанови ставить «до 2 дБі», рядок розсуджує НКЕК ([`00_07`](00_07_Action_Plan_Tracker) ARCH.24). | 1/2.5/3 | ✅ Архітектурно |
+| 12 | **LoRa антена** | 868 МГц **tuned** (вузькодіапазонна, 863–870 EU ISM), 5 dBi Fiberglass collinear omni. Зовнішня, IP67, **зʼєднувач N** (не SMA: трійки «5 dBi + SMA + IP67» у первинці немає). ⚖️ **Модель для заяви НКЕК — RAKwireless `RAKARG18` (5.0 dBi, IP67, N-male прямо на N-female гермоввід корпусу) + внутрішній LMR-240 ≤ 0.5 м → ЕВП ≤ 12.85 дБм на +10 дБм (ратифіковано founder 2026-09-26 за рекомендацією).** **Підстава:** заява вимагає моделі й кабелю ДО подання, а BOM-freeze чекав відповіді НКЕК — кільце розірвано розведенням «модель для заяви (пілот) ⊥ BOM-freeze (після відповіді)»; RAKARG18 — єдиний 5-dBi колінеар 868 МГц з первинкою та IP67, а прямий монтаж робить коаксіал у 6–10 разів коротшим за межу 3 м Положення № 87. **Ціна:** «SMA» тут і в заяві стало N; 480-мм склопластиковий виліт на стінці ABS/PC-корпусу потребує металевої монтажної пластини; постачання — RAK або ЄС-реселер, не TME. **Найслабша ланка:** відповідь НКЕК «п. 104» робить непридатними обидва 5-dBi кандидати, а єдиний IP67-кандидат ≤ 2 дБі (TI.84.A113) тримає 1.06 dBi лише без металевої землі (3.50 на 15 × 9 см) — виміру на нашому корпусі немає; паспорт RAKARG18 існує лише як вебсторінка без ревізії. Розбір — [`queen_antenna_shortlist`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/hardware/queen_antenna_shortlist.md) §3.6. ⚠️ Названі тут доти Mobilemark OD8-868 і Taoglas ALL.4101 первинкою не підтверджені (сторінка виробника — 404 · пошук за P/N — нуль, 2026-09-25), а трійки «5 dBi + SMA + IP67» у первинці немає: обидва 5-dBi колінеари з паспортом мають N-type (кандидати, ЕВП і кабель — [`queen_antenna_shortlist`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/hardware/queen_antenna_shortlist.md) §1, §3). Призначена для пробивання вологого лісу 150+ м до Soldiers. **НЕ використовувати dual-band/wideband** — VSWR > 2.5 на 868, втрата ~3-5 дБ EIRP → втрата покриття. ⚠️ З цією антеною провідну потужність TX Королеви знижено до +10 дБм — стеля ЕВП НКЕК 13.98 дБм (⚖️ founder 2026-09-24, [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)); чи дозволені 5 dBi взагалі — п. 104 постанови ставить «до 2 дБі», рядок розсуджує НКЕК ([`00_07`](00_07_Action_Plan_Tracker) ARCH.24). | 1/2.5/3 | ✅ Архітектурно |
 | 13 | **IP67 корпус** | ABS/PC + ущільнення, ≥2.5L | 1/2.5/3 | 📋 Не специфіковано |
 | 14 | **SWD програматор** | ST-LINK-V3MINIE | — | ✅ |
 | 15 | **UART адаптер** | FT232RL, 3.3V режим | — | ✅ |
