@@ -878,7 +878,7 @@ faulty ──recover──► idle              # [ARCH.54 Шар 0] sweeper п�
 | `expires_at` | datetime | Термін придатності (TTL); команда від контролера його НЕ отримує |
 | `priority` | enum | Рівень пріоритету |
 
-**Методи:** `estimated_completion_at`, `expired?`, `dispatch_to_edge!`, `cancel_pending_for_actuator!`.
+**Методи:** `window_start_at`, `estimated_completion_at`, `expired?`, `force_close_unpersistable!` (термінальний стан повз валідацію для рядка, що її вже не проходить — стелю актуатора знизили після луни; `update_columns` + ручний слід ARCH.57), `dispatch_to_edge!`, `cancel_pending_for_actuator!`.
 
 ---
 
@@ -1561,7 +1561,7 @@ supervisor_approved/active ──fail_with(reason)──► failed
 
 `approve` має guard `supervisor_present?` (`supervisor_id` присутній і ≠ `operator_id`).
 
-**Валідації:** `supervisor_must_differ_from_operator` (2-Person Rule); `gilka` inclusion `[A,B]`; `rdp_level` inclusion `[0,1,2]`; `se_serial_hex` format (18 HEX).
+**Валідації:** `supervisor_must_differ_from_operator` (2-Person Rule); `gilka` inclusion `[A,B]`; `rdp_level` inclusion `RDP_LEVELS` (`[0, 1]` — L2 конвеєр не палить, ⚖️ SEC.2 2026-09-28); `se_serial_hex` format (18 HEX).
 
 > Service-шар (orchestrator `FactoryFlashing::Session` + `MasterKeySource`/`CommandBuilder`/`Executor`/`SecureElementProvisioner`/`AuditTrail`, Rake CLI) — канон [`03_06 §5`](03_06_Factory_Flashing_and_Key_Provisioning); дзеркало у [`04_02`](04_02_Business_Logic_and_Services).
 
