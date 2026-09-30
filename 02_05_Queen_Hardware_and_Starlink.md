@@ -205,10 +205,10 @@ SIM7070G на CAT-M1/NB-IoT споживає імпульсно до **~0.6 А**
 
 - SIM7070G + MCU під час TX: до ~500 мВт × 5 сек (нехтовно)
 - Starlink Mini (Phase 3): 20–40W → ~2–4W втрат у блоці живлення
-- Влітку при прямому сонці корпус може нагрітися до 60–70°C внутрішньої температури
-- LiFePO4 зарядка при T < 0°C пошкоджує батарею → потрібен температурний захист заряду
+- Влітку при прямому сонці внутрішня температура за розрахунком §4а.4 ≈ +55 °C (T_зовн +40 °C + sun load +15 °C через чорний ABS): для електроніки ✅ (≤ +85 °C), але понад вікно ЗАРЯДУ LiFePO4 (≤ +45 °C, §4а.1) — гарячий поріг заряду не менш несучий за зимовий
+- LiFePO4 зарядка при T < 0 °C пошкоджує батарею → потрібен температурний захист заряду з ОБОХ боків вікна: charge-disable нижче +1 °C (±1 K гістерезис, §4а.5) і вище +45 °C (§4а.7)
 
-> Блокує сертифікацію зимового деплою. Відкриті дії (термодатчик NTC/DS18B20 + hardware charge-protect MOSFET при T<0°C) → [`00_07` — HW.16](00_07_Action_Plan_Tracker).
+> Блокує сертифікацію зимового деплою. Відкриті дії (термодатчик NTC/DS18B20 + hardware charge-protect MOSFET нижче +1 °C і гарячий поріг ≤ +45 °C — числа §4а.5/§4а.7) → [`00_07` — HW.16](00_07_Action_Plan_Tracker).
 
 ---
 
@@ -676,7 +676,7 @@ if (Helium_Sos_Should_Fire(min_since_uplink_ok, min_since_last_sos,
 > Будь-який виклик `queen_helium_lorawan_uplink()` ОБОВ'ЯЗКОВО супроводжується:
 > 1. **Pre-flight IWDG refresh** + захоплення `helium_session_start_tick = HAL_GetTick()`.
 > 2. **Multi-channel hopping** Helium-сесії на каналах 868.1/868.3/868.5 МГц (LoRaWAN MAC), під час якої raw-LoRa preamble на 868.2 МГц апаратно не детектується — будь-який панічний пакет від Soldier втрачається (з HW.30 пускача PANIC на Солдаті немає — пʼєзо зрізано, [`02_01 §6`](02_01_Hardware_Architecture_and_BOM); транспорт лишився).
-> 3. **Жорстка post-condition:** одразу після `LoRaMacMlmeRequest/MCPS` (або при таймауті) виклик `Radio_Reinit_RawLoRa_868MHz()` → `Radio.SetChannel(868000000)` → `Radio.SetModem(MODEM_LORA)` → **`Lora_Phy_Apply_Tx/Rx` (базлайн модуляції, [FW.61])** → `Radio.Rx(LORA_RX_INFINITE)`. ⚠️ Четвертий крок доданий 2026-09-11 і він несучий: детур перепрограмовує SF/BW/CR/преамбулу під свій DR, тож повернення самих лише частоти й модему лишало б вуха відкритими на ЧУЖІЙ модуляції — і `rxContinuous` теж MAC'овим.
+> 3. **Жорстка post-condition:** одразу після `LoRaMacMlmeRequest/MCPS` (або при таймауті) виклик `Radio_Reinit_RawLoRa_868MHz()` → `Radio.SetChannel(LORA_PHY_FREQ_HZ)` (868,2 МГц — дім `lora_phy.h`, ⚖️ делеговано 2026-09-27; «868000000», що стояло тут, повертало б Королеву на канал, якого Солдат більше не слухає) → `Radio.SetModem(MODEM_LORA)` → **`Lora_Phy_Apply_Tx/Rx` (базлайн модуляції, [FW.61])** → `Radio.Rx(LORA_RX_INFINITE)`. ⚠️ Четвертий крок доданий 2026-09-11 і він несучий: детур перепрограмовує SF/BW/CR/преамбулу під свій DR, тож повернення самих лише частоти й модему лишало б вуха відкритими на ЧУЖІЙ модуляції — і `rxContinuous` теж MAC'овим.
 > 4. **Бюджет сліпоти:** `helium_session_elapsed = HAL_GetTick() - helium_session_start_tick` має бути `< HELIUM_BLIND_WINDOW_MAX_MS (20 с)`. Перевищення → форсований hardware reset через IWDG (~26.6 с), оскільки кластер краще перезавантажити, ніж довго не слухати.
 > 5. **AES контекст (post-ARCH.42):** Helium uplink використовує LoRaWAN AES-128 CMAC/CTR (інший ключ — `AppSKey`/`NwkSKey`). Наш raw LoRa тепер також AES-128-ECB (ARCH.42 Variant B). Після виходу з Helium-сесії `hcryp` має бути перевипадково ініціалізований у `CRYP_KEYSIZE_128B` + `CRYP_AES_ECB` режим з нашим LoRa-ключем (`aes_key[4]`) для `radio_decrypt_lora()`. Спрощений context-switch — обидві сесії на тій самій key-size.
 >
