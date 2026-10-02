@@ -17,7 +17,7 @@
 ## ✅ Статус
 
 - **Поточний TRL:** TRL 5 — архітектура + host/CI-прошивка; схем, прототипу й HAL-лінкованого `.elf` ще немає ([`00_07`](00_07_Action_Plan_Tracker) HW.9 · FW.46); Phase 2.5: Starlink DTC Київстару відкритий IoT-пристроям лише для ТЕСТУВАННЯ (80 кбіт/с), а чи реєструється в ньому Cat-M/NB-IoT-модем SIM7070G, первинка не каже (§Starlink DTC, звірено 2026-10-01); фазою першого деплою Phase 2.5 лишається до відповіді оператора (⚖️ 2026-10-01, §6)
-- **Відкрите:** зимовий енергодефіцит, SIM7070G BMS/decoupling, теплове управління IP67 → [`00_07`](00_07_Action_Plan_Tracker) (HW.14/15/16/18).
+- **Відкриті пункти сторінки** → [`00_07`](00_07_Action_Plan_Tracker), секція §02b; поза нею — ARCH.34 (Helium-детур) і ARCH.35 (Flash-ring W25Q32), що ведуть сюди meta-рядком, і ARCH.24 (регуляторика).
 
 ---
 
@@ -30,7 +30,7 @@
 | [`03_05` — Hardware Symmetric Crypto and Security](03_05_Hardware_Symmetric_Crypto_and_Security) | Аудит безпеки (ECB/CBC, ключі) |
 | [`04_02` — Business Logic and Services](04_02_Business_Logic_and_Services) | Бізнес-логіка (gateway telemetry) |
 | [`02_06` — Unit Economics and BOM](02_06_Unit_Economics_and_BOM) | Вартість розгортання |
-| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | HW.14/15/16/18 (energy, BMS, thermal) |
+| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | **Відкриті пункти** (SSOT) — секція §02b (ростера тут не ведемо: перелік ID уже раз згнив, пропустивши HW.41 і HW.31); поза нею — ARCH.34 (Helium-детур) і ARCH.35 (Flash-ring W25Q32), обидва §06, що ведуть сюди meta-рядком, і ARCH.24 (регуляторика, §02a) |
 
 ## 📑 Зміст
 
@@ -50,7 +50,7 @@
 
 ## 🚧 Відкриті апаратні питання (open → 00_07)
 
-> Статуси трекаються в [`00_07`](00_07_Action_Plan_Tracker) (HW.14/15/16/18).
+> Статуси трекаються в [`00_07`](00_07_Action_Plan_Tracker), секція §02b (кожна підсекція нижче називає свій пункт).
 
 ### Starlink DTC (Phase 2.5) vs Starlink Mini
 
@@ -486,7 +486,7 @@ Starlink Mini — компактний термінал LEO-супутника �
 | MCU active (STM32WLE5JC) | 30 мВт | 100% (always-on RX) | ~0.7 Вт·год |
 | SIM7070G idle | 37 мВт | ~95% | ~0.84 Вт·год |
 | SIM7070G TX bursts (370 мВт avg, 7.4 Вт peak) | ~370 мВт | ~1% (CoAP flush, 24×~30 с) | ~0.1 Вт·год |
-| BMS + MPPT quiescent | 240 мВт (20 мА × 12V — Victron-число, HW.15) | 100% | 5.76 Вт·год |
+| MPPT quiescent (BMS не враховано — HW.15) | 240 мВт (20 мА × 12V, Victron) | 100% | 5.76 Вт·год |
 | DC-DC 12V→3.7V losses (η ≈ 88%) | ~10–20 мВт | 100% | ~0.4 Вт·год |
 | **Разом Phase 1/2.5** | **≈ 330 мВт середнє** | — | **≈ 7.8 Вт·год** |
 
@@ -554,7 +554,7 @@ Starlink Mini — компактний термінал LEO-супутника �
 
 **Рекомендація:** мінімум 1 датчик біля батареї (charge protection). DS18B20 (1-Wire) переважніше для LiFePO4 head — ±0.5°C точність, цифровий, 1 GPIO.
 
-> ⚖️ **P/N і форма корпусу поз. 23 — ДЕЛЕГОВАНО 2026-09-30 (машина, за рекомендацією; founder може перевернути): Analog Devices `DS18B20+` — голий TO-92, −55…+125 °C, приклеєний теплопровідною епоксидною смолою плоскою гранню до корпусу комірки LiFePO4, три проводи з розвантаженням; купувати ЛИШЕ в авторизованого дистрибʼютора ADI.** **Підстава:** клас і місце давно канонні (таблиця вище), а TO-92 — єдиний корпус DS18B20, що кріпиться до комірки без плати-носія (SMD-варіанти `DS18B20Z+` SO-8 / `DS18B20U+` потребують плати чи флексу; `DS18B20Z+` у TME — 0 шт); дослідження Petrich (github.com/cpetrich/counterfeit_DS18B20, 1000+ зразків від 70+ продавців, 2019–2024) показує, що **всі** «водостійкі пробники» з eBay/AliExpress несли клони, а клони ламають parasitic power, дають зсув поза ±0.5 °C, не мають EEPROM або відповідають з іншою затримкою — для датчика, який гейтує заряд узимку, це не косметика; наявність (2026-09-30): TME UA 37 766 шт, 4.97 $/1 · 3.50 $/100; Mouser EU 5 238 шт, 7.71 €/1 з поміткою «Restricted Availability». **Ціна:** ручне приклеювання й герметизація виводів замість готового пробника; датчик міряє температуру КОРПУСУ комірки, не ядра — при заряді ядро тепліше за корпус, тож поріг заряду ≥ +4 °C (§4а.5) має запас саме під цей лаг. **Найслабша ланка:** теплове зчеплення TO-92 з корпусом і затримка відповіді — судить морозильний стенд ([`00_07`](00_07_Action_Plan_Tracker) HW.16); статус TME як авторизованого дистрибʼютора ADI на сторінці ADI не звірено (Petrich поіменно називає DigiKey · RS · Farnell · Mouser). **Тригер перегляду:** якщо гілка поз. 24 стане суто аналоговою (компаратор без MCU), датчик перевибирається на NTC (рядок таблиці вище); HAL-половини драйвера 1-Wire (опси) у `firmware/` немає — HW.16; pure-транзакція є (`firmware/common/ds18b20.h`).
+> ⚖️ **P/N і форма корпусу поз. 23 — ДЕЛЕГОВАНО 2026-09-30 (машина, за рекомендацією; founder може перевернути): Analog Devices `DS18B20+` — голий TO-92, −55…+125 °C, приклеєний теплопровідною епоксидною смолою плоскою гранню до корпусу комірки LiFePO4, три проводи з розвантаженням; купувати ЛИШЕ в авторизованого дистрибʼютора ADI.** **Підстава:** клас і місце давно канонні (таблиця вище), а TO-92 — єдиний корпус DS18B20, що кріпиться до комірки без плати-носія (SMD-варіанти `DS18B20Z+` SO-8 / `DS18B20U+` потребують плати чи флексу; `DS18B20Z+` у TME — 0 шт); дослідження Petrich (github.com/cpetrich/counterfeit_DS18B20, 1000+ зразків від 70+ продавців, 2019–2024) показує, що **всі** «водостійкі пробники» з eBay/AliExpress несли клони, а клони ламають parasitic power, дають зсув поза ±0.5 °C, не мають EEPROM або відповідають з іншою затримкою — для датчика, який гейтує заряд узимку, це не косметика; наявність (2026-09-30): TME UA 37 766 шт, 4.97 $/1 · 3.50 $/100; Mouser EU 5 238 шт, 7.71 €/1 з поміткою «Restricted Availability». **Ціна:** ручне приклеювання й герметизація виводів замість готового пробника; датчик міряє температуру КОРПУСУ комірки, не ядра: при заряді ядро тепліше за корпус — датчик занижує, і заряд блокується раніше (безпечний бік); небезпечний бік — прогрів після морозу, коли корпус випереджає ядро і заряд може відкритись, поки ядро ще нижче 0 °C. Запас під цей лаг тримає поріг заряду — +1 °C ±1 K за дискретної гілки (§4а.5 п. 1); за BMS-гілки заряд гейтує NTC самої BMS (поріг ≥ +4 °C — рекомендація, §7 поз. 24), а DS18B20 — вхід детектора тихого дефолту; чи запасу досить, судить стенд (найслабша ланка ↓). ⚠️ Виправлено 2026-10-02: «при заряді ядро тепліше за корпус, тож поріг заряду ≥ +4 °C (§4а.5) має запас саме під цей лаг», що тут стояло, — хиба рекомендації: той лаг є безпечним боком, а +4 °C — рекомендація BMS-гілки (поз. 24), не поріг §4а.5. **Найслабша ланка:** теплове зчеплення TO-92 з корпусом і затримка відповіді — судить морозильний стенд ([`00_07`](00_07_Action_Plan_Tracker) HW.16); статус TME як авторизованого дистрибʼютора ADI на сторінці ADI не звірено (Petrich поіменно називає DigiKey · RS · Farnell · Mouser). **Тригер перегляду:** якщо гілка поз. 24 стане суто аналоговою (компаратор без MCU), датчик перевибирається на NTC (рядок таблиці вище); HAL-половини драйвера 1-Wire (опси) у `firmware/` немає — HW.16; pure-транзакція є (`firmware/common/ds18b20.h`).
 
 ### 4а.7 Підсумок та action items для BOM
 
@@ -594,10 +594,11 @@ Starlink Mini — компактний термінал LEO-супутника �
            │ 8. AT+CCOAPNEW + AT+CCOAPSEND → SIM7070G UART
            │
            ▼
-[SIM7070G: LTE-M]
-    Phase 1: наземні вишки Київстар
-    Phase 2.5: Starlink DTC через Київстар (без термінала!) ← НОВА
-    Phase 3: Starlink Mini (термінал, ESP32-S3)
+[Uplink за фазою]
+    Phase 1:   SIM7070G (Cat-M / NB-IoT, CMNB=3) → наземні вишки Київстар
+    Phase 2.5: SIM7070G → Starlink DTC Київстару, без термінала — фаза першого
+               деплою (⚖️ 2026-10-01, §6); Cat-M/NB-IoT у DTC не підтверджено
+    Phase 3:   ESP32-S3 → Starlink Mini (термінал); SIM7070G у Phase 3 немає (§7 поз. 2)
            │
            ▼
 [coap://api.silkennet.com:5683]
@@ -700,7 +701,7 @@ if (Helium_Sos_Should_Fire(min_since_uplink_ok, min_since_last_sos,
 > Будь-який виклик `queen_helium_lorawan_uplink()` ОБОВ'ЯЗКОВО супроводжується:
 > 1. **Pre-flight IWDG refresh** + захоплення `helium_session_start_tick = HAL_GetTick()`.
 > 2. **Multi-channel hopping** Helium-сесії на каналах 868.1/868.3/868.5 МГц (LoRaWAN MAC), під час якої raw-LoRa preamble на 868.2 МГц апаратно не детектується — будь-який панічний пакет від Soldier втрачається (з HW.30 пускача PANIC на Солдаті немає — пʼєзо зрізано, [`02_01 §6`](02_01_Hardware_Architecture_and_BOM); транспорт лишився).
-> 3. **Жорстка post-condition:** одразу після `LoRaMacMlmeRequest/MCPS` (або при таймауті) виклик `Radio_Reinit_RawLoRa_868MHz()` → `Radio.SetChannel(LORA_PHY_FREQ_HZ)` (868,2 МГц — дім `lora_phy.h`, ⚖️ делеговано 2026-09-27; «868000000», що стояло тут, повертало б Королеву на канал, якого Солдат більше не слухає) → `Radio.SetModem(MODEM_LORA)` → **`Lora_Phy_Apply_Tx/Rx` (базлайн модуляції, [FW.61])** → `Radio.Rx(LORA_RX_INFINITE)`. ⚠️ Четвертий крок доданий 2026-09-11 і він несучий: детур перепрограмовує SF/BW/CR/преамбулу під свій DR, тож повернення самих лише частоти й модему лишало б вуха відкритими на ЧУЖІЙ модуляції — і `rxContinuous` теж MAC'овим.
+> 3. **Жорстка post-condition:** одразу після `LoRaMacMlmeRequest/MCPS` (або при таймауті) виклик `Radio_Reinit_RawLoRa_868MHz()` → `Radio.Init(&radio_events)` ПЕРШИМ (re-bind: MAC-епізод перебіндив єдиний events-вказівник драйвера на свою таблицю — без цього RxDone Солдатів летів би в MAC-обробник, і Королева глухла б при живому Rx) → `Radio.SetChannel(LORA_PHY_FREQ_HZ)` (868,2 МГц — дім `lora_phy.h`, ⚖️ делеговано 2026-09-27; «868000000», що стояло тут, повертало б Королеву на канал, якого Солдат більше не слухає) → `Radio.SetModem(MODEM_LORA)` → **`Lora_Phy_Apply_Sync_Word()` ПЕРШИМ із базлайну** (детур кличе `SetPublicNetwork(true)` і лишає в регістрі публічне слово 0x3444; `Radio.Init` скидає лише RAM-прапорець, а `RadioSetModem` переписує слово лише при `Current != Previous` — після `Init` вони рівні, тож без цього виклику Королева слухала б чужу мережу) → **`Lora_Phy_Apply_Tx/Rx` (базлайн модуляції, [FW.61])** → `Radio.Rx(LORA_RX_INFINITE)`. ⚠️ Базлайн модуляції доданий 2026-09-11 і він несучий: детур перепрограмовує SF/BW/CR/преамбулу під свій DR, тож повернення самих лише частоти й модему лишало б вуха відкритими на ЧУЖІЙ модуляції — і `rxContinuous` теж MAC'овим. Носій порядку — `Radio_Reinit_RawLoRa_868MHz()` + `Queen_Apply_Lora_Baseline()` у `firmware/queen/main.c`.
 > 4. **Бюджет сліпоти:** `helium_session_elapsed = HAL_GetTick() - helium_session_start_tick` має бути `< HELIUM_BLIND_WINDOW_MAX_MS (20 с)`. Перевищення → форсований hardware reset через IWDG (~26.6 с), оскільки кластер краще перезавантажити, ніж довго не слухати.
 > 5. **AES контекст (post-ARCH.42):** Helium uplink використовує LoRaWAN AES-128 CMAC/CTR (інший ключ — `AppSKey`/`NwkSKey`). Наш raw LoRa тепер також AES-128-ECB (ARCH.42 Variant B). Після виходу з Helium-сесії `hcryp` має бути перевипадково ініціалізований у `CRYP_KEYSIZE_128B` + `CRYP_AES_ECB` режим з нашим LoRa-ключем (`aes_key[4]`) для `radio_decrypt_lora()`. Спрощений context-switch — обидві сесії на тій самій key-size.
 >
@@ -717,7 +718,7 @@ if (Helium_Sos_Should_Fire(min_since_uplink_ok, min_since_last_sos,
 | Крок | Дія | Де |
 |------|-----|----|
 | Owned-обв'язка + wire + тригер | ✅ 2026-07-04: `helium_sos.h` (pure, host-tested) + `queen_helium_lorawan_uplink()` hard-rule скелет | `firmware/queen/` |
-| LoRaWAN MAC-stack | ✅ Завендорено (наш форк `v2.6.2-silken.1`, [`03_01 §12.5`](03_01_Firmware_Lifecycle_and_DMA)) — ST-форк LoRaMac-node submodule@v2.6.2 (⚠️ `subghz-phy/lorawan/` — то LBM radio-шар, НЕ MAC; команда — [`00_07` ARCH.34](00_07_Action_Plan_Tracker)) + adapter-TU `Helium_Mac_SendSos` | `firmware/extern/stm32-mw-lorawan` |
+| LoRaWAN MAC-stack | ✅ Завендорено (наш форк `v2.6.2-silken.1`, [`03_01 §12.5`](03_01_Firmware_Lifecycle_and_DMA)) — ST-форк LoRaMac-node submodule@v2.6.2 (⚠️ `subghz-phy/lorawan/` — то LBM radio-шар, НЕ MAC; пін і upstream-статус — [`03_01 §12.5`](03_01_Firmware_Lifecycle_and_DMA)) + adapter-TU `Helium_Mac_SendSos` | `firmware/extern/stm32-mw-lorawan` |
 | DevEUI / AppEUI / AppKey | Зареєструвати **кожну Queen** (не Soldier!) у [Helium Console](https://console.helium.com/) | Helium |
 | HTTP Integration | Налаштувати webhook → `https://api.silkennet.com/api/v1/telemetry/helium` | Helium Console |
 | Rails endpoint | `POST /api/v1/telemetry/helium` → `HeliumSosWorker` (HMAC `X-Helium-Signature`, патерн oracle_callbacks) | ✅ Rails API (ARCH.34 backend-half, 2026-07-03) |
@@ -730,7 +731,7 @@ if (Helium_Sos_Should_Fire(min_since_uplink_ok, min_since_last_sos,
 |-----------|------|
 | Концепт і архітектура (Queen-side LoRaWAN) | ✅ Визначено |
 | Owned-обв'язка: wire-pack (парність з бекендом) + тригер + hard-rule скелет `queen_helium_lorawan_uplink()` | ✅ 2026-07-04 (host-тести `test_helium_sos.c`; гейт `ARCH34_HELIUM_ENABLED 0`) |
-| LoRaWAN MAC-stack у Queen firmware | 🟢 (готово-інертно за гейтом `ARCH34_HELIUM_ENABLED 0`; ефір = bench) vendored @v2.6.2 + adapter ✅ 2026-07-05 (`queen/lorawan_glue/`: owned-конфіги + soft_timer/systime + `helium_mac.c`; host-smoke: ПОВНИЙ OTAA join+uplink цикл проти мок-LNS — криптовалідний JoinAccept на нуль-ключах, MIC/FRM-звірка server-side сесійними ключами, дедлайн = бойовий 20-с бюджет при SF12-TOA; DevNonce-монотонність + KV-reboot; main.c KV-mount за гейтом; ARM compile-lane) — ефір/OTAA = bench; vendored-UB SF11/12 знято форком v2.6.2-silken.1 ([`00_07` ARCH.34](00_07_Action_Plan_Tracker)) |
+| LoRaWAN MAC-stack у Queen firmware | 🟡 (інертно за гейтом `ARCH34_HELIUM_ENABLED 0`; ⛔ до фліпу — дві машинні умови: ЕВП детуру з реальною антеною ≤ стелі SRD (MAC бере дефолтні 2.15 dBi) і ефір детуру в лімітері `tx_duty.h`, [`00_07` ARCH.34](00_07_Action_Plan_Tracker); ефір/OTAA = bench) vendored @v2.6.2 + adapter ✅ 2026-07-05 (`queen/lorawan_glue/`: owned-конфіги + soft_timer/systime + `helium_mac.c`; host-smoke: ПОВНИЙ OTAA join+uplink цикл проти мок-LNS — криптовалідний JoinAccept на нуль-ключах, MIC/FRM-звірка server-side сесійними ключами, дедлайн = бойовий 20-с бюджет при SF12-TOA; DevNonce-монотонність + KV-reboot; main.c KV-mount за гейтом; ARM compile-lane) — ефір/OTAA = bench; vendored-UB SF11/12 знято форком v2.6.2-silken.1 ([`00_07` ARCH.34](00_07_Action_Plan_Tracker)) |
 | Rails endpoint `/api/v1/telemetry/helium` | ✅ Реалізовано (2026-07-03: `HeliumSosController` + `HeliumSosWorker` + `EwsAlert(queen_uplink_lost)`) |
 | Реєстрація Queen у Helium Console + заповнення `gateways.helium_dev_eui` | 🔴 Не виконано (👤) |
 | GatewayLoraWanCredentials model | 🟡 Відкладено до живої Console-інтеграції (зараз досить `helium_dev_eui`) |
