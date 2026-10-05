@@ -532,7 +532,7 @@ STEADY-STATE (FW.6 continuation; кожне пробудження)
 [payload_byte, x_f, y_f, z_f] = mruby calculate_state(
                                   x_prev, y_prev, z_prev,
                                   temp, acoustic, delta_t_s, vcap_mv, z_min, z_max)
-write RTC DR16-DR18 = (x_f, y_f, z_f); DR19 = "LZST"
+write RTC DR16-DR18 = (float)(x_f, y_f, z_f); DR19 = "LZST"   # float32: так стан і живе між кадрами
 
 ═══════════════════════════════════════════════════════════════════════
 SERVER MIRROR (TelemetryUnpackerService, byte-identical mathematics)
@@ -549,9 +549,11 @@ ELSE:
   cold_start_flag = false
   (x₀,y₀,z₀) = (prev.lorenz_state_x, prev.lorenz_state_y, prev.lorenz_state_z)
 
+(x₀,y₀,z₀) = Attractor.as_rtc_state(x₀, y₀, z₀)    # [FW.66] float32, як RTC Солдата (і cold-start теж)
 server_z, x_f, y_f, z_f = Attractor.calculate_z_from_state(
                             x₀, y₀, z₀, temp, acoustic, delta_t_s, vcap_mv)
-log.update!(lorenz_state_x: x_f, lorenz_state_y: y_f, lorenz_state_z: z_f,
+# check_z_divergence! судить z_f (double) — так класифікує й пристрій, до звуження
+log.update!(lorenz_state_(x|y|z): Attractor.as_rtc_state(x_f, y_f, z_f),
             cold_start_flag: cold_start_flag)
 ```
 
@@ -564,11 +566,13 @@ log.update!(lorenz_state_x: x_f, lorenz_state_y: y_f, lorenz_state_z: z_f,
 | Загроза | Захист |
 |---------|--------|
 | Sniff LoRa-пакет → відтворити Z | ❌ (без `K_seed` Z непередбачуваний) |
-| Compromise одного `K_seed` (фізичний доступ до пристрою) | ⚠️ Один пристрій уразливий ≤ 24 год; інші — ні |
+| Compromise одного `K_seed` (фізичний доступ до пристрою) | ⚠️ Один пристрій уразливий ≤ 24 год; інші — ні (⚠️ «≤ 24 год» не тримається — нота під таблицею) |
 | Compromise `PROVISIONING_MASTER_KEY` | 🚨 Каскадне — потрібна окрема rotation strategy (SEC.9) |
-| Replay вчорашнього валідного пакета | ❌ (`epoch_day` змінився, Z більше не валідний) |
+| Replay вчорашнього валідного пакета | ❌ (`epoch_day` змінився, Z більше не валідний) (⚠️ не тримається — нота під таблицею) |
 | Підроблений `cold_start_flag = true` від device | ❌ Структурно неможливо: прапорця НЕМА на дроті (ані `PAYLOAD_FORMAT`, ані `CCM_SENSOR_PAYLOAD_FORMAT`) — сервер деривує його сам із наявності попереднього хвоста траєкторії (`TelemetryUnpackerService#compute_server_z`) |
-| ARM ↔ x86 IEEE-754 drift > 0.001 | Емпірично < 1e-12; tolerance band 9 порядків запасу при flip на numeric |
+| ARM ↔ x86 IEEE-754 drift > 0.001 | Емпірично < 1e-12 (дрейф ядра); ⚠️ запас ε рахується від кванта дроту q/2 = 0.00098, тобто лише 2.2·10⁻⁵ — нота під «Висновком Gate L», [`03_04 §7.1`](03_04_mruby_Lorenz_Attractor) |
+
+> ⚠️ **Два рядки таблиці вище стверджують сильніше за систему (виправлено 2026-10-05 після адверсарної перевірки; [`00_07`](00_07_Action_Plan_Tracker) FW.66).** `K_seed` статичний, а `epoch_day` публічний, тож злитий `K_seed` не обмежує жодна ротація — ні добова, ні будь-який якір: обмежити можна лише злитий СТАН. А стан у сталому режимі не ротується взагалі: `epoch_day` входить лише в cold start пристрою, DCI судить СЕРВЕРНИЙ ланцюг, а сервер не ре-якориться ніколи, тож злитий стан ланцюга (з RTC DR16–DR18 чи з `telemetry_logs`) дає передбачати серверний z без строку — cold start пристрою його не скидає ([`03_04 §7.3`](03_04_mruby_Lorenz_Attractor)). Для грошового напряму не потрібне ні те, ні те: категорійна DCI судить лише членство в смузі, а в ній чесний ланцюг ≈ 99 % кадрів, тож фальсифікатор, що завжди заявляє homeostasis, не дістає жодного fraud (0 на 40 000 кадрів) — рядок «Sniff → відтворити Z» правдивий про ЧИСЛО z, а не про категорію, яку судить DCI. Повтор старого кадру DCI так само не відсікає, а ще й крокує серверний ланцюг і нараховує бали вдруге (`Wallet#credit!` від вердикту DCI не залежить). Від повтору поодинокого LoRa-кадру телеметрії захищає лише FC CCM-ери в межах `CCM_FC_NONCE_TTL` (межу вікна несе [`00_07`](00_07_Action_Plan_Tracker) ARCH.8), а після вікна — нічого: монотонної межі FC бекенд не має ([`00_07`](00_07_Action_Plan_Tracker) SEC.40); в ECB-ері поодинокий кадр не захищений нічим — конверт Королеви несе nonce QATT на 30 діб, панічні кадри — лічильник SEC.10. Рядки лишено як запис дизайну SEC.11 — читати їх разом із цією нотою.
 
 ### Реалізація
 
