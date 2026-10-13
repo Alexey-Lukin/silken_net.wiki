@@ -32,7 +32,7 @@
 | [`05_03` — Tokenomics SCC and SFC](05_03_Tokenomics_SCC_and_SFC) | CRITICAL_Z_MIN/MAX → slashing |
 | [`00_02` — Academic Institutions Registry](00_02_Academic_Integration_and_IP) | Матем. верифікація числової стабільності |
 | `firmware/bio_contracts/bio_contract.rb` · `app/services/silken_net/attractor.rb` · `seed_derivation.rb` | mruby + Rails-дзеркало (Float parity); SEC.11 entry-point |
-| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | **Відкриті блокери** (SSOT): FW.66 реалізація гілки (Б) (FW.31 numeric-DCI під (Б) — ⚫); ARCH.18 int-Lorenz (🌿 zkVM-мотив; drift-мотив знято FW.55/FW.31, §5; ⊕ обидва мотиви стоять на Лоренці пристрою — під (Б) предмет переглянути) |
+| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | **Відкриті блокери** (SSOT): FW.66 реалізація гілки (Б) (FW.31 numeric-DCI під (Б) — ⚫); ARCH.18 int-Lorenz — ⚫ 2026-10-13: обидва мотиви (zkVM · залізо без FPU) стояли на Лоренці пристрою, а (Б) його знімає (§8) |
 
 ## 📑 Зміст
 
@@ -95,7 +95,7 @@ dz/dt = x · y - β · z
 >
 > Третій рівень hardening — **fixed-point Q-формат:** вхідні дані × 10⁶, всі арифметичні операції у `int64_t`/Ruby `Integer` (немає overflow до 2⁶³ ≈ 9.2·10¹⁸). Тоді результат **бітово ідентичний на будь-якому процесорі**, від AVR до zkVM.
 >
-> Ціна: повне переписування `firmware/bio_contracts/bio_contract.rb`, `app/services/silken_net/attractor.rb`, усього parity-корпусу (§4.2 — sweep + Ruby/C-мірор), плюс ручне керування overflow (квадрати/добутки потрібно зрізати до Q-формату на кожному кроці Ейлера). Робота S→L залежно від обсягу регресії. Цінність — лише при переході до ZK-proof Lorenz (Risc Zero / SP1) або при підтримці радикально іншої HW-цілі (RV32E без FPU, тощо). До цього моменту Float-парність достатня. Зафіксовано як **ARCH.18** (int-Lorenz, 🌿 deferred until zkVM-Lorenz milestone; `FW.45` = історичний firmware-тег, злитий у ARCH.18 → §🗄️) у [`00_07`](00_07_Action_Plan_Tracker).
+> Ціна: повне переписування `firmware/bio_contracts/bio_contract.rb`, `app/services/silken_net/attractor.rb`, усього parity-корпусу (§4.2 — sweep + Ruby/C-мірор), плюс ручне керування overflow (квадрати/добутки потрібно зрізати до Q-формату на кожному кроці Ейлера). Робота S→L залежно від обсягу регресії. Цінність — лише при переході до ZK-proof Lorenz (Risc Zero / SP1) або при підтримці радикально іншої HW-цілі (RV32E без FPU, тощо). До цього моменту Float-парність достатня. ⊕ **⚫ 2026-10-13:** під гілкою (Б) (§8) Лоренца на пристрої немає, тож обидва мотиви цього абзацу — ZK-circuit і HW без FPU — предмета не мають, і пункт закрито. Зафіксовано було як **ARCH.18** (int-Lorenz, 🌿 deferred until zkVM-Lorenz milestone; `FW.45` = історичний firmware-тег, злитий у ARCH.18 → §🗄️) у [`00_07`](00_07_Action_Plan_Tracker).
 
 ### 1.3 Класичний Атрактор Лоренца (Метелик)
 
@@ -883,7 +883,7 @@ z_{n+1} = z_n + dz/dt · DT
 | Бали (5 біт) | `Metabolic.homeostasis_gp(Δt)` у гомеостазі, сторожа — Лоренц | та сама формула (§4.3) над EMA-входом (індекси 12..13 plaintext, у кадрі — байти 20..21) — без Лоренца |
 | Статус (2 біти) | гомеостаз / стрес / аномалія з `z` · 3 = `vm_error` | валідність циклу, не біологія — коди й стеля резервних (утримують лише бали, рядок пише сирий код) — [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security) |
 | Стан між циклами | `(x, y, z)` у DR16–DR19, cold start — з `K_seed` | немає: `K_seed` не читається, DR16–DR19 не торкаються ([`03_01 §2`](03_01_Firmware_Lifecycle_and_DMA)) |
-| Вбудований байткод | `lorenz_bytecode.h` | `ccm_bytecode.h` (740 Б — під трьома запіненими стелями OTA; стеля RAM-стану збирання під Standby — ⚖️ FW.54; [`03_06 §4`](03_06_Factory_Flashing_and_Key_Provisioning)) |
+| Вбудований байткод | `lorenz_bytecode.h` | `ccm_bytecode.h` (740 Б — під трьома запіненими стелями OTA; стеля RAM-стану збирання під Standby — OTA-буфер, відкладений до bench, founder 2026-06-12 ([`03_01 §2.3.1`](03_01_Firmware_Lifecycle_and_DMA)), FW.54; [`03_06 §4`](03_06_Factory_Flashing_and_Key_Provisioning)) |
 
 Метаболічна формула одна для обох ер: `firmware/bio_contracts/metabolic_core.rb` компілюється першим в обидва контракти (pin `metabolic_gp_core`). Валідність кожного поля виміру несе власний сентинел «не виміряно» (перелік — [`03_05 §2.1`](03_05_Hardware_Symmetric_Crypto_and_Security)), тож біти статусу відповідають лише на питання «чи відпрацював контракт».
 
