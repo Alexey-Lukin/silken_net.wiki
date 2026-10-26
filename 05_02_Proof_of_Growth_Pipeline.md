@@ -19,7 +19,7 @@
 
 | Ресурс | Опис |
 |--------|------|
-| [`05_01` — Multichain Architecture](05_01_Multichain_Architecture) | Мультичейн (11-chain топологія) |
+| [`05_01` — Multichain Architecture](05_01_Multichain_Architecture) | Мультичейн (10-chain топологія) |
 | [`05_03` — Tokenomics SCC and SFC](05_03_Tokenomics_SCC_and_SFC) | Токеноміка (мінтинг SCC/SFC) |
 | [`04_01` — Data Models and Entities](04_01_Data_Models_and_Entities) | Моделі (TelemetryLog, Wallet, BlockchainTransaction) |
 | [`04_02` — Business Logic and Services](04_02_Business_Logic_and_Services) | Сервіси (Unpacker, Verification, Minting) |
@@ -520,7 +520,7 @@ ChainlinkDispatchWorker.perform_async(telemetry_log_id, created_at_iso)
 - `app/workers/chainlink_dispatch_worker.rb` — queue: `web3_critical` (prio 6), retry: 5
 - `app/services/chainlink/oracle_dispatch_service.rb`
 
-**Статус:** ⚪ Demoted **[ARCH.53]** — on-chain `sendRequest` вилучено (LINK-cost за callback, що не прилетить: DON-нога unwired, tx_hash≠requestId). `dispatch!` = local correlation-marker, без RPC; єдиний ENV Chainlink-родини = `CHAINLINK_HMAC_SECRET` (callback-endpoint). On-chain гілка (Router ABI registry + bytecode probe + payload-builder) воскресає з git при замиканні PATH 1. Огляд моделі довіри — «Чесна рамка» вище + [`05_01` картка №11](05_01_Multichain_Architecture).
+**Статус:** ⚪ Demoted **[ARCH.53]** — on-chain `sendRequest` вилучено (LINK-cost за callback, що не прилетить: DON-нога unwired, tx_hash≠requestId). `dispatch!` = local correlation-marker, без RPC; єдиний ENV Chainlink-родини = `CHAINLINK_HMAC_SECRET` (callback-endpoint). On-chain гілка (Router ABI registry + bytecode probe + payload-builder) воскресає з git при замиканні PATH 1. Огляд моделі довіри — «Чесна рамка» вище + [`05_01` картка №9](05_01_Multichain_Architecture).
 
 **Guard-перевірка:**
 ```ruby
