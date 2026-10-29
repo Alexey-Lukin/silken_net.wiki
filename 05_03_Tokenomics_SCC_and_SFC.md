@@ -38,15 +38,15 @@
 - [Події (Events)](#-події-events)
 - [Dynamic Tax — HYBRID PROTOCOL GAIA](#-dynamic-tax--hybrid-protocol-gaia)
 - [Відро ліміту зарахування телеметрії на дерево](#-відро-ліміту-зарахування-телеметрії-на-дерево-e64)
-- [Потік Мінтингу — контрактний ВХІД (backend-гейти → (05_02_Proof_of_Growth_Pipeline))](#-потік-мінтингу--контрактний-вхід-backend-гейти--05_02-doc705_02_proof_of_growth_pipeline)
+- [Потік Мінтингу — контрактний ВХІД (backend-гейти → (05_02_Proof_of_Growth_Pipeline))](#-потік-мінтингу--контрактний-вхід-backend-гейти--05_02-doc7)
 - [Потік Slashing (Поточний Стан)](#-потік-slashing-поточний-стан)
 - [Зв'язок з Rails Backend](#-звязок-з-rails-backend)
 - [Subgraph (The Graph)](#-subgraph-the-graph)
-- [Зовнішні Залежності — токеномічні (ростер мереж → (05_01_Multichain_Architecture))](#-зовнішні-залежності--токеномічні-ростер-мереж--05_01-105_01_multichain_architecture)
+- [Зовнішні Залежності — токеномічні (ростер мереж → (05_01_Multichain_Architecture))](#-зовнішні-залежності--токеномічні-ростер-мереж--05_01-1)
 - [Структура Файлів (File Map)](#-структура-файлів-file-map)
 - [Governance DAO (Законодавча Гілка Влади) → 05_06](#-governance-dao-законодавча-гілка-влади--05_06)
 - [Smart Contract Audit Roadmap](#-smart-contract-audit-roadmap)
-- [Посмертна Економіка (Puro.earth Biochar) — дім (04_02_Business_Logic_and_Services), тут НЕ описується](#-посмертна-економіка-puroearth-biochar--дім-04_0204_02_business_logic_and_services-тут-не-описується)
+- [Посмертна Економіка (Puro.earth Biochar) — дім (04_02_Business_Logic_and_Services), тут НЕ описується](#-посмертна-економіка-puroearth-biochar--дім-04_02-тут-не-описується)
 <!-- TOC:AUTO:END -->
 
 ---
@@ -730,7 +730,7 @@ FilecoinArchiveWorker → IPFS/Filecoin permanent record
 
 **Файли (ОДИН дім — самі файли, канон їх не копіює):** `subgraph/subgraph.yaml` (три dataSource — `SilkenCarbonCoin` · `SilkenForestCoin` · `ProtocolParameters` — на живих Amoy-адресах броадкасту 2026-09-01, `startBlock` = блок деплою; адреси також у [`06_01 §DEPLOY-DAY`](06_01_Deployment_Kamal_Terraform) Фаза 2t) · `subgraph/schema.graphql` (сутності) · `subgraph/src/mapping.ts` (обробники). **Мережа:** `polygon-amoy` до mainnet-cutover ([`00_07`](00_07_Action_Plan_Tracker) DEPLOY-1 Фаза 2 — `network: polygon` + три MAINNET-адреси з їхнім блоком деплою; ⛔ Amoy-значення замінити, не «бампати»). Гейти: `subgraph/validate_addresses.sh` (нульова адреса = fail, крок `CI · Subgraph` з 2026-09-03) · `graph codegen` + `build` + matchstick-тести · `spec/quality/subgraph_{entity_completeness,abi_parity}_spec.rb`.
 
-🔴 **Доти тут стояла ВБУДОВАНА копія маніфесту й схеми, і вона брехала тричі** (знято 2026-09-03): адреса `0x0000…` «TODO після деплою» через два дні після живого деплою; `CarbonMintEvent` без полів `treeDidHash`/`kind`/`subjectDid`/`archiveRoot`, які реальна схема має; `ProtocolFinancials` із вигаданими `totalForestMinted`/`totalGovernanceSlashed` замість реальних `totalMintedGrowth`/`totalMintedInsurance`/`totalMintedTax`/`totalBurned`. Копія коду в каноні є drift-поверхнею ЗА ПОБУДОВОЮ — читай файли.
+🔴 **Доти тут стояла ВБУДОВАНА копія маніфесту й схеми, і вона брехала тричі**: адреса `0x0000…` «TODO після деплою» через два дні після живого деплою; `CarbonMintEvent` без полів `treeDidHash`/`kind`/`subjectDid`/`archiveRoot`, які реальна схема має; `ProtocolFinancials` із вигаданими `totalForestMinted`/`totalGovernanceSlashed` замість реальних `totalMintedGrowth`/`totalMintedInsurance`/`totalMintedTax`/`totalBurned`. Копія коду в каноні є drift-поверхнею ЗА ПОБУДОВОЮ — читай файли.
 
 > **⚠️ The Graph = off-chain analytics, НЕ realtime (нот.2).** Subgraph має **eventual consistency** (indexing-lag секунди–хвилини, більше при reorg на Polygon). UI-баланс гаманця читається з **Rails DB** (`wallets.balance`, One-Home), субграф — для історії/аналітики; індекс порожній до ПЕРШОЇ емісії, а не «до mainnet» (шапка `subgraph.yaml`).
 
@@ -745,7 +745,7 @@ FilecoinArchiveWorker → IPFS/Filecoin permanent record
 | **Foundry** | toolchain збірки/тестів; конвенції — `CLAUDE.md §8` |
 | **Oracle-ключі** | `ORACLE_MINTER_PRIVATE_KEY` (MINTER) ⊥ `ORACLE_SLASHER_PRIVATE_KEY` (SLASHER) — фізично розділені [E.2] |
 
-> 🏠 **One-Home:** роль КОЖНОЇ з 10 мереж, її статус і активаційний гейт — картки [`05_01 §1`](05_01_Multichain_Architecture). ⛔ Стиснутого ростера мереж тут більше немає (знято 2026-09-04, DOC-T.98): він мав нуль вхідних рефів і ніс два протухлі рядки — Chainlink під знятою номенклатурою «Hybrid mode» (після [ARCH.53] він `⚪ Demoted`, `sendRequest` вилучено) і «Polygon Hadron — KYC/KYB» як робочу залежність, тоді як [ARCH.118] виміряв, що продукту не існує.
+> 🏠 **One-Home:** роль КОЖНОЇ з 10 мереж, її статус і активаційний гейт — картки [`05_01 §1`](05_01_Multichain_Architecture). ⛔ Стиснутого ростера мереж тут більше немає (DOC-T.98): він мав нуль вхідних рефів і ніс два протухлі рядки — Chainlink під знятою номенклатурою «Hybrid mode» (після [ARCH.53] він `⚪ Demoted`, `sendRequest` вилучено) і «Polygon Hadron — KYC/KYB» як робочу залежність, тоді як [ARCH.118] виміряв, що продукту не існує.
 
 ## 📂 Структура Файлів (File Map)
 

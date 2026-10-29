@@ -30,8 +30,8 @@
 <!-- TOC:AUTO:START -->
 - [0. Модульний DePIN Стек: Рольова Карта (The Protocol Symphony)](#-0-модульний-depin-стек-рольова-карта-the-protocol-symphony)
 - [1. Топологія 10 Мереж (The 10-Network Stack)](#-1-топологія-10-мереж-the-10-network-stack)
-- [2. Консенсус "Proof of Growth" — РОЛЬОВА карта мереж (кроки → (05_02_Proof_of_Growth_Pipeline))](#-2-консенсус-proof-of-growth--рольова-карта-мереж-кроки--05_0205_02_proof_of_growth_pipeline)
-- [3. Смарт-Контракти на Polygon — де вони живуть (поверхня → (05_03_Tokenomics_SCC_and_SFC))](#-3-смарт-контракти-на-polygon--де-вони-живуть-поверхня--05_0305_03_tokenomics_scc_and_sfc)
+- [2. Консенсус "Proof of Growth" — РОЛЬОВА карта мереж (кроки → (05_02_Proof_of_Growth_Pipeline))](#-2-консенсус-proof-of-growth--рольова-карта-мереж-кроки--05_02)
+- [3. Смарт-Контракти на Polygon — де вони живуть (поверхня → (05_03_Tokenomics_SCC_and_SFC))](#-3-смарт-контракти-на-polygon--де-вони-живуть-поверхня--05_03)
 - [4. Абсолютна Фіналізація (Ethereum State Root Anchoring)](#-4-абсолютна-фіналізація-ethereum-state-root-anchoring)
 - [5. Конфігурація Credentials та ENV](#-5-конфігурація-credentials-та-env)
 - [6. Shared Infrastructure Layer](#-6-shared-infrastructure-layer)
@@ -201,7 +201,7 @@ did:peaq:0x{SHA256("<hardware_identifier>:<tree_id>:<created_at.to_i>")[0:40]}  
 - `fetch_total_carbon_minted` — останні 100 `CarbonMintEvent`, сума `amount`
 - `fetch_protocol_financials` — singleton `ProtocolFinancials` entity
 
-**Entities (GraphQL) — SSOT у `subgraph/schema.graphql`, тут НЕ дзеркалимо.** 🔴 Доти на цьому місці стояла **часткова копія**, і вона протухла саме так, як протухає копія схеми: `CarbonMintEvent` перелічувався без `treeDidHash`/`kind`/`subjectDid`/`archiveRoot`, а `ProtocolFinancials` — двома лічильниками з семи, тобто без тих трьох, що несуть усю доказову поставу (`totalMintedGrowth`/`Insurance`/`Tax`). Копію знято 2026-08-28 [OPS.36]: перелік полів тут не стереже ніщо, а сама схема гейтована з двох боків — `spec/quality/subgraph_abi_parity_spec.rb` (події ⟷ `contracts/*.sol`) і `spec/quality/subgraph_entity_completeness_spec.rb` (кожне не-nullable поле присвоєне в мапінгу).
+**Entities (GraphQL) — SSOT у `subgraph/schema.graphql`, тут НЕ дзеркалимо.** 🔴 Доти на цьому місці стояла **часткова копія**, і вона протухла саме так, як протухає копія схеми: `CarbonMintEvent` перелічувався без `treeDidHash`/`kind`/`subjectDid`/`archiveRoot`, а `ProtocolFinancials` — двома лічильниками з семи, тобто без тих трьох, що несуть усю доказову поставу (`totalMintedGrowth`/`Insurance`/`Tax`). Копію знято [OPS.36]: перелік полів тут не стереже ніщо, а сама схема гейтована з двох боків — `spec/quality/subgraph_abi_parity_spec.rb` (події ⟷ `contracts/*.sol`) і `spec/quality/subgraph_entity_completeness_spec.rb` (кожне не-nullable поле присвоєне в мапінгу).
 
 Що варто знати ЧИТАЧЕВІ ЦІЄЇ сторінки, не відкриваючи схему: індекс покриває **емісію і спалення** обох токенів плюс `ParameterUpdated` (арифметична передумова опублікованої податкової суми); межа предмета оголошена в шапці `subgraph/subgraph.yaml`. Для питання «скільки намінтовано за виміряний ріст» читають `ProtocolFinancials.totalMintedGrowth`, а не `totalMinted` — розкладка й підстава живуть у [`05_03 §Префікси ідентифікатора мінта`](05_03_Tokenomics_SCC_and_SFC).
 

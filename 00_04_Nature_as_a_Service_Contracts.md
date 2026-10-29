@@ -38,7 +38,7 @@
 - [7. Параметричне Страхування (Insurance Layer)](#-7-параметричне-страхування-insurance-layer)
 - [8. Юридичні та бізнес-передумови (дім стану — трекер BIZ.*)](#-8-юридичні-та-бізнес-передумови-дім-стану--трекер-biz)
 - [9. Міжланцюгові Залежності (Cross-Module Dependencies)](#-9-міжланцюгові-залежності-cross-module-dependencies)
-- [10. API-поверхня NaaS-контрактів — дім (04_03_REST_API_v1_Reference)](#-10-api-поверхня-naas-контрактів--дім-04_0304_03_rest_api_v1_reference)
+- [10. API-поверхня NaaS-контрактів — дім (04_03_REST_API_v1_Reference)](#-10-api-поверхня-naas-контрактів--дім-04_03)
 - [Висновки (Summary)](#-висновки-summary)
 <!-- TOC:AUTO:END -->
 
@@ -125,7 +125,7 @@ NaaS — це модель підписки, де клієнти (Організ
 | **Смерть дерева** (біологічна) | `Tree.status = :deceased`, MaintenanceRecord | `EcosystemHealingWorker` (смерть) → **`MaintenanceRecord#attest!`** → `PuroEarthPassportWorker` — заявку подає незалежний ПІДПИС, не зцілення ([E.20] ⚖️ 2026-08-24) | Puro.earth (`PuroEarthPassportWorker` ✅ код; on-chain post-TRL 7) | D-MRV Biomass Passport | Biochar CORC генерація на Puro.earth |
 | **Щотижнева фіналізація** | Cron (понеділок 03:00 UTC) | `EthereumAnchorWorker` | Ethereum L1 | `anchorStateRoot(bytes32)` | State Root → Ethereum Mainnet |
 
-> **[INS.1] Insurance-перили потребують НЕЗАЛЕЖНОГО Trigger-2 — не платяться напряму.** Рядки «Дерево згоріло / Посуха» — це ЛЕГАЛЬНИЙ наслідок; механічно виплата йде лише за **dual-trigger** (Trigger-1 AI-кандидат + Trigger-2 незалежне підтвердження, [`05_05 §4`](05_05_Slashing_and_Risk_Policy)). 🔴 **Реального Trigger-2 сьогодні НЕМАЄ для ЖОДНОГО перилу.** Пожежного вендора (dClimate FIRMS) зрізано ⚖️ 2026-09-05, і пожежна нога не підключена так само, як посушна; **посуха супутникового оракула не має** й поготів ⊕ з 2026-09-05 не має й Trigger-1 (рядок вище — писача знято), тобто перил стоїть БЕЗ ОБОХ ніг → `Dclimate::VerificationService` ескалює її у `:inconclusive`/**Field-Audit** (Кат-C, ніколи `rejected_fraud`/slash), доки не з'явиться реальне drought-джерело (👤 [`00_07` INS.1/S3.2](00_07_Action_Plan_Tracker)).
+> **[INS.1] Insurance-перили потребують НЕЗАЛЕЖНОГО Trigger-2 — не платяться напряму.** Рядки «Дерево згоріло / Посуха» — це ЛЕГАЛЬНИЙ наслідок; механічно виплата йде лише за **dual-trigger** (Trigger-1 AI-кандидат + Trigger-2 незалежне підтвердження, [`05_05 §4`](05_05_Slashing_and_Risk_Policy)). 🔴 **Реального Trigger-2 сьогодні НЕМАЄ для ЖОДНОГО перилу.** Пожежного вендора (dClimate FIRMS) зрізано ⚖️ 2026-09-05, і пожежна нога не підключена так само, як посушна; **посуха супутникового оракула не має** й поготів ⊕ не має й Trigger-1 (рядок вище — писача знято), тобто перил стоїть БЕЗ ОБОХ ніг → `Dclimate::VerificationService` ескалює її у `:inconclusive`/**Field-Audit** (Кат-C, ніколи `rejected_fraud`/slash), доки не з'явиться реальне drought-джерело (👤 [`00_07` INS.1/S3.2](00_07_Action_Plan_Tracker)).
 
 ---
 
