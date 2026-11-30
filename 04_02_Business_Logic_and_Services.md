@@ -347,57 +347,6 @@
 | **Зовнішні виклики** | `Web3::HttpClient.post` → `iotex_w3bstream_url/verify` |
 | **Вихід** | `zk_proof_ref` (String — `proof_id` або `receipt_id`). Raises `VerificationError` при помилці. |
 
-### `Peaq::DidRegistryService`
-
-| | |
-|---|---|
-| **Файл** | `app/services/peaq/did_registry_service.rb` |
-| **Вхід** | `tree` (Tree AR instance) |
-| **Що робить** | Генерує peaq DID: `did:peaq:0x{SHA256[tree.did:tree.id:created_at][0:40]}`. **[BLOCKER-08]** `peaq_signing_key` обов'язковий (W3C DID Core compliance). Підписує DID-документ Ed25519 та додає `proof: { type: "Ed25519Signature2020", verification_method, signature, public_key }` до payload. Raises `RegistrationError` при відсутності `peaq_signing_key`. |
-| **Зовнішні виклики** | `Ed25519Crypto::SigningService.sign`, `Web3::HttpClient.post` → `peaq_node_url/did/register` |
-| **Вихід** | `did_string` (String, напр. `did:peaq:0x8a9b...`). Raises `RegistrationError`. |
-
-#### S6.14 — Key Rotation Policy for `peaq_signing_key`
-
-`peaq_signing_key` — Ed25519 seed (32 bytes hex) що зберігається в Rails encrypted credentials. Використовується виключно в `Peaq::DidRegistryService` для підпису W3C DID-документів при реєстрації дерев на peaq network. Компрометація цього ключа дозволяє зловмиснику реєструвати фейкові DIDs від імені платформи.
-
-**1. Overlap Window (Dual-Key Grace Period)**
-
-При ротації ключа необхідно забезпечити безперервність реєстрації:
-
-1. Згенерувати новий Ed25519 keypair: `ruby -e "require 'securerandom'; puts SecureRandom.hex(32)"`
-2. В credentials зберігати ОБА ключі:
-   - `peaq_signing_key` — новий ключ (використовується для всіх нових реєстрацій)
-   - `peaq_signing_key_previous` — старий ключ (**rollback-safety**; код його НЕ читає — це ручний відкат, якщо новий ключ дав збій)
-3. Нові реєстрації одразу підписуються новим `peaq_signing_key`; старі DID лишаються валідними самі по собі (Migration Strategy нижче). **72-годинне вікно** — час на безпечний відкат, а не «прийом обох ключів»: бекенд лише **підписує**, верифікацію peaq-підписів робить мережа peaq, не наш код
-4. Після закінчення overlap window: видалити `peaq_signing_key_previous` з credentials
-
-**2. Migration Strategy**
-
-- Усі нові DID реєстрації під час overlap використовують **новий** ключ
-- Існуючі DIDs зберігають оригінальні підписи (immutable on peaq chain)
-- Повторна реєстрація **НЕ** потрібна — DID-документи є append-only на peaq
-- Старі DID лишаються валідними бо кожне дерево має **власний імутабельний DID-документ** на peaq (його `#key-1` тримає pubkey саме тієї реєстрації) — **НЕ** через #key-N версіонування. ⚠️ **Код-стан:** `Peaq::DidRegistryService` емітить `verification_method = <tree_did>#key-1` (хардкод; для НОВИХ реєстрацій коректно — кожне дерево незалежне). Єдиний випадок, де знадобився б свіжий key-id (`#key-2`) — **повторна** реєстрація вже-існуючого DID новим ключем (recovery-крок [`06_04 §5.4`](06_04_Secrets_Checklist)), який наразі не автоматизований у коді
-
-**3. Scheduled Rotation**
-
-| Тригер | Інтервал |
-|--------|----------|
-| Планова ротація | Кожні **90 днів** |
-| Зміна персоналу | Негайно (при звільненні/зміні ролі інженера з доступом до credentials) |
-| Підозра на компрометацію | Негайно (див. Emergency Revocation Runbook у [`06_04 §5.4`](06_04_Secrets_Checklist)) |
-
-**4. Credentials Layout (після ротації)**
-
-```yaml
-# config/credentials.yml.enc (decrypted view)
-peaq_signing_key: "new_key_hex_64_chars"
-peaq_signing_key_previous: "old_key_hex_64_chars"  # видалити через 72 години
-peaq_node_url: "https://peaq-node.example.com"
-```
-
-> **Зв'язок:** Emergency Revocation Runbook → [`06_04 §5.4`](06_04_Secrets_Checklist)
-
 ### `Mrv::TelemetryLeaf` [ARCH.12/E.60]
 
 | | |
@@ -740,17 +689,6 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 | **Зовнішні виклики** | Celo RPC (`CELO_RPC_URL` + опц. fallback ENVs), `Web3::RpcConnectionPool`, `Web3::WeiConverter` |
 | **Вихід** | `tx_hash`/`nil`. **[ARCH.50]** Створює `:pending` `BlockchainTransaction` (`reward_date`-keyed, sourceable: cluster) ПЕРЕД broadcast; `mark_as_sent!` після; `CeloConfirmationWorker` дорезолвить `:confirmed`/`:reverted→:failed`(re-payable). |
 
-### `Polygon::HadronComplianceService`
-
-| | |
-|---|---|
-| **Файл** | `app/services/polygon/hadron_compliance_service.rb` |
-| **Вхід** | `wallet` (для `verify_wallet!`) або `naas_contract` (для `register_asset!`) |
-| **Що робить** | **KYC**: пише `hadron_kyc_status` за відповіддю зовнішнього identity-провайдера. **RWA**: реєструє лісову ділянку як Real World Asset (ERC-3643). **[BLOCKER-04]** raise `ComplianceError` при відсутності ключа, якщо `WEB3_STRICT_MODE=true` **АБО** `Rails.env.production?` — belt-and-suspenders [INF.11]: у проді simulation вимкнена **незалежно від прапорця**, тож «зняти прапорець, щоб розблокувати» не працює за побудовою. Поза цим — simulation fallback для dev/test. ⚫ **[ARCH.118] Адресата не існує** (`api.hadron.polygon.technology` без DNS, перевимір 2026-09-04): цей сервіс — ЄДИНИЙ рантайм-писач `approved`, тож у проді статус лишається `pending` назавжди і mint-гейт скіпає бенефіціара мовчки → [`05_01 §6`](05_01_Multichain_Architecture) · [`00_07`](00_07_Action_Plan_Tracker) `BIZ.20` |
-| **Активація** | ⚖️ **[ARCH.119, 2026-09-04] ДВІ ОСІ, один дім — класові предикати сервісу.** `configured?` = чи є РЕАЛЬНИЙ провайдер (ключ); `simulation_allowed?` = чи легальна заглушка (**НЕ** `production` і **НЕ** `WEB3_STRICT_MODE`); `verification_reachable?` = `configured? \|\| simulation_allowed?`, тобто чи виклик здатен ЗАВЕРШИТИСЬ хоч якось. **Гейт enqueue читає ТРЕТІЙ** — і це не переказ прецеденту IoTeX, а його поправка: там несконфігурована нога рейзить, тут поза `production` вона **фейково апрувить**, тож гейт на `configured?` перевернув би dev/test із «мінт працює» на «мінт тихо скіпає». Дві осі розводять це за побудовою: dev-заглушка лишається живою, а в проді без ключа джоба просто не ставиться в чергу замість того, щоб пройти `retry: 5` у Dead Set |
-| **Зовнішні виклики** | `Web3::HttpClient.post` → `HADRON_API_URL/identity/kyc/verify` або `HADRON_API_URL/assets/rwa/register` |
-| **Вихід** | `verify_wallet! → "approved"/"rejected"`. `register_asset! → asset_id (String)`. |
-
 ### `Treasury::MonitorService`
 
 | | |
@@ -841,7 +779,7 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 | `default` | 5 | Агрегація, перевірка контрактів, **усі ActiveJob-джоби** (Turbo-броадкасти · ActiveStorage · `PasswordMailer`) |
 | `web3_critical` | 6 | Blockchain confirmation, мінтинг, IoTeX, Chainlink |
 | `web3` | 7 | peaq DID, Celo, Solana, Puro.earth |
-| `web3_low` | 8 | Ethereum L1, Hadron, Governance Parameter Sync |
+| `web3_low` | 8 | Ethereum L1, Governance Parameter Sync |
 | `web3_emission` | 9 | Голова мінт-DAG: `TokenomicsEvaluator` → `EvaluateTreeBatch` (`lock_and_mint!`) + зонд `MintStallProbe` — найнижча черга грошового процесу (ARCH.59, ⚖️ 2026-11-04 — межа й підстава в [`06_08 §2.5`](06_08_Resilience_and_Failover_Policy)) |
 | `low` | 10 (найнижчий) | Аудит, Filecoin |
 
@@ -851,7 +789,7 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 
 > ⛔ **DOC.8 — Cleanup constraint (TelemetryLog):** рядкового cleanup-воркера над `telemetry_logs` **не існує, і це присуд** (⚖️ 2026-08-21, [`00_07`](00_07_Action_Plan_Tracker) ARCH.59) — ретеншн робить ВИКЛЮЧНО дроп місячних партицій; носій заборони — `spec/quality/telemetry_retention_home_spec.rb`. Повний розбір інваріанта, який при цьому змінив адресата (дроп партиції не вміє виключати `oracle_status = 'dispatched'`, тож питання стало ШИРИНОЮ вікна й переїхало до механізму дропу), — дім [`04_01 §11`](04_01_Data_Models_and_Entities). Cross-ref: [`04_01` — TelemetryLog model warning](04_01_Data_Models_and_Entities#telemetrylog--сирий-пакет-телеметрії).
 
-> 🔴 **Конвенція reconcile/sweeper-воркерів: НУЛЬ дій ≠ нічого не сталося** [PERF.1, 2026-08-18]. Воркер, що ітерує кандидатів і рахує ФАКТИЧНІ дії (`escalated`/`re_armed`), мусить розрізняти ДВА різні світи: «дивитись не було на що» (порожня вибірка → `return`, тиша) ⊥ «дивились на N і жоден не подіяв» (reload-гард пропустив усю вибірку → `Rails.logger.info "Розглянуто N…"`). Друге — саме той стан, який оператор мусить бачити: він настає, коли підозрілих рядків НАЙБІЛЬШЕ, а форма `return unless <лічильник>.positive?` робить воркер повністю німим саме там. Рівень `info`, не `warn` — це спостереження про здоровий тракт, не інцидент. **Дискримінатор перед тим, як застосовувати правило до чергового воркера: чи має цей мовчун ІНШИЙ спостережний канал** — `HadronKycReverifyWorker` свідомо лишається без ліхтаря, бо безумовно б'є `HADRON_KYC_PENDING_DEPTH.set(depth)`, тож його тиша не є сліпотою. Носії — по два приклади на воркер (голос на нульовій дії ⊥ тиша на порожній вибірці).
+> 🔴 **Конвенція reconcile/sweeper-воркерів: НУЛЬ дій ≠ нічого не сталося** [PERF.1, 2026-08-18]. Воркер, що ітерує кандидатів і рахує ФАКТИЧНІ дії (`escalated`/`re_armed`), мусить розрізняти ДВА різні світи: «дивитись не було на що» (порожня вибірка → `return`, тиша) ⊥ «дивились на N і жоден не подіяв» (reload-гард пропустив усю вибірку → `Rails.logger.info "Розглянуто N…"`). Друге — саме той стан, який оператор мусить бачити: він настає, коли підозрілих рядків НАЙБІЛЬШЕ, а форма `return unless <лічильник>.positive?` робить воркер повністю німим саме там. Рівень `info`, не `warn` — це спостереження про здоровий тракт, не інцидент. **Дискримінатор перед тим, як застосовувати правило до чергового воркера: чи має цей мовчун ІНШИЙ спостережний канал** — воркер, що безумовно б'є ґейдж глибини (`.set(depth)`) на кожному прогоні, може лишитись без ліхтаря, бо його тиша не є сліпотою. Носії — по два приклади на воркер (голос на нульовій дії ⊥ тиша на порожній вибірці).
 
 > ⚠️ **DOC-R.10 — Sidekiq Pro shims active (Phase 7 deferred upgrade):** Кодова база викликає `Sidekiq::Batch`, `Sidekiq::Limiter`, `expires_in:`, але ліцензований гем `sidekiq-pro` поки що **не в Gemfile**. `config/initializers/sidekiq_pro.rb` надає no-op shim-и щоб тести й dev-середовище не падали — у production це означає що `on(:success)` колбеки **не спрацьовують**, rate-limiter `web3_rpc 50/sec` **не діє**, а `expires_in: 5.minutes` на uplink-задачах **не TTL-ить** stale jobs. Перед billion-tree запуском треба:
 > 1. Додати `gem "sidekiq-pro", "~> 8.1"` (потребує license token у `BUNDLE_GEMS__CONTRIBSYS__COM`). 🔴 **Цей крок НЕ нейтральний — він озброює `expires_in`, і на uplink це ТИХА ВТРАТА БАЛІВ** [ARCH.59, виміряно 2026-08-21]. `UnpackTelemetryWorker` веде до `TelemetryUnpackerService` → `tree.wallet.credit_telemetry!(weighted_points)`, тобто відкинутий пакет — це незараховані `growth_points`, а не «зекономлений CPU», як стверджує коментар над самою опцією. Гірше того, [Pro-документація](https://github.com/sidekiq/sidekiq/wiki/Pro-Expiring-Jobs) прямо каже, що протухла джоба **відкидається без виконання**, а в межах батчу **рахується як success** — тож ані retry, ані DeadSet, ані батч-колбек сліду не лишать (self-masking). **Перед покупкою ліцензії ухвали долю `expires_in` на обох uplink-воркерах окремим присудом**; на alerts-парі вісь уже знято семантичним гардом `status_active?` (картки нижче), тож там опція лишається декоративною, а не несучою.
@@ -1303,29 +1241,6 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 
 ### 🌐 Web3 — Стандартні Мультичейн
 
-#### `PeaqRegistrationWorker`
-
-| Параметр | Значення |
-|----------|----------|
-| **Черга** | `web3` |
-| **Retry** | 5 |
-| **Тригер** | При реєстрації нового дерева — **ОДИН** enqueue-сайт (`ProvisioningController#register`, після коміту [ARCH.59]). Фабричний шлях (`FactoryFlashing::TreeResolver`) enqueue СВІДОМО не робить (offline-хост) |
-| **Вхід** | `tree_id` (Integer) |
-| **Сервіси** | `Peaq::DidRegistryService.new(tree).register!` |
-| **Активація** | **ACTIVATION-GATED [ARCH.119]** — `Peaq::DidRegistryService.configured?` гейтить і enqueue-сайт, і сам `perform`. Два гейти не дубль: перший стереже майбутні джоби, другий дренажить ті, що вже лежать у Redis із доби до гейта; воркер виходить WARN'ом, ніколи raise'ом |
-| **Side Effects** | `tree.update!(peaq_did:)` під `with_lock` + повторна перевірка всередині. Ідемпотентний guard. ⚠️ На провалі НЕ пишеться нічого — `peaq_did` лишається `nil`, і саме він є outbox-маркером для `PeaqBackfillWorker` |
-
-#### `PeaqBackfillWorker`
-
-| Параметр | Значення |
-|----------|----------|
-| **Черга** | `low` · cron `56 4 * * *` (`peaq_backfill`) |
-| **Retry** | 1 — пропущений прохід не втрачає даних (наступний завтра); наполегливий ретрай купував би шум на тлі того самого зовнішнього збою |
-| **Чому окремий воркер** | **[ARCH.119]** У `PeaqRegistrationWorker` рівно ОДИН enqueue-сайт, тож вичерпані 5 ретраїв означали `peaq_did = nil` **назавжди** — другої нагоди не наставало, бо провіжн трапляється один раз. Клас «механізм ⟷ пускач»: реєстрація справна, ідемпотентність справна, пускача не існувало. |
-| **Вхід** | — (свіп) |
-| **Стелі** | `BATCH_LIMIT` 500 — стеля проходу тримає чергу `web3` від заливання після пізньої активації. ⚠️ **Вікна ре-арму НЕМА свідомо** (⊥ `IotexBackfillWorker::LOOKBACK_WINDOW`): DID є ПОСТІЙНОЮ ідентичністю, а не предметом ретеншену, тож дерево без нього лишається кандидатом скільки б не минуло. Скан тримає партіальний індекс `index_trees_pending_peaq_did` — виміряно, що без нього планувальник іде по всьому `trees_pkey` із фільтром, тобто O(флоту) щоночі |
-| **Side Effects** | `PeaqRegistrationWorker.perform_async(id)` на кожне `trees.peaq_did IS NULL`. Метрика `PEAQ_BACKFILL_REARMED_TOTAL` рахує ДЕРЕВА (`by:`), не проходи; у здоровому тракті нуль за побудовою (реєстрація стається раз на провіжн) |
-
 #### `CeloRewardWorker`
 
 | Параметр | Значення |
@@ -1448,37 +1363,6 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 | **Тригер** | Sidekiq cron: `*/15 * * * *` |
 | **Вхід** | — |
 | **Side Effects** | Спостережуваність тижневого якоря у власному домі (не в `Treasury::MonitorService` — якір переживає зріз грошового шляху): ґейджі `ETHEREUM_ANCHOR_STUCK_SENT_DEPTH` · `ETHEREUM_ANCHOR_MANUAL_REVIEW_DEPTH` і штамп свіжості `ETHEREUM_ANCHOR_SAMPLE_TIMESTAMP` ПІСЛЯ обох глибин; газ гаманця якоря — `ORACLE_BALANCE` · `ORACLE_BALANCE_RATIO` під парою ethereum/anchor, `EwsAlert.oracle_balance_low!` нижче порога (`Ethereum::StateAnchorService.min_balance_wei`), `EwsAlert.oracle_balance_recovered!` на виміряному одужанні. Дві ноги з окремими голосами: збій на глибинах ковтається, і голос — штамп, що не просунувся (газ при цьому читається); збій читання балансу — `TREASURY_CHECK_ERRORS_TOTAL`, без обнулення ґейджів і без закриття алерту; будь-який інший збій газової ноги (поріг, запис алерту) летить у Sidekiq — саме його й дістає `retry`. Поріг нуль — «мінімуму не задано»: без відношення, виміряний баланс закриває алерт. Роль без бекенду підпису (якір не активовано) — газ мовчить. Механіка й правила — [`05_04 §5.1`](05_04_Ethereum_L1_State_Anchor) |
-
-#### `HadronAssetRegistrationWorker`
-
-| Параметр | Значення |
-|----------|----------|
-| **Черга** | `web3_low` |
-| **Retry** | 5 |
-| **Тригер** | ⛔ **ЖОДНОГО — воркер має НУЛЬ enqueue-сайтів** (переміряно 2026-08-25, [`00_07`](00_07_Action_Plan_Tracker) BIZ.11; «при активації NaasContract» спростовано — подія `activate` такого enqueue не має, тригер був вигаданий). Пускач = майбутній `Hadron::TokenizeForestPlotService`, свідомо не будується до присудів UNI.16 + BIZ.22 |
-| **Вхід** | `naas_contract_id` (Integer) |
-| **Сервіси** | `Polygon::HadronComplianceService.new.register_asset!(naas_contract)` |
-
-#### `HadronKycVerificationWorker`
-
-| Параметр | Значення |
-|----------|----------|
-| **Черга** | `web3_low` |
-| **Retry** | 5 |
-| **Тригер** | [KYC.1] `after_commit` на біндингу/зміні `crypto_public_address` (Organization / Wallet) |
-| **Вхід** | `subject_type` ("Wallet"/"Organization" — whitelist), `subject_id` |
-| **Сервіси** | `Polygon::HadronComplianceService` → `verify_wallet!` (wallet із власною адресою) / `verify_organization!` (custodial-бенефіціар) |
-| **Side Effects** | Пише `hadron_kyc_status` (approved/rejected) на суб'єкті; custodial-wallet без власної адреси — skip (успадковує org-статус через `Wallet#kyc_approved_for_minting?`). Dev/no-key = simulate-approve; prod = raise (адресата не існує — [ARCH.118], [`05_01 §6`](05_01_Multichain_Architecture)), тобто «реальний API» тут описує НАМІР, не поверхню. Канон-гейт: [`05_02` — Крок E](05_02_Proof_of_Growth_Pipeline). |
-
-#### `HadronKycReverifyWorker`
-
-| Параметр | Значення |
-|----------|----------|
-| **Черга** | `web3_low` |
-| **Retry** | 3, unique_for: 55 хвилин (Enterprise-шим, зараз no-op) |
-| **Тригер** | Cron `50 * * * *` (щогодини) |
-| **Вхід** | — |
-| **Side Effects** | **[ARCH.65]** Re-enqueue `HadronKycVerificationWorker` для Wallet/Organization з `hadron_kyc_status="pending"` (з власною адресою, `updated_at > 1год`). Клас: `HadronKycVerificationWorker` (retry:5) НЕ має `sidekiq_retries_exhausted` + enqueue лише разово `after_commit` → Hadron API down усі 5 retry → Dead Set → KYC `"pending"` НАЗАВЖДИ → mint-gate `Wallet#kyc_approved_for_minting?` щоцикл тихо скіпає pending-tx бенефіціара. Idempotent auto-heal (повторний verify безпечний; скоуп лише `"pending"`, approved/rejected не чіпаємо); `BATCH_LIMIT=500` oldest-first проти thundering-herd на mass-recovery. Backlog-видимість — `silkennet_hadron_kyc_pending_depth` gauge. ⛔ **Преміса «Hadron API **down**» СПРОСТОВАНА [ARCH.118 · ARCH.119, 2026-09-04]: вимір дав НЕІСНУВАННЯ вендора, а не простій.** Механіка вище описана точно, але її СЕНС інший: єдиний рантайм-писач `approved` адресата не має, тож «auto-heal» переозброює драбину, якій нема куди дійти, а «тихо скіпає» описує не крайовий випадок, а ПОСТІЙНИЙ стан кожного бенефіціара — з власною адресою так само, як custodial (обидві гілки гарду чекають того самого писача). Лік розчеплено 2026-09-04 (⚖️ founder): ✅ **правду закрито відразу** — сім сайтів перестали стверджувати «вендор оживе», а `sn-alert-hadron-kyc-backlog` піднято `info → warning` (бенефіціар випадає щоцикл і сам не повернеться); ⚖️ **ПРИСУД 2026-09-04 — гейтувати ЗАРАЗ, і форма важливіша за строк** [ARCH.119]: гейт стоїть на `verification_reachable?` (не на `configured?` — дві осі, картка сервісу вище) і накриває РЕ-АРМ, **не прохід**. 🔴 `sample_pending_depth!` лишається безумовним, і це не деталь: він ЄДИНИЙ писач `silkennet_hadron_kyc_pending_depth`, а алерт `sn-alert-hadron-kyc-backlog` має `noDataState: OK` — гейт на всьому `perform` замовкнув би рівно тоді, коли беклог росте. Обидві половини мутаційно запінені окремими прикладами (наївна форма валить другий). Перейменування `hadron_*` лишається гейтованим вибором провайдера ([`BIZ.20`](00_07_Action_Plan_Tracker)) і з цією правкою не перетинається — ідентифікатори ⊥ потік керування. |
 
 #### `TreasuryMonitorWorker`
 
@@ -1798,7 +1682,6 @@ Privileged action (money-tx / contract / actuator / role / param / rotate / verd
 | **dClimate API** | HTTPS REST | `DCLIMATE_BASE_URL` (default: `https://api.dclimate.net` — ⚠️ [ARCH.118, виміряно 2026-09-02] dangling hostname: CNAME у Vercel, A-записи резолвляться, TLS НЕ встановлюється, перевимір з другого мережевого шляху дав те саме; CNAME-сусід `alpha.marketplace.dclimate.net` на тих самих IP віддає 200. Компанія жива (Aegis + Marketplace), але «одна dClimate-wide база» більше не існує — база й ключ ПЕР-ПРОВАЙДЕРНІ; чинну базу дає лише канал вендора — [`00_07`](00_07_Action_Plan_Tracker) S3.2; клас — ARCH.118 §🗄️), `DCLIMATE_FIRMS_DATASET` (default: `firms_nrt_global-area_v2`), `Rails.credentials.dclimate.api_key` (Bearer) | Dclimate::VerificationService |
 | **Filecoin/IPFS** (Pinata) | HTTPS REST | `filecoin_api_key` / `FILECOIN_PINNING_API_URL` | Filecoin::ArchiveService, VerificationService |
 | **The Graph** | GraphQL | `the_graph_api_url` | TheGraph::QueryService |
-| **Polygon Hadron** | HTTPS REST | `hadron_api_key` / `HADRON_API_URL` (default `https://api.hadron.polygon.technology` — ⚫ **[ARCH.118, перевимір 2026-09-04] хоста НЕ ІСНУЄ**: ні `A`, ні `CNAME` в авторитетній зоні при живому `polygon.technology`, Wayback без жодного знімка за всю історію, а compliance-доки Polygon Labs слова «Hadron» не знають. Тобто впав не хост, а **вендор**; сервіс лишається fail-closed заявкою без адресата, KYC-провайдера не обрано — [`00_07`](00_07_Action_Plan_Tracker) `BIZ.20`. ⚠️ Цей рядок пережив свій свіп, стоячи МІЖ двома вже поміченими — сусідство з виправленим читається як виправленість) | Polygon::HadronComplianceService |
 | **Etherisc DIP** | On-chain (Polygon) | `ETHERISC_DIP_CONTRACT_ADDRESS` | Etherisc::ClaimService |
 | **Puro.earth D-MRV Registry** | On-chain (Polygon) + HTTPS REST | `PURO_EARTH_REGISTRY_CONTRACT_ADDRESS`, `ORACLE_PURO_PRIVATE_KEY` (on-chain, activation-gated — INF.22); `PURO_EARTH_API_URL` (default: `https://registry.api.puro.earth/registry/api`, ARCH.118), `Rails.credentials.puro_earth.api_key` або `PURO_EARTH_API_KEY` (REST) | PuroEarth::PassportService, PuroEarth::RegistryApiService |
 | **CoAP Gateway** | CoAP/UDP | `gateway.ip_address` (dynamic) | `Downlink::PendingQueueService` (poll-тракт); push-доставки немає ([FW.60](00_07_Action_Plan_Tracker)) — `ActuatorCommandWorker` лишився статичним броадкастом статусу наказу |
@@ -1853,7 +1736,7 @@ $$\begin{cases} \dot{x} = \sigma(y - x) \\ \dot{y} = x(\rho - z) - y \\ \dot{z} 
 4. **Float Determinism:** Розрахунки Атрактора виконуються з Float (IEEE 754 double) ідентично firmware mruby для Dual Computation Integrity (BigDecimal вилучено — давав розбіжність Z після 250 ітерацій хаотичної системи).
 5. **ZK-Proof Guard (Path 1):** на oracle-driven шляху (з `telemetry_log`) мінт гейтиться `verified_by_iotex?`; tokenomics-шлях (Path 2) мінтить **оптимістично** на накопичених growth_points БЕЗ цього gate (модель довіри: [`05_02`](05_02_Proof_of_Growth_Pipeline) + [`00_07`](00_07_Action_Plan_Tracker) ARCH.53; DOC.7 guard-inventory вище).
 6. **Chainlink Guard (Path 1):** на тому ж шляху — `oracle_status_fulfilled?`; PATH 1 oracle-callback наразі unwired → мінт іде Path 2 ([`00_07`](00_07_Action_Plan_Tracker) ARCH.53). Anti-fraud усіх шляхів = ex-post clawback ([`05_05 §3.3`](05_05_Slashing_and_Risk_Policy)), не pre-mint-gate.
-7. **Hadron KYC:** Інституційні інвестори мусять пройти KYC/KYB через Polygon Hadron (ERC-3643) перед отриманням RWA-токенів.
+7. **KYC бенефіціара [KYC.1]:** мінт іде лише на адресу, чий статус `approved`; рантайм-писача статусу після зрізу W5 немає (⚖️ «П4 — W5», [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)), тож проходять лише гаманці, яким статус ставлять сіди, — гейт іде з W1.
 8. **L1 Finality:** Щотижневий state root на Ethereum Mainnet — незнищенний якір усієї економіки.
 9. **Immutable Archive:** SHA-256 chain_hash per organization → Filecoin/IPFS (CID) — дані доступні навіть після знищення серверів.
 

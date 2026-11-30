@@ -98,11 +98,9 @@ SilkenNet не обирає один блокчейн. Система викор
 | # | Мережа | Сервіс | Статус | Примітка |
 |---|--------|--------|--------|----------|
 | 1 | Filecoin/IPFS | `Filecoin::ArchiveService` + `VerificationService` | ⚠️ Activation-gated | Pinata IPFS gateway. **[ARCH.118] З 2026-09-03 без ключа `configured?` = false і enqueue не робиться зовсім** — доти кожен `AuditLog` палив retry:5 у нікуди (97 подій Sentry за 4 хв). Дім механіки — [`06_08 §2.2`](06_08_Resilience_and_Failover_Policy), запис Filecoin/IPFS |
-| 2 | peaq | `Peaq::DidRegistryService` | ⚠️ Activation-gated | Ed25519-підписані DID через Substrate HTTP. **[ARCH.119] З 2026-09-04 без обох значень (`PEAQ_NODE_URL`+`PEAQ_SIGNING_KEY`) `configured?` = false: enqueue не робиться, воркер виходить WARN'ом; ре-арм — `PeaqBackfillWorker`** |
 | 3 | IoTeX W3bstream | `Iotex::W3bstreamVerificationService` | ⚠️ Activation-gated | HTTP POST до W3bstream (хост із `.env.example` не має DNS-запису — [`00_07`](00_07_Action_Plan_Tracker) ARCH.118) |
 | 4 | The Graph | `TheGraph::QueryService` | ⚠️ Activation-gated | GraphQL-запити до subgraph. **[ARCH.119] Без `THE_GRAPH_API_URL` обидва контролерні сайти віддають «не виміряно» й НАЗИВАЮТЬ ногу в логах; гейт стоїть усередині `Rails.cache.fetch`, бо виняток у блоці не кешується взагалі.** ⛔ Ре-арму немає й не треба — read-only |
 | 5 | Polygon | `BlockchainMintingService` + `BlockchainBurningService` | ✅ Real | Eth::Client → Alchemy RPC |
-| 6 | Polygon Hadron | `Polygon::HadronComplianceService` | ⚫ Без адресата | **[ARCH.118]** Продукту «Polygon Hadron» публічно НЕ ІСНУЄ — `api.hadron.polygon.technology` без `A`/`CNAME` при живому `polygon.technology` (перевимір 2026-09-04); клас той самий, що в рядка 3, але тут упала не досяжність, а **сам вендор**. Сервіс лишається fail-closed заявкою без адресата (порожній ключ RAISE-ить у проді — свідомо [INF.11]), але з **[ARCH.119, 2026-09-04]** той raise більше не є робочим станом, а останнім рубежем: enqueue гейтований `verification_reachable?`, тож у проді без ключа джоба не ставиться взагалі; KYC-провайдера **не обрано** → [`00_07`](00_07_Action_Plan_Tracker) `BIZ.20` (Sumsub/Veriff/Onfido/Persona — ⛔ НЕ «Hadron»), і той самий присуд відкриває перейменування `hadron_*` у схемі й коді |
 | 7 | Solana | `Solana::MintingService` | ✅ Real | Ed25519-signed `sendTransaction` (base64). Balance guard: 0.05 SOL |
 | 8 | Celo | `Celo::CommunityRewardService` | ✅ Real | ERC-20 transfer cUSD через Celo RPC |
 | 9 | Chainlink | `Chainlink::OracleDispatchService` | ⚪ Demoted | **[ARCH.53]** On-chain `sendRequest` ВИЛУЧЕНО (LINK-cost за callback, що не прилетить: DON-нога unwired — нема Functions JS-source / consumer / relayer, tx_hash≠requestId). `dispatch!` = internal correlation-marker (`chainlink_request_id` живе dedup-ключем Solana + idempotency-guard'ом); мінт іде PATH 2 tokenomics. Callback-endpoint (`/oracle_callbacks`, HMAC) лишається live для майбутнього PATH 1 / manual-fulfillment |
@@ -143,27 +141,6 @@ SilkenNet не покладається на один блокчейн. Для �
 ---
 
 ### Рівень 2: Довіра та Верифікація (Verification)
-
-#### 2. peaq network (Machine DID)
-
-Кожен "Солдат" (дерево) отримує тут цифровий паспорт (наприклад, `did:peaq:0x...`). **Чесно (TRL):** паспорт ідентифікує пристрій, але його автентичності не доводить — DID підписує один backend-ключ (`PEAQ_SIGNING_KEY`), тобто це L0 custodial; доказ фізичного походження = true-DePIN North-Star по ladder ([`05_02` — Trust-origin ladder](05_02_Proof_of_Growth_Pipeline)).
-
-| Параметр | Значення |
-|----------|----------|
-| **Сервіс** | `Peaq::DidRegistryService` |
-| **Воркер** | `PeaqRegistrationWorker` + ре-арм `PeaqBackfillWorker` (черга `low`, cron `56 4 * * *`, `BATCH_LIMIT` 500) |
-| **Черга** | `web3` (пріоритет 7) |
-| **Retry** | 5 |
-| **Активація** | **ACTIVATION-GATED [ARCH.119]** — `Peaq::DidRegistryService.configured?` (обидва: `PEAQ_NODE_URL` + `PEAQ_SIGNING_KEY`, ENV-first із credentials-фолбеком). Без них ані enqueue, ані виконання; `peaq_did` чесно лишається `nil`, і саме він є маркером ре-арму (окремої outbox-колонки не заведено — форма IoTeX) |
-| **Тригер** | При реєстрації нового дерева в системі (ОДИН enqueue-сайт: провіжн-контролер, після коміту) |
-| **Credentials** | `peaq_node_url`, `peaq_signing_key` (Rails encrypted credentials) |
-| **Криптографія** | Ed25519 (через `Ed25519Crypto::SigningService`) — peaq використовує Substrate |
-| **Спека** | `spec/services/peaq/did_registry_service_spec.rb` |
-
-**Формат DID:**
-```
-did:peaq:0x{SHA256("<hardware_identifier>:<tree_id>:<created_at.to_i>")[0:40]}   # роздільник `:` несучий
-```
 
 #### 3. IoTeX W3bstream (ZK-Proofs)
 
@@ -237,28 +214,6 @@ did:peaq:0x{SHA256("<hardware_identifier>:<tree_id>:<created_at.to_i>")[0:40]}  
 6. **[ARCH.62]** per-token circuit-break — `mint_circuit_broken?(token_type)` (Kredis `mint:circuit_broken:<token>`, ставить `Treasury::MonitorService` при volume-аномалії за `:mint_circuit_breaker_enabled`); tripped → HOLD того токена у `:pending` (re-runnable, **НЕ** escalate), fail-open на Redis-збої. Inert default → [`00_07` ARCH.62](00_07_Action_Plan_Tracker)
 
 **HYBRID PROTOCOL GAIA:** 2% Dynamic Tax на carbon\_coin мінтинг, коли insurance pool потребує поповнення: бенефіціар отримує `amount − tax`, а податок їде ОДНИМ агрегованим `DAO_TREASURY`-записом на підбатч (`TAX_BATCH_*`), не по одному запису на транзакцію. ⚠️ Окремого отримувача-форестера в цьому тракті НЕМАЄ — `forester_share_amount` живе на `NaasContract` і диспенс-шляху не має ([`05_05 §3.1`](05_05_Slashing_and_Risk_Policy)).
-
-#### 6. Polygon Hadron (Identity & Compliance)
-
-Модуль Identity & Compliance. Перевіряє `hadron_kyc_status`. Інституційні інвестори можуть мінтити або купувати токени SCC тільки після проходження KYC (стандарт ERC-3643).
-
-🔴 **Гейт живий, вимірювача немає — і наслідок операційний, не риторичний [ARCH.118].** Єдиний рантайм-писач `hadron_kyc_status = "approved"` — цей самий сервіс (решта входжень: сіди й load-test). Адресата в нього не існує, тож у production/`WEB3_STRICT_MODE` статус **не може вийти з `pending` жодного разу**, а `Wallet#kyc_approved_for_minting?` через це вічно `false` → `MintBatchCollectorWorker` кожні 5 хв **мовчки** скіпає per-tx кожного бенефіціара — з власною адресою так само, як custodial: обидві гілки гарду чекають цього писача. ⚠️ І сітка відновлення `HadronKycReverifyWorker` [ARCH.65] стоїть на спростованій передумові: її шапка каже «коли Hadron **оживе**», тобто модель була **даунтайм**, а вимір дав **неіснування** — щогодини вона переозброювала ту саму мертву драбину (`BATCH_LIMIT` 500 на модель). ✅ **Цю половину закрито [ARCH.119, ⚖️ 2026-09-04]: ре-арм гейтований `verification_reachable?`** — без провайдера прохід не ставить жодної джоби. 🔴 **Але замір здоровʼя ЛИШИВСЯ безумовним, і це несуче:** `sample_pending_depth!` — єдиний писач gauge, а `sn-alert-hadron-kyc-backlog` має `noDataState: OK`, тож гейт на всьому проході замовкнув би саме тоді, коли беклог росте. Похідне не змінилось: gauge росте монотонно й **не є сигналом інциденту** — дно в нього структурне, доки провайдера не обрано. Присуд про самого провайдера (і перейменування `hadron_*`) лишається → [`00_07`](00_07_Action_Plan_Tracker) `BIZ.20`.
-
-| Параметр | Значення |
-|----------|----------|
-| **Сервіс** | `Polygon::HadronComplianceService` |
-| **Воркер** | `HadronAssetRegistrationWorker` |
-| **Черга** | `web3_low` (пріоритет 8) |
-| **Retry** | 5 |
-| **Credentials** | `hadron_api_key` — ⛔ **НЕ провіжнити** ([`06_04 §3`](06_04_Secrets_Checklist)); живий шлях ENV, не vault (§5) |
-| **ENV** | `HADRON_API_URL` (default: `https://api.hadron.polygon.technology` — 🔴 **хост не існує**, `A`/`CNAME` відсутні на 2026-09-04; літерал лишається fail-closed заявкою, не робочим фолбеком) |
-| **Спека** | `spec/services/polygon/hadron_compliance_service_spec.rb` |
-
-**Два потоки:**
-1. `verify_wallet!(wallet)` — перевірка KYC через Hadron Identity Platform → `wallet.hadron_kyc_status`
-2. `register_asset!(naas_contract)` — реєстрація лісової ділянки як Real World Asset (RWA) → `naas_contract.hadron_asset_id`
-
-> **Режими роботи:** `WEB3_STRICT_MODE=true` → raises `ComplianceError` при відсутності credentials (Production). Без strict mode — simulation fallback для dev/test.
 
 #### 7. Solana (Micro-Rewards)
 
@@ -361,10 +316,9 @@ Solana `Solana::MintingService` використовує `sendTransaction` з Ed
 | Крок конвеєра | Мережа / протокол | Роль тут | Дім кроку |
 |---|---|---|---|
 | Збір і обчислення на краю | — (LoRa · STM32 · mruby) | поза ланцюгами: сенсор, Lorenz, пакування | [`05_02`](05_02_Proof_of_Growth_Pipeline) Фази 1–3 |
-| Паспорт вузла | **peaq** | машинна ідентичність дерева (DID) | [`05_02`](05_02_Proof_of_Growth_Pipeline) Крок A |
 | Крипто-доказ | **IoTeX** W3bstream | ZK-верифікація телеметрії (activation-gated) | [`05_02`](05_02_Proof_of_Growth_Pipeline) Крок B |
 | Oracle-маркування | **Chainlink** ⚪ demoted | latent-шлях; DON unwired [ARCH.53] | [`05_02`](05_02_Proof_of_Growth_Pipeline) Крок C |
-| Аудит особи | Polygon **Hadron** ⚫ | KYC-гейт бенефіціара — ⛔ вендора не існує [ARCH.118], статус не виходить із `pending` (картка №6 §1) | [`05_02 §Крок E`](05_02_Proof_of_Growth_Pipeline) |
+| Аудит особи | — | KYC-гейт бенефіціара читає `hadron_kyc_status`; рантайм-писача після зрізу W5 немає (⚖️ «П4 — W5», [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)) — гейт іде з W1 | [`05_02 §Крок E`](05_02_Proof_of_Growth_Pipeline) |
 | Емісія | **Polygon** | mint SCC — два шляхи, гарди РІЗНІ | [`05_02 §DOC.7`](05_02_Proof_of_Growth_Pipeline) |
 | Паралельні рейки (post-mint) | **Solana** · **Celo** · **The Graph** · **Filecoin** | мікро-винагорода · community-винагорода · індексація · CID-архів | [`05_02`](05_02_Proof_of_Growth_Pipeline) Крок F |
 | Фіналізація | **Ethereum L1** | щотижневий state-root якір | [`05_04`](05_04_Ethereum_L1_State_Anchor) |
@@ -407,10 +361,8 @@ leaf0 = Digest::SHA256.hexdigest("#{active_tree_count}|#{chain_hash}|#{timestamp
 | Ключ (vault-імʼя) | Сервіс |
 |------------|--------|
 | `filecoin_api_key` | Filecoin/Pinata |
-| `peaq_node_url`, `peaq_signing_key` | peaq |
 | `iotex_w3bstream_url`, `iotex_api_key` | IoTeX |
 | `the_graph_api_url` | The Graph |
-| `hadron_api_key` | ⚫ **Polygon Hadron — адресата НЕ ІСНУЄ**, не провіжнити ([`06_04 §3`](06_04_Secrets_Checklist) · [`00_07`](00_07_Action_Plan_Tracker) `BIZ.20`) |
 
 ### Environment Variables
 
@@ -448,11 +400,9 @@ leaf0 = Digest::SHA256.hexdigest("#{active_tree_count}|#{chain_hash}|#{timestamp
 | # | Мережа | Воркер(и) | Картка |
 |---|--------|-----------|--------|
 | 1 | Filecoin | `FilecoinArchiveWorker` + ре-арм `FilecoinReconcileWorker` | §1 Рівень 1 |
-| 2 | peaq | `PeaqRegistrationWorker` + ре-арм `PeaqBackfillWorker` | §1 Рівень 2 |
 | 3 | IoTeX | `IotexVerificationWorker` + ре-арм `IotexBackfillWorker` | §1 Рівень 2 |
 | 4 | The Graph | — (синхронне читання з контролерів, воркера немає) | §1 Рівень 2 |
 | 5 | Polygon | `MintCarbonCoinWorker` · `BurnCarbonTokensWorker` · `MintBatchCollectorWorker` | §1 Рівень 3 |
-| 6 | Hadron ⚫ | `HadronKycVerificationWorker` (enqueue гейтований `verification_reachable?` [ARCH.119]) + ре-арм `HadronKycReverifyWorker` (ре-арм гейтований, замір глибини — НІ); `HadronAssetRegistrationWorker` — воркер-сирота (нуль enqueue, [BIZ.11]), тому свідомо НЕ гейтований: гейт на мертвому коді нічого не стереже | §1 Рівень 3 |
 | 7 | Solana | `SolanaMicroRewardWorker` · `SolanaBatchPayoutWorker` [E.61] | §1 Рівень 3 |
 | 8 | Celo | `CeloRewardWorker` + ре-арм `CeloRewardReconcileWorker` | §1 Рівень 3 |
 | 9 | Chainlink ⚪ | `ChainlinkDispatchWorker` (demoted [ARCH.53]) | §1 Рівень 4 |
