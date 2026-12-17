@@ -113,7 +113,7 @@ Ethereum L1 State Anchor — це **фінальна печатка** всьог
 class EthereumAnchorWorker
   include ApplicationWeb3Worker
 
-  sidekiq_options queue: "web3_low", retry: 5, unique_for: 7.days
+  sidekiq_options queue: "web3_low", retry: 5
 
   # [S6.6] Maximum gap between anchors before alerting (8 days = 1 week + 1 day buffer).
   MISSED_ANCHOR_THRESHOLD = 8.days
@@ -136,8 +136,8 @@ end
 | **Queue** | `web3_low` | Єдина web3-черга після W1 — некритичні, але важливі L1 операції |
 | **Priority** | strict-порядок — дім `config/sidekiq.yml`; реєстр — [`04_02 §11`](04_02_Business_Logic_and_Services) | Дренажиться після всіх вищих черг: strict — послідовно згори вниз, не зважено |
 | **Retry** | 5 | Дефолтний backoff Sidekiq (`count**4 + 15` + джитер): сумарна пауза між 5 повторами ≈ 7–10 хв, далі — Dead Queue (§5) |
-| **unique_for** | 7.days | На OSS Sidekiq — no-op: без Enterprise не діє (воркер сам це каже); послідовне подвійне якорення стереже guard сервісу (S6.7, нижче), паралельне — лок прогону сервісу (§Double-Anchoring Guard) |
-| **Mixin** | `ApplicationWeb3Worker` | уніфіковане error handling; RPC-лімітер — шим до ліцензії Enterprise (DOC-R.10), лічильник помилок RPC знято (⚖️ 2026-12-13) |
+| **Дедуплікація** | — | Черга не дедуплікує (⚖️ 2026-12-17, [`04_02 §11`](04_02_Business_Logic_and_Services) DOC-R.10): послідовне подвійне якорення стереже guard сервісу (S6.7, нижче), паралельне — лок прогону сервісу (§Double-Anchoring Guard) |
+| **Mixin** | `ApplicationWeb3Worker` | уніфіковане error handling; RPC-лімітера немає (⚖️ 2026-12-17 — Enterprise не купуємо, [`04_02 §11`](04_02_Business_Logic_and_Services) DOC-R.10), лічильник помилок RPC знято (⚖️ 2026-12-13) |
 
 **Захист від пропущених тижнів (S6.6):** `detect_missed_anchor_weeks!` перед кожним anchoring перевіряє gap з останнім успішним anchor. Якщо > 8 днів → warning + Prometheus `silkennet_anchor_missed_weeks_total`. Retroactive backfill неможливий (DB state вже змінився), тому поточний state root записується як catch-up.
 
@@ -145,7 +145,7 @@ end
 
 **`ApplicationWeb3Worker` надає:**
 - `with_web3_error_handling(chain, resource)` — обгортка, що логує й перепіднімає помилки RPC (лічильник `RPC_ERRORS_TOTAL` знято ⚖️ founder 2026-12-13 — [`06_03 §2.8`](06_03_Prometheus_Observability))
-- `WEB3_RPC_LIMITER` — Sidekiq Enterprise rate limiter (50 req/s на всі Web3 воркери); без ліцензії Enterprise — шим, що не обмежує (DOC-R.10, [`04_02 §11`](04_02_Business_Logic_and_Services))
+- частоти RPC не обмежує — стеля, а не забута ланка: якір робить десятки RPC на годину (живий поллер — до двох на кожні 180 с), а Sidekiq Enterprise з його лімітером не купуємо (⚖️ 2026-12-17, [`04_02 §11`](04_02_Business_Logic_and_Services) DOC-R.10)
 - Перехоплення: `HTTPX::TimeoutError`, `HTTPX::ConnectionError`, `Net::OpenTimeout`, `Net::ReadTimeout`, `Errno::ECONNREFUSED`, `Errno::ECONNRESET`, `IOError`
 
 ---
@@ -408,7 +408,7 @@ Backstop, коли САМ поллер загинув до вичерпання 
 - `silkennet_ethereum_anchor_sample_timestamp_seconds` (gauge) — свідок свіжості двох глибин вище: обидві в нормі нуль, тож мертвий семплер заморожував би їх на значенні, яке правила читають як здоровʼя. Alert `sn-alert-ethereum-anchor-sample-stale` (P1, 2 год). Механіка штампа — [`06_03 §2.8`](06_03_Prometheus_Observability).
 - **Газ гаманця якоря** знімає той самий семплер: `silkennet_oracle_balance` і `silkennet_oracle_balance_ratio` під парою `ethereum`/`anchor`, алерт `oracle_balance_low` нижче порога й закриття на виміряному одужанні. Поріг семплера й гарда перед відправкою має один дім — `Ethereum::StateAnchorService.min_balance_wei`. Збій читання балансу ґейджів не обнуляє й алерту не закриває — його голос `silkennet_treasury_check_errors_total`; збій порога чи запису алерту під це імʼя не потрапляє — він летить у Sidekiq.
 
-⛔ **Спостережуваність якоря живе в якорі, не в грошовому моніторі** (⚖️ founder 2026-11-28, «П4 — розшивання» — [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)): тижневий якір переживає зріз грошового шляху, тож семплер, його штамп і правило не залежать від `Treasury::MonitorService`. Спільне з грошовим шляхом, яке якір тримає й зріз не зносить: зі спільної бази Web3-воркерів — `RPC_TRANSIENT_ERRORS`, `with_web3_error_handling`, `within_rpc_limit` разом із тим, на що вони спираються в `ApplicationWeb3Worker`, і `Mrv::WINDOW_GRACE`; з газу — ґейджі `silkennet_oracle_balance` · `silkennet_oracle_balance_ratio`, лічильник `silkennet_treasury_check_errors_total` і правила на них, ключі алерту `oracle_balance_low` · `oracle_balance_recovered`, параметр `oracle_min_balance_eth`, черга `web3_low`. ⚠️ Перелік — те, що знайдено, не доведена повнота; і окремо — операторський зонд `rake treasury:balances`: він перебирає `Treasury::MonitorService::WALLETS` і домішує гаманець якоря, тож зріз монітора мусить лишити зонд із самим гаманцем якоря.
+⛔ **Спостережуваність якоря живе в якорі, не в грошовому моніторі** (⚖️ founder 2026-11-28, «П4 — розшивання» — [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)): тижневий якір переживає зріз грошового шляху, тож семплер, його штамп і правило не залежать від `Treasury::MonitorService`. Спільне з грошовим шляхом, яке якір тримає й зріз не зносить: зі спільної бази Web3-воркерів — `RPC_TRANSIENT_ERRORS`, `with_web3_error_handling`, `within_rpc_limit` [⊕ 2026-12-17: знято разом із відмовою від Enterprise, ARCH.59] разом із тим, на що вони спираються в `ApplicationWeb3Worker`, і `Mrv::WINDOW_GRACE`; з газу — ґейджі `silkennet_oracle_balance` · `silkennet_oracle_balance_ratio`, лічильник `silkennet_treasury_check_errors_total` і правила на них, ключі алерту `oracle_balance_low` · `oracle_balance_recovered`, параметр `oracle_min_balance_eth`, черга `web3_low`. ⚠️ Перелік — те, що знайдено, не доведена повнота; і окремо — операторський зонд `rake treasury:balances`: він перебирає `Treasury::MonitorService::WALLETS` і домішує гаманець якоря, тож зріз монітора мусить лишити зонд із самим гаманцем якоря.
 
 ⊕ **2026-12-04 — що якір тримає поза своїми файлами після W1** (машинне з преамбули «П4 — W1», [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell); вимір — розвідка коду W1, текст присуду вище не переписано). Зріз W1 зносить грошовий шлях, з яким якір ділив ці класи, тож вони лишаються в дереві заради якоря:
 
