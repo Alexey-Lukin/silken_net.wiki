@@ -300,15 +300,7 @@
 
 > ⚫ `DailyHealthRouter` і `ContractHealthCheckService` (щодобовий суд кластерів під договором NaaS, повістка «блекаут кластера») — знято зрізом W2 (2026-12-03) · тіло — тег `pre-w2-cut-2026-12-03`; ⚖️ founder 2026-12-03, Q2-(А): три випадки, які ловила лише кластерна повістка, ведуть ноги [`00_07`](00_07_Action_Plan_Tracker) SILENCE-1 і S2.4.
 
-### `ContractTerminationService`
-
-| | |
-|---|---|
-| **Файл** | `app/services/contract_termination_service.rb` |
-| **Вхід** | `naas_contract` (NaasContract) |
-| **Що робить** | Дострокове розірвання контракту за **Опцією 1 MSA** ([`msa_skeleton §B.6.3`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/legal/msa_skeleton.md)): валідація `status_active?` та `min_days_before_exit`, cancel; форфейтури немає (знято зрізом W2, ⚖️ founder 2026-12-03, Q1-(А)). Розрахунку refund/fee НЕМАЄ — методи зняті [BIZ.22, ⚖️ 2026-08-30], redemption-механіка суперечила підписуваному документу (F5/F6). |
-| **Зовнішні виклики** | — (лише `update!` статусу; аудит-слід переходу — хук моделі [ARCH.57]) |
-| **Вихід** | `true`. |
+> ⚫ `ContractTerminationService` (дострокове розірвання за Опцією 1 MSA) — знято разом із договором NaaS 2026-12-21 (⚖️ founder 2026-12-20, [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell) ⊕ «П4 — договір NaaS», Р1; [`00_07`](00_07_Action_Plan_Tracker) ARCH.123) · тіло — тег `pre-naas-cut-2026-12-21`. Опція 1 як умова договору лишається в [`msa_skeleton §B.6.3`](https://github.com/Alexey-Lukin/silken_net/blob/main/docs/protocols/legal/msa_skeleton.md) — юр-чернетка, не код.
 
 ---
 
@@ -451,10 +443,10 @@
 |---|---|
 | **Файл** | `app/services/security/web3_network_guard.rb` |
 | **Вхід** | `env` (Hash-подібний, типово `ENV`; інжектиться в тестах) |
-| **Що робить** | Чистий content-judge небезпечної Web3-конфігурації (дзеркалить `WeakKeyDetector`); після зрізу W1 судить тижневий L1-якір. **A1 (chain identity)** — сканує `ALCHEMY_ETHEREUM_RPC_URL` на testnet-маркери (`sepolia`/`goerli`/`holesky`/`amoy`…, alnum-boundary-anchored проти хибних збігів у API-ключі); chain-id константи в коді немає, а live `eth_chainId` на boot свідомо НЕ робиться (boot почав би залежати від доступності RPC). 🔑 Який бік «неправильний» — оголошує САМ СЛОТ через `WEB3_CHAIN_ENV` ∈ `mainnet`/`testnet` (відсутнє → `mainnet`); обидва напрямки відмовляють у буті — ствердження, не bypass. **A2 (oracle keys)** — формат присутнього ключа якоря (`ETHEREUM_ANCHOR_PRIVATE_KEY`, 32-байт hex) + RETIRED-тріпвайр: `ORACLE_PRIVATE_KEY` (INF.22), ключ і KMS-двійник слешера (W2) і мінтера (W1) — значення під будь-яким із цих імен відмовляє в буті, бо ключ тримає роль на тестнетному SCC до відкликання (кінець кампанії). Вимоги «процес-підписант мусить тримати ключ» більше немає: ключ якоря — RUNTIME, його читає власний воркер. **A3 (silent address)** — presence + формат + EIP-55 `ETHEREUM_ANCHOR_CONTRACT` (його web-досяжний сайт — `Mrv::LineageReportService` через rake), scoped per-variable по трьох класах процесу (job · web · coap: клас, що змінної не читає, її не судить — INF.27 Q3). ⊕ [W1] Polygon RPC і його фолбеки, ключ мінтера як boot-critical, адреси DAO-казначейства й SCC і правило silent-RPC (A5 `[rpc]`) знято разом із мінтом · тіло — тег `pre-w1-cut-2026-12-04`. |
+| **Що робить** | Чистий content-judge небезпечної Web3-конфігурації (дзеркалить `WeakKeyDetector`); після зрізу W1 судить тижневий L1-якір. **A1 (chain identity)** — сканує `ALCHEMY_ETHEREUM_RPC_URL` на testnet-маркери (`sepolia`/`goerli`/`holesky`/`amoy`…, alnum-boundary-anchored проти хибних збігів у API-ключі); chain-id константи в коді немає, а live `eth_chainId` на boot свідомо НЕ робиться (boot почав би залежати від доступності RPC). 🔑 Який бік «неправильний» — оголошує САМ СЛОТ через `WEB3_CHAIN_ENV` ∈ `mainnet`/`testnet` (відсутнє → `mainnet`); обидва напрямки відмовляють у буті — ствердження, не bypass. **A2 (oracle keys)** — формат присутнього ключа якоря (`ETHEREUM_ANCHOR_PRIVATE_KEY`, 32-байт hex) + RETIRED-тріпвайр: `ORACLE_PRIVATE_KEY` (INF.22), ключ і KMS-двійник слешера (W2) і мінтера (W1) — значення під будь-яким із цих імен відмовляє в буті, бо ключ тримає роль на тестнетному SCC до відкликання (кінець кампанії) [⊕ 2026-12-21: складання не планується — ⚖️ «П4 — договір NaaS» Р3, [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)]. Вимоги «процес-підписант мусить тримати ключ» більше немає: ключ якоря — RUNTIME, його читає власний воркер. **A3 (silent address)** — presence + формат + EIP-55 `ETHEREUM_ANCHOR_CONTRACT` (його web-досяжний сайт — `Mrv::LineageReportService` через rake), scoped per-variable по трьох класах процесу (job · web · coap: клас, що змінної не читає, її не судить — INF.27 Q3). ⊕ [W1] Polygon RPC і його фолбеки, ключ мінтера як boot-critical, адреси DAO-казначейства й SCC і правило silent-RPC (A5 `[rpc]`) знято разом із мінтом · тіло — тег `pre-w1-cut-2026-12-04`. |
 | **Зовнішні виклики** | — (in-memory, без мережі за дизайном). |
 | **Публічні методи** | `.violations(env = ENV, signer_process: true, web_process: true) → Array<String>` (порожній = безпечно) = сума трьох per-вісь методів: `chain_violations` `[chain]` (A1) · `oracle_violations` `[oracle-key]` (A2) · `address_violations` `[address]` (A3); + `.chain_env(env)` — One-Home осі ланцюга (її читає й `Web3::Explorer`). Обидва kwarg-и за замовчуванням на СУВОРОМУ боці. |
-| **Тест coverage** | `spec/services/security/web3_network_guard_spec.rb` — Sepolia-RPC на mainnet-слоті, alnum-boundary false-positive, вісь `WEB3_CHAIN_ENV` в обидва боки (+ нерозпізнане значення), RETIRED-імена (спільний фолбек · слешер W2 · мінтер W1, тексти «until revoked (end of campaign)»), формат ключа якоря (`0x`, порожній), адреса якоря (відсутня · плейсхолдер · EIP-55 · no-echo), **process-scoping трьома класами** (coap · web · job) і суворий дефолт `web_process`. Живі маніфести по класах процесу — `spec/deploy/web3_env_loudness_spec.rb`. |
+| **Тест coverage** | `spec/services/security/web3_network_guard_spec.rb` — Sepolia-RPC на mainnet-слоті, alnum-boundary false-positive, вісь `WEB3_CHAIN_ENV` в обидва боки (+ нерозпізнане значення), RETIRED-імена (спільний фолбек · слешер W2 · мінтер W1, тексти «the roles stand; no revocation is planned» — ⊕ 2026-12-21, Р3), формат ключа якоря (`0x`, порожній), адреса якоря (відсутня · плейсхолдер · EIP-55 · no-echo), **process-scoping трьома класами** (coap · web · job) і суворий дефолт `web_process`. Живі маніфести по класах процесу — `spec/deploy/web3_env_loudness_spec.rb`. |
 | **Інвокери** | `config/initializers/web3_network_guard.rb` (boot-time guard, див. нижче) |
 | **Cross-ref** | [`05_04 §10`](05_04_Ethereum_L1_State_Anchor) (RPC/ENV-конфіг якоря), [`06_04`](06_04_Secrets_Checklist) (ORACLE-ключі), [`00_07` — E.47](00_07_Action_Plan_Tracker). Розширив runtime E.47 Solana-guard на boot-time + EVM (Solana-половину знято зрізом W5). |
 
@@ -825,17 +817,9 @@ Internal-admin сервіси конвеєра прошивки/провіжин
 | **Тригер** | Sidekiq cron: щодня 01:00 UTC |
 | **Вхід** | `date_string` (String ISO8601, опціонально — default вчора UTC) |
 | **Сервіси** | `InsightGeneratorOrchestratorWorker.perform_async(target_date.to_s)` |
-| **Side Effects** | → `InsightGeneratorOrchestratorWorker` (чанки; кожен чанк після своїх інсайтів перераховує здоровʼя своїх кластерів — картка `GenerateClusterInsightWorker`); cron 02:00 UTC (`ClusterHealthCheckWorker`) — запасний. При відсутності телеметрії: `EwsAlert` GLOBAL_BLACKOUT для кожного активного кластера — **тільки в будні дні** (`target_date.on_weekday?`); вихідні мовчки ігноруються. |
+| **Side Effects** | → `InsightGeneratorOrchestratorWorker` (чанки; кожен чанк після своїх інсайтів перераховує здоровʼя своїх кластерів — картка `GenerateClusterInsightWorker`); cron 02:00 UTC (`ClusterHealthCheckWorker`) — запасний. При відсутності телеметрії — лише WARN-лог; повістку `global_blackout` знято (⚖️ «П4 — договір NaaS» Р2, [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)): машинного резолвера в неї не було, тож вона глушила тишу дерев кластера, доки її не закриє людина. |
 
-> **[S6.8] Weekend Telemetry Blackout — обґрунтування поведінки:**
->
-> Система НЕ генерує GLOBAL_BLACKOUT алерти на вихідних (`Saturday`/`Sunday`). Це by design:
-> 1. **Сезонні паттерни EBFC:** Узимку потужність комірки падає (холод, менше глюкози в соку), delta_t збільшується, і Soldier може не мати достатньо енергії для TX кожну годину. У вихідні дні зниження телеметрії — очікувана поведінка.
-> 2. **False positive reduction:** Оператори (foresters) не на зміні у вихідні — масові false alarm алерти створюють "alert fatigue" і знижують довіру до EWS системи.
-> 3. **Телеметрія НЕ втрачається:** Пакети від Soldiers/Queens продовжують надходити і обробляються через `UnpackTelemetryWorker` як зазвичай. Лише BLACKOUT-алерт (відсутність даних за весь день) не генерується.
-> 4. **Агрегація продовжується:** Якщо дані ІСНУЮТЬ у вихідні — `InsightGeneratorOrchestratorWorker` запускається нормально. Пропускаються лише blackout-алерти.
->
-> Код: `app/workers/daily_aggregation_worker.rb` — `if target_date.on_weekday?`
+> ⚫ **[S6.8] Будня межа повістки блекауту — без предмета:** повістку `global_blackout` знято (⚖️ «П4 — договір NaaS» Р2, [`01_03 §4`](01_03_EBFC_Enzymatic_Bio_Fuel_Cell)); тіло — тег `pre-naas-cut-2026-12-21`.
 
 #### `InsightGeneratorOrchestratorWorker`
 
