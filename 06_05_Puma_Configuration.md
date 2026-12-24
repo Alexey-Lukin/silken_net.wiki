@@ -130,7 +130,7 @@ end
 
 ### 7. `rack.response_finished` — відкладений запис кешу після flush (Puma 7.0+)
 
-Протокол `Idempotency-Key` має один дім — concern `IdempotentRequest` (`app/controllers/concerns/idempotent_request.rb`); його підключають `actuators#execute` і `maintenance_records#create`, і новий майданчик теж підключає concern, а не копіює лямбду. Запис відповіді в Solid Cache (PostgreSQL, 24 год) стоїть у `rack.response_finished` callback (Puma 7.0+):
+Протокол `Idempotency-Key` має один дім — concern `IdempotentRequest` (`app/controllers/concerns/idempotent_request.rb`); його підключають `actuators#execute` і `maintenance_records#create`, і новий майданчик теж підключає concern, а не копіює лямбду. Відповідь у Solid Cache (PostgreSQL, 24 год) кладе лише перший, у `rack.response_finished` callback (Puma 7.0+); другий памʼятає ключ у самому рядку запису, бо кеш дізнається про нього вже після відповіді ([`04_03 §5.11`](04_03_REST_API_v1_Reference)):
 
 ```ruby
 env["rack.response_finished"] << ->(_env, _status, _headers, _error) {
@@ -203,7 +203,7 @@ kamal app exec -i "grep -i ':0BB8 ' /proc/net/tcp6"   # 0x0BB8 = 3000; zero-depe
 | `GET /up` | процес живий (Rails `rails/health#show`, без залежностей) | 200 | **liveness** — рестарт-сигнал оркестратора (Kamal proxy / k8s) |
 | `GET /ready` | DB (primary) + Sidekiq Redis + Kredis (одноразові коди QATT і M2M) round-trip (`ReadinessController`) — два різні КЛІЄНТИ, одна база | 200 `ready` / 503 `not_ready` | **readiness** — оркестратор гейтить трафік, поки залежність недоступна (обидва клієнти Redis мають відповісти) |
 
-Обидва неавтентифіковані й виключені (production.rb) з `force_ssl`-redirect + host-authorization + Rack::Attack throttle — внутрішні HTTP/IP-проби працюють, часті проби не ловлять 429. Canopy вже гейтить cutover на `/ready` (`config/deploy.canopy.yml`); production стоїть на дефолтному `/up`, і фліп на `/ready` — лише після першого деплою, що дав `/ready→200`: раніше холодний старт віддає 503 і Kamal відкочує деплой ([`06_01 §DEPLOY-DAY`](06_01_Deployment_Kamal_Terraform) Фаза 5). Багатий human-dashboard лишається admin-only `Api::V1::SystemHealthController` (CoAP / Sidekiq / DB; [`04_03 §4`](04_03_REST_API_v1_Reference)).
+Обидва неавтентифіковані й виключені (production.rb) з `force_ssl`-redirect + host-authorization, тож внутрішні HTTP/IP-проби працюють. 429 вони не ловлять, бо приходять із приватної адреси (safelist Rack::Attack); чужого на `/ready` ліміт спиняє, як і всюди, — кожен запит там ходить у базу й двічі в Redis. Canopy вже гейтить cutover на `/ready` (`config/deploy.canopy.yml`); production стоїть на дефолтному `/up`, і фліп на `/ready` — лише після першого деплою, що дав `/ready→200`: раніше холодний старт віддає 503 і Kamal відкочує деплой ([`06_01 §DEPLOY-DAY`](06_01_Deployment_Kamal_Terraform) Фаза 5). Багатий human-dashboard лишається admin-only `Api::V1::SystemHealthController` (CoAP / Sidekiq / DB; [`04_03 §4`](04_03_REST_API_v1_Reference)).
 
 ---
 
