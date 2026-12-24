@@ -10,7 +10,7 @@
 
 - **Поточний TRL:** TRL 8 — рушій (Phlex + `@theme`-токени + `tokens()`) production-grade; токен-міграцію **вичерпано 2026-08-20**, `gaia:lint_tokens` **enforced у CI**, і його периметр = все дерево вʼю (дім переліку — `default_scopes` у `lib/tasks/gaia_lint.rake`, не тут: рядок-дзеркало старів би при кожній новій піддиректорії). ⛔ **Доменні компоненти винятку НЕ мають** (§3.5): сира поверхня чи сирий текст на доменній сторінці = **дефект теми**, не естетика.
 - **Стек:** Rails 8.1 · Phlex · Tailwind CSS 4 · TailwindMerge · Stimulus · Turbo 8
-- **Відкрите:** production verification (UI на живому деплої) — [`06_01 §DEPLOY-DAY`](06_01_Deployment_Kamal_Terraform); UI-беклог (токен-міграція / a11y / i18n) → [`00_07`](00_07_Action_Plan_Tracker) UI.1/UI.2/UI.3, I18N.1.
+- **Відкрите:** production verification (UI на живому деплої) — [`06_01 §DEPLOY-DAY`](06_01_Deployment_Kamal_Terraform); PWA-слайс і форма мобільного клієнта → [`00_07`](00_07_Action_Plan_Tracker) UI.18, ARCH.108 (кампанії токенів, a11y та i18n закрито: UI.1, UI.3, I18N.1).
 
 ---
 
@@ -22,7 +22,7 @@
 | [`04_02` — Business Logic and Services](04_02_Business_Logic_and_Services) | Бізнес-логіка (сервіси) |
 | [`04_03` — REST API v1 Reference](04_03_REST_API_v1_Reference) | REST API (Turbo Frame ендпоінти) |
 | [`03_01` — Firmware Lifecycle and DMA](03_01_Firmware_Lifecycle_and_DMA) | Прошивка (OTA progress streams) |
-| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | Open backlog (UI.1/UI.2/UI.3, I18N.1) |
+| [`00_07` — Action Plan Tracker](00_07_Action_Plan_Tracker) | Відкриті роботи (UI.18, ARCH.108) |
 
 ## 📑 Зміст
 
@@ -68,7 +68,7 @@ SilkenNet використовує підхід **Ruby-first, utility-CSS**: в�
 - 🔴 **І він ламав ВІДТВОРЮВАНІСТЬ — критерій місії, не зручність** ([`00_01 §1.1`](00_01_Vision_Mission_and_Roadmap)). Клієнтський theme-стан робить рендер недетермінованим: скріншот, який аудитор чи рецензент зробить зі сторінки, залежить від його `localStorage`. Для D-MRV-платформи, чиє призначення — свідчити відтворювано, це не косметика.
 - ✅ **Дві палітри ЛИШАЮТЬСЯ, і причина не естетична — вимірювальна.** Друга тема є **mutation-тестом дизайн-системи**: будь-який хардкод ламається видимо хоча б в одній із них. Це не теорія — саме контраст-робота над дуальністю знайшла фантомний `--gaia-primary-text` (токен не існував → **1.98:1 на кнопках у ТЕМНІЙ**, єдиній, якою користуються) і клас «відсутнє перевизначення» (`--gaia-label` протікав із `:root`). При одній темі обидва дефекти лишились би невидимими назавжди.
 - ✅ **Ergonomічна підстава для другої палітри — ambient, якого сервер не бачить.** Прилади темні тому, що диспетчерські темні, а не тому, що темне краще: у фотопічних умовах підтверджена перевага **позитивної** полярності, і вона найбільша саме на дрібних кеглях — а наша шкала це `micro`/`mini`/`tiny` (8–10px, §4). Інженер уночі й аудитор удень у скляному офісі — різна фізика зіниці. ОС знає про це більше за нас (авто-яскравість, датчик, нічний режим), тому рішення віддається їй.
-- **Ціна названа чесно:** людина, чия ОС стоїть у світлому режимі, отримує світлу тему — і доти, доки триває міграція UI.1, вона побачить її незавершеною. Це свідомо прийнято: обіцянка «ми даємо тобі вибір» замінена на «ми поважаємо вибір, який ти вже зробив».
+- **Ціна названа чесно:** людина, чия ОС стоїть у світлому режимі, отримує світлу тему — і доти, доки триває міграція UI.1, вона побачить її незавершеною. Це свідомо прийнято: обіцянка «ми даємо тобі вибір» замінена на «ми поважаємо вибір, який ти вже зробив». ⊕ 2026-12-24: міграцію завершено 2026-08-20, пункт закрито 08-21 ([`00_07`](00_07_Action_Plan_Tracker) UI.1): 40 сторінок × 2 теми × 2 вʼюпорти — нуль провальних пар контрасту AA; візуальний смак світлої теми лишається за власником.
 - 🔴 **Що НЕ змінюється, і це половина присуду: токен-шар лишається ОБОВ'ЯЗКОВИМ.** «Тем менше» ≠ «токени зайві»: `status-*` мапують стани на **ролі**, `#10b981` уже стоїть літералом у ~24 місцях (ребренд без токенів = обхід 55+ файлів), вимірювач контрасту адресує **пари токенів**, `gaia-primary`/`gaia-primary-text` — контракт 7.04:1, а 4-tier глибина — граматика. **Легалізація сирої палітри є єдиною справді незворотною дією в цій темі** — усе інше git повертає за годину.
 - ⚠️ **Режим власної відмови — «невидима друга палітра»:** тему, на яку ніхто не дивиться щодня, ніхто й не помічає, коли вона гниє. Сторож проти цього — не дисципліна, а прилад: браузерний контраст-пін ходить **обома** темами (`spec/features/contrast_root_tokens_spec.rb`), і його вартість — єдина причина, чому дуальність лишається дешевою.
 
@@ -78,7 +78,7 @@ SilkenNet використовує підхід **Ruby-first, utility-CSS**: в�
 
 - 🔴 **`screen and` в обох половинах — несуче, не косметика.** Дефолт Tailwind v4 — медіа-запит БЕЗ `screen`, тож варіант без нього дав би темні `dark:`-утиліти на світлому друкованому аркуші: та сама «дві шафи», лише в print-контексті, і невидима для будь-якого екранного піна. Носій — `spec/features/theme_shaft_spec.rb`, приклад про `screen and`; він судить ДЖЕРЕЛО, бо `app/assets/builds/` у `.gitignore` (гейт по ньому був би зелений на порожній множині).
 - 🔴 **Браузером цю половину довести НЕ можна, і це виміряно:** `Emulation.setEmulatedMedia` з `media: "print"` оновлює `matchMedia` (складений запит чесно стає `false`), але обчислені стилі вже відрендереної сторінки Chrome не перераховує — фон лишається темним при запиті, який більше не матчиться. Браузерний приклад тут міряв би момент рестайлу в рушії, а не наш CSS, і був би червоним на правильному коді.
-- ⚠️ **Зникнення FOUC-скрипта закрило суміжну міну:** він рендерився інлайном **без nonce**, тоді як `content_security_policy.rb` оголошує `script_src :self` і nonce-генератор. Під `CSP_ENFORCE=true` (плановий операторський тумблер — [`06_04 §1`](06_04_Secrets_Checklist)) скрипт було б заблоковано, клас не поставився б, і **весь флот отримав би світлу тему**, яку §3 описує як ще не мігровану. Тепер тема не залежить від виконання JS у принципі.
+- ⚠️ **Зникнення FOUC-скрипта закрило суміжну міну:** він рендерився інлайном **без nonce**, тоді як `content_security_policy.rb` оголошує `script_src :self` і nonce-генератор. Під `CSP_ENFORCE=true` (плановий операторський тумблер — [`06_04 §2.1`](06_04_Secrets_Checklist)) скрипт було б заблоковано, клас не поставився б, і **весь флот отримав би світлу тему**, яку §3 описує як ще не мігровану. Тепер тема не залежить від виконання JS у принципі.
 
 ### Ієрархія Компонентів
 
@@ -88,18 +88,18 @@ ApplicationComponent (Phlex::HTML)
 │            ButtonTo, AssetPath, FormAuthenticityToken
 │   Визначає: tokens(), TailwindMerge::Merger, CUSTOM_TEXT_SCALE
 │
-├── app/views/layouts/          # Layout-обгортки (include Phlex::Rails::Layout)
+├── app/views/layouts/          # Layout-обгортки (include Phlex::Rails::Layout::Helpers)
 │   ├── DashboardLayout         ← Основний layout (sidebar + top bar + breadcrumbs)
 │   │                             Приймає content: параметр з domain component
 │   └── AuthLayout              ← Легкий layout для login/password (без sidebar)
 │
 ├── app/views/shared/           # Reusable примітиви (рівень фреймворку)
 │   ├── ui/                     # Домен-агностичні елементи — ТІЛЬКИ токени, сирий Tailwind заборонено (§3.5)
-│   ├── iot/                    # Hardware-специфічні відображення (значення сенсора)
-│   └── web3/                   # Blockchain-специфічні відображення (адреса, tx)
+│   ├── iot/                    # Hardware-специфічні відображення — порожньо, каталогу в дереві немає (§6.2)
+│   └── web3/                   # Blockchain-специфічні відображення (адреса)
 │
-└── app/views/components/       # Доменні компоненти рівня сторінки — сирий Tailwind = дефект теми (§3.5,
-                                #   дозвіл скасовано 08-07); поза периметром ГЕЙТА, не поза правилом
+└── app/views/components/       # Доменні компоненти рівня сторінки — сирий Tailwind = дефект теми (§3.5),
+                                #   його судить дефолтний прогін `gaia:lint_tokens`
     ├── navigation/             # Sidebar: меню, фільтроване роллю актора [UI.5]
     ├── dashboard/              # Головна, Leaflet-мапа, стрічка подій
     ├── trees/                  # Картка дерева, хроніка
@@ -159,8 +159,8 @@ HTTP Request (Auth pages — login, forgot/reset password, no-organization quara
 
 | Layout | Файл | Включає | Призначення |
 |---|---|---|---|
-| `DashboardLayout` | `app/views/layouts/dashboard_layout.rb` | `Phlex::Rails::Layout` | Основний layout з sidebar, top bar, breadcrumbs, **flash-регіонами** (↓). Топ-бар несе **індикатор робочого контексту** (`acting_organization:`, super_admin-only) — і це не оздоба: перемикач ставить і `success`-flash [SEC.25 Ф3], але індикатор лишається несучим тому, що показує стан **постійно**, тоді як повідомлення живе один запит [UI.6]. Станів свідомо два («обрано X» / «не обрано»): дім формули розходження (`Current#switched_context?`) **амбієнтний**, а `Current` як джерело даних у в'ю заборонений його ж шапкою; третій стан має сенс лише для super_admin із домашньою організацією й додається одним рядком, коли такий зʼявиться. ⚠️ Назва організації інтерпольована в `aria-label` — інакше він замінив би доступне імʼя цілком і SR-користувач чув би «змінити організацію», ніколи — яку саме ([UI.3] у сайдбарі) |
-| `AuthLayout` | `app/views/layouts/auth_layout.rb` | `Phlex::Rails::Layout` | Легкий layout для login/password сторінок; несе ті самі **flash-регіони** (↓) |
+| `DashboardLayout` | `app/views/layouts/dashboard_layout.rb` | `Phlex::Rails::Layout::Helpers` | Основний layout з sidebar, top bar, breadcrumbs, **flash-регіонами** (↓). Топ-бар несе **індикатор робочого контексту** (`acting_organization:`, super_admin-only) — і це не оздоба: перемикач ставить і `success`-flash [SEC.25 Ф3], але індикатор лишається несучим тому, що показує стан **постійно**, тоді як повідомлення живе один запит [UI.6]. Станів свідомо два («обрано X» / «не обрано»): дім формули розходження (`Current#switched_context?`) **амбієнтний**, а `Current` як джерело даних у в'ю заборонений його ж шапкою; третій стан має сенс лише для super_admin із домашньою організацією й додається одним рядком, коли такий зʼявиться. ⚠️ Назва організації інтерпольована в `aria-label` — інакше він замінив би доступне імʼя цілком і SR-користувач чув би «змінити організацію», ніколи — яку саме ([UI.3] у сайдбарі) |
+| `AuthLayout` | `app/views/layouts/auth_layout.rb` | `Phlex::Rails::Layout::Helpers` | Легкий layout для login/password сторінок; несе ті самі **flash-регіони** (↓) |
 
 #### Flash-поверхня [SEC.25]
 
@@ -183,8 +183,12 @@ HTTP Request (Auth pages — login, forgot/reset password, no-organization quara
 
 ⚠️ **Морф і flash:** вузол, якого немає у свіжій відповіді, Idiomorph видаляє — але Turbo **перехоплює** це, підставляючи власний колбек (`beforeNodeRemoved = node => this.beforeNodeMorphed(node)` → cancelable `turbo:before-morph-element`, гард `instanceof Element`). Тобто утримати повідомлення через морф **можливо**, і для наших регіонів навіть простіше: вони рендеряться завжди, тож при морфі мають пару й подія приходить штатним шляхом. ⛔ **Але утримувати його ми свідомо НЕ будемо (won't-do 2026-08-01):** редиректів «на ту саму адресу» серед усіх flash-сайтів рівно три, і flash на morph-підписаній сторінці садять два рядки одного контролера. (⚠️ Загальне число сайтів тут навмисно не називається — воно дрейфує з кожною хвилею: Ф3+Ф4 додали чотири нові; несуча величина — саме «три same-location», і вона від них не змінилась.) Гард ще й виробляв би БРЕХЛИВЕ підтвердження при роботі пачкою (утримана плашка першої дії лишалась би за другу) і осідав у кеші снапшотів, тобто «Назад» оголошував би дію десятихвилинної давнини. 🔴 **І дві підстави, видимі лише з коду, а не з дизайну — саме вони роблять «просто додай гард» пасткою.** (а) `beforeNodeRemoved` кличе `beforeNodeMorphed(node)` з ОДНИМ аргументом, тож `detail.newElement` буває `undefined`: предикат, написаний по ньому, кинув би `TypeError`, а виняток у слухачі `defaultPrevented` **не ставить** — вузол зникає все одно, лишаючи по собі самий шум у консолі. (б) Селектор за РОЛЛЮ колізує живо: `Alerts::Row` несе `role="status"` двічі, тож гард заморозив би рівно той канал, який на цій сторінці й визнано правильним. ⚠️ Якщо колись знадобиться — селектор рівно `#flash_assertive, #flash_polite` (не за роллю), предикат по `newElement`, а `data-turbo-temporary` на **ВНУТРІШНЬОМУ** `div`, ніколи на самому регіоні: інакше зникає регіон, і падає a11y-інваріант «обидва присутні завжди». Канал підтвердження на таких сторінках — **СТАН** (як `Alerts::Row` уже робить), не повідомлення.
 
-Обидва layout-компоненти включають `Phlex::Rails::Layout`, який автоматично додає необхідні
+Обидва layout-компоненти включають `Phlex::Rails::Layout::Helpers`, який автоматично додає необхідні
 Rails view helpers: `csp_meta_tag`, `csrf_meta_tags`, `stylesheet_link_tag`, `javascript_importmap_tags`.
+⛔ Не `Phlex::Rails::Layout`: із phlex-rails 3 такий клас рендериться лише як Rails-layout, а наші лейаути —
+компоненти (`render DashboardLayout.new(…)`), тож кожна сторінка впала б із `Phlex::ArgumentError`.
+
+Компілятор шаблонів Phlex 3 вимкнено (`config.phlex.compile`; підстава — коментар у `config/application.rb`).
 
 ---
 
@@ -198,11 +202,13 @@ Rails view helpers: `csp_meta_tag`, `csrf_meta_tags`, `stylesheet_link_tag`, `ja
 >
 > 🔴 **Чому лік стоїть саме тут, а не в гейті:** BigDecimal доїжджає до блоку каналами, які **не мають статичної форми** — параметром компонента (`StatCard(value:)`) і результатом арифметики (`sap_flow` типу `decimal` у Float-акумуляторі: **Float + BigDecimal = BigDecimal**, зараження в один бік). Обидва ці сайти були живими й **обидва знайдені руками, не гейтом**. Тип виразу статично не визначається взагалі, тож єдиний рівень, де дискримінатор існує, — момент виводу.
 >
-> ⚠️ **Що досі треба писати явно:** голий decimal у блоці тепер друкує **сиру точність схеми**, без роздільників і валюти (виміряно на `{ w.balance }` гаманця, знятого зрізом W1: «13013.0»). Форматуй свідомо: грошові величини — своїм домом (`formatted_amount` — блок нижче; балового дому `formatted_points` після зрізу W1 немає), безрозмірні (координати, z_value) — `.to_f`; інтерполяція (`"#{x} SCC"`) та i18n кличуть `to_s`. **`.round(2)` НЕ рятує** — на BigDecimal він повертає BigDecimal. Дата/час — тільки `l(value, format: :short)` чи `.to_fs(:short)`, інакше вузол гучно впаде.
+> ⚠️ **Що досі треба писати явно:** голий decimal у блоці тепер друкує **сиру точність схеми**, без роздільників і валюти (виміряно на `{ w.balance }` гаманця, знятого зрізом W1: «13013.0»). Форматуй свідомо: грошові величини — своїм домом (`formatted_amount` — блок нижче; балового дому `formatted_points` після зрізу W1 немає), безрозмірні (координати, z_value) — `.to_f`; інтерполяція (`"#{x} SCC"`) та i18n кличуть `to_s`. **`.round(2)` НЕ рятує** — на BigDecimal він повертає BigDecimal. Момент — тільки `moment_label` (блок нижче), дата без часу — `strftime`; голий `Time`/`Date` у блоці гучно впаде.
+>
+> 🕒 **[SEC.37] Момент людині друкує ОДИН дім — `SilkenNet::MomentLabel` (у компонентах `moment_label(moment, zone:)`): дата, час і зона разом.** Він у `lib`, бо той самий момент друкують ще проза тривоги (`EwsAlert`, параметри `*_at`) і лист про неї — усі троє одним годинником. Зона — ділянки (`clusters.time_zone`, ⚖️ founder 2026-10-25, [`04_01 §7`](04_01_Data_Models_and_Entities)); де ділянки немає (журнал аудиту, прошивки, організація) — явний UTC. `seconds: true` — де порядок подій рахують секундами; `full_zone: true` — доказова сторінка запису обслуговування: зона повним іменем і зсув поруч (`Europe/Kyiv (+02:00)`), бо в осінню ніч переведення 03:40 настає раніше за 03:10. Голий `strftime` із годиною, `l(` і `to_fs` друкують UTC застосунку мовчки — носій `spec/quality/moment_label_home_spec.rb` (його стелі названо в шапці).
 >
 > ⚫ **[ARCH.88] Дім БАЛОВИХ величин — `ApplicationComponent#formatted_points` — знято зрізом W1 (2026-12-04)** разом з останньою поверхнею, що показувала бали гаманця (`balance` · `locked_balance` · `available_balance`), і з його гейтом (спека знята зрізом W1) · тіло — тег `pre-w1-cut-2026-12-04`. Народився він із того, що ті самі поля того самого гаманця друкувались `.round(6)` · `.round(4)` · `.round(2)` у трьох компонентах — застосунок відповідав на одне питання трьома числами залежно від екрана. ⊕ Урок, що переживає предмет і чинний для живого дому нижче: **гард виду `if value > 0` мусить стояти на ВІДФОРМАТОВАНОМУ значенні** — інакше доведено ненульова величина друкується як «0.0» (клас «механізм ⟷ його пускач»). Сусідній BigDecimal-гейт (`phlex_bigdecimal_render_spec`) розпізнає виклик дому формату як санкціоновану форму — ключ на ЦЕНТРАЛІЗАТОРІ, не на літеральному `.to_f`.
 >
-> 🔴 **[ARCH.89] Для ГРОШОВИХ величин показу дім ДРУГИЙ — `ApplicationComponent#formatted_amount`** (SCC-емісія кластерів · USD-плата за послугу · вартість робіт у `$`). Обчислення те саме (`.to_f.round(2)`), а дім окремий, бо ОБҐРУНТУВАННЯ точності інше: у балів 2 — крок джерела (нарахування кратні 0.01 за побудовою), у грошей джерело кроку не має (`net_minted_by_cluster` — різниця сум над `numeric(24,6)`, слеші дробові), тож 2 — вибір ДИЗАЙНУ показу, вирівняний присудом ARCH.103 (доти той самий кластер друкувався з шістьма знаками на одній сторінці й двома на сусідній). Рукописна пара `.to_f.round(` у view-дереві — друга копія формули дому й **червонить другу вісь `phlex_bigdecimal_render_spec`** (вона судить ФОРМУ, тож бачить і kwarg-сайти, до яких колонкова вісь сліпа). ⛔ **JSON на цей дім НЕ вирівнюємо:** контролерні JSON-гілки віддають `.round(4)` (окреме рішення ARCH.103), `WalletBlueprint` — сиру `numeric(24,6)`. ⚠️ Гео-координати (`round(4)` ≈ 11 м) — НЕ ця родина: точність там семантична, і друга вісь їх свідомо не судить (без `.to_f`-пари). ⊕ [W1, 2026-12-04] Емісію кластерів (`net_minted_by_cluster`) разом із контролерними JSON-гілками `.round(4)` і `WalletBlueprint` знято зрізом W1; живі споживачі дому — USD-плата за послугу й вартість робіт у `$`, і обґрунтування «2 — вибір дизайну показу» тримається на них.
+> 🔴 **[ARCH.89] Для ГРОШОВИХ величин показу дім — `ApplicationComponent#formatted_amount`** (`.to_f.round(2)`; споживач сьогодні один — вартість робіт обслуговування у `$`). Грошове джерело кроку не має, тож 2 — вибір ДИЗАЙНУ показу (ARCH.103). Рукописна пара `.to_f.round(` у view-дереві — друга копія формули дому й **червонить другу вісь `phlex_bigdecimal_render_spec`** (вона судить ФОРМУ, тож бачить і kwarg-сайти, до яких колонкова вісь сліпа). ⛔ **JSON на цей дім НЕ вирівнюємо:** машинний споживач рахує сам. ⚠️ Гео-координати (`round(4)` ≈ 11 м) — НЕ ця родина: точність там семантична, і друга вісь їх свідомо не судить (без `.to_f`-пари).
 >
 > ⚠️ **І фолбек тут створює ілюзію захисту:** `{ record.amount || "---" }` не спрацьовує НІКОЛИ, бо BigDecimal істинний — гілка не береться. Доти елемент виходив порожнім; тепер друкується число, але сам фолбек як був мертвим, так і лишився.
 >
@@ -269,7 +275,7 @@ end
 1. Відредагувати `@theme` блок у `application.css`.
 2. Запустити `grep -r "<old_token_name>" app/views/components/ app/views/shared/` — знайти всі використання.
 3. Оновити `CUSTOM_TEXT_SCALE` (або відповідну константу) у `application_component.rb`.
-4. Запустити RSpec component specs (`bin/rspec spec/components/`) — TailwindMerge помилки виявляться як unexpected class collisions у snapshot-тестах. Крок 3 при цьому вже під гейтом: `bin/rspec spec/quality/design_token_existence_spec.rb` червоніє, якщо CSS і `CUSTOM_TEXT_SCALE` розійшлись.
+4. Запустити RSpec component specs (`bin/rspec spec/views/`; у `spec/components/` лежать лише превʼю Lookbook). Крок 3 при цьому вже під гейтом: `bin/rspec spec/quality/design_token_existence_spec.rb` червоніє, якщо CSS і `CUSTOM_TEXT_SCALE` розійшлись.
 
 > **Це АВТОМАТИЗОВАНО** (2026-08-09): `spec/quality/design_token_existence_spec.rb` тримає set-рівність `CUSTOM_TEXT_SCALE` ⟷ `--text-*` з `@theme`, mutation-verified обома напрямками (зайве в CSS · зайве в константі), і живе в тому ж файлі, що й гейт існування колірних токенів — бо `@theme` там уже розібраний, тож це +1 приклад, а не другий парсер.
 >
@@ -290,7 +296,7 @@ end
 Система токенів відповідає принципу **Tailwind v4 SSOT** — єдине джерело істини:
 
 - **`@theme` блок** в `application.css` реєструє усі семантичні токени — Tailwind v4 генерує utility-класи напряму: `bg-gaia-surface`, `text-status-danger-text`, `font-mono` тощо. 🔴 **Namespace тут не косметика, а умова генерації:** кольори `--color-*`, розміри `--text-*`, сімейства `--font-*`. Оголошення під іншим префіксом емітиться як звичайна CSS-змінна й утиліти НЕ дає — мовчки (§4 несе виміряну ціну цієї помилки). Токен, що свідомо живе поза namespace (`--motion-*`), споживається лише як `var(--motion-base)`, ніколи як клас.
-- **CSS custom properties** у `:root` / `.dark` задають фактичні значення токенів для light/dark режимів.
+- **CSS custom properties** у `:root` (світла) і в `@media screen and (prefers-color-scheme: dark)` (темна) задають фактичні значення токенів; класу `.dark` у дереві немає.
 - **`@custom-variant dark (@media screen and (prefers-color-scheme: dark))`** — рядок, що прив'язує варіант `dark:` до ТОГО САМОГО медіа-запиту, під яким стоять семантичні токени. Дефолт Tailwind v4 (`@media (prefers-color-scheme: dark)`, без `screen`) відрізняється рівно на друк: без `screen and` утиліти лишились би темними на аркуші, поки токени світлішають — «дві шафи», що живуть лише в print-контексті. ⚠️ **Класова** форма (`&:where(.dark, .dark *)`) потрібна лише поки тему обирає тумблер; після присуду 08-08 клас із ланцюга зник, і вона зробила б `dark:`-утиліти мертвими (жоден вузол більше не несе `.dark`).
   - **Носій — `spec/features/theme_shaft_spec.rb`**, і він дво­шаровий за потребою: два браузерні приклади доводять, що при кожній емульованій перевазі ОС токен і `dark:`-утиліта опиняються в ОДНОМУ стані (доводиться ЗБІГ, бо клієнтського важеля для розведення більше не існує), а третій — статичний — стереже `screen and` у кожному media-запиті теми. Статичний саме тому, що браузером ця половина недоказовна: `Emulation.setEmulatedMedia` з `media: "print"` оновлює `matchMedia`, але не перераховує стилі вже відрендереної сторінки (виміряно), тож поведінковий приклад червонів би на правильному коді.
 
@@ -350,15 +356,15 @@ end
 
 | Пара Токенів | Light Bg / Text | Dark Bg / Text | AASM Стани |
 |---|---|---|---|
-| `status-danger` / `status-danger-text` | `#fee2e2` / `#991b1b` | `#7f1d1d` / `#fecaca` | `failed`, `active` (лише EwsAlert — див. примітку), `deceased`, `faulty` (`breached` договору знято зрізом W2) |
+| `status-danger` / `status-danger-text` | `#fee2e2` / `#991b1b` | `#7f1d1d` / `#fecaca` | `failed`, `deceased`, `faulty` |
 | `status-danger-accent` | `#dc2626` | `#ef4444` | Акцентні значення, LED-індикатори |
-| `status-warning` / `status-warning-text` | `#fef3c7` / `#92400e` | `#78350f` / `#fde68a` | `pending`, `issued`, `triggered`, `updating`, `dormant` |
+| `status-warning` / `status-warning-text` | `#fef3c7` / `#92400e` | `#78350f` / `#fde68a` | `pending`, `processing`, `manual_review`, `issued`, `updating`, `dormant`, `maintenance_needed` |
 | `status-warning-accent` | `#b45309` | `#d97706` | Акцентні значення, LED-індикатори (дзеркало `danger-accent`) |
-| `status-info` / `status-info-text` | `#dbeafe` / `#1e40af` | `#1e3a5f` / `#bfdbfe` | `sent`, `paid`, `maintenance` |
+| `status-info` / `status-info-text` | `#dbeafe` / `#1e40af` | `#1e3a5f` / `#bfdbfe` | `sent`, `maintenance` |
 | `status-info-accent` | `#1d4ed8` | `#3b82f6` | Сигнал `low`-тяжкості (severity-крапка) |
-| `status-success` / `status-success-text` | `#d1fae5` / `#065f46` | `#065f46` / `#d1fae5` | `confirmed`, `fulfilled` |
+| `status-success` / `status-success-text` | `#d1fae5` / `#065f46` | `#065f46` / `#d1fae5` | `active`, `confirmed`, `fulfilled` |
 | `status-active` / `status-active-text` | `#ccfbf1` / `#115e59` | `#064e3b` / `#a7f3d0` | `acknowledged` |
-| `status-neutral` / `status-neutral-text` | `#f3f4f6` / `#4b5563` | `#27272a` / `#a1a1aa` | `idle`, `draft`, `expired`, `offline`, `resolved`, `cancelled`, `ignored` (+ `opacity-30 line-through`) |
+| `status-neutral` / `status-neutral-text` | `#f3f4f6` / `#4b5563` | `#27272a` / `#a1a1aa` | `idle`, `draft`, `offline`, `cancelled`, `removed` (останні два — з `line-through`) |
 | `status-neutral-accent` | `#4b5563` | `#9ca3af` | Нейтральний СИГНАЛ (idle-LED — штатний стан, що мусить бути видимим) |
 
 ### 3.3 Кольори Blockchain Токенів (`token-*`)
@@ -446,12 +452,12 @@ Ruby-рендерені поверхні, куди CSS-токен не дотя�
 | **Tokens SSOT** | JS дублює CSS-змінні | CSS — єдина точка істини; Tailwind v4 автогенерує utility-класи з `@theme` змінних |
 | **Підключення** | `@tailwind base; @tailwind components; @tailwind utilities;` (3 директиви) | `@import "tailwindcss";` (1 рядок) |
 | **Кастомні утиліти** | `@layer utilities { .my-class { ... } }` | `@utility my-class { ... }` (нова синтаксис, працює як first-class) |
-| **Темні режими** | `darkMode: 'class'` у JS-конфігу + `dark:` префікс | **`@custom-variant dark (&:where(.dark, .dark *))`** у CSS + `dark:` префікс (без JS-конфігу). Директива саме `@custom-variant` — `@variant` лише ВЖИВАЄ варіант усередині правила. Дефолт без цього рядка = `@media (prefers-color-scheme)`, тобто ОС, а не клас (§3) |
+| **Темні режими** | `darkMode: 'class'` у JS-конфігу + `dark:` префікс | **`@custom-variant dark (@media screen and (prefers-color-scheme: dark))`** у CSS + `dark:` префікс (без JS-конфігу): тему обирає ОС, не клас. Директива саме `@custom-variant` — `@variant` лише ВЖИВАЄ варіант усередині правила. Дефолт без цього рядка — той самий запит без `screen`, розходиться на друку (§3) |
 | **Opacity-модифікатори** | `bg-red-500/50` (потребує JIT) | `bg-red-500/50` (нативно, працює завжди) |
 | **CSS-змінні в utility** | потрібен arbitrary-value: `bg-[var(--my-color)]` | автоматично: будь-який `--color-X` у `@theme` → `bg-X` |
 | **Container queries** | потрібен плагін | вбудовано: `@container`, `@max-md:`, `@min-lg:` |
 | **PostCSS-залежність** | потрібен `postcss.config.js` + `tailwindcss/nesting` | необов'язково (CLI або Vite-плагін достатньо) |
-| **Браузери** | IE11/legacy via `target: 'modern'` | Chrome 111+, Safari 16.4+, Firefox 128+ (немає legacy fallback) |
+| **Браузери** | IE11/legacy via `target: 'modern'` | Chrome 111+, Safari 16.4+, Firefox 128+ (немає legacy fallback); той самий поріг тримає `allow_browser` на `ApplicationController` — під ним лише зміна мови |
 
 **Конкретні наслідки для нашого репо:**
 - `config/tailwind.config.js` **видалено**. Якщо ви бачите цей файл у старому fork'у — НЕ копіювати назад.
@@ -599,7 +605,7 @@ span(class: tokens(
   "px-2 py-0.5 rounded text-tiny font-bold uppercase tracking-widest",
   "bg-status-danger text-status-danger-text": alert.severity == "critical",
   "bg-status-warning text-status-warning-text": alert.severity == "medium",
-  "bg-zinc-800 text-zinc-300": alert.severity == "low"
+  "bg-status-info text-status-info-text": alert.severity == "low"
 ))
 
 # Активний елемент навігації
@@ -643,13 +649,14 @@ render Views::Shared::UI::StatusBadge.new(status: "confirmed", class: "mt-2")
 | **ErrorSummary** | `error_summary.rb` | `messages:`, `title:` | Зведення причин відмови для форми, що перемалювалась на 422 (`role="alert"`). ⚠️ **Третій жанр повідомлення, не дубль двох інших:** `FlashMessages` несе те, що пережило редирект, `flash_alert:`/`password_error:` в auth-компонентах — ОДНУ наперед відому помилку сабміту, а це — СПИСОК причин від моделі, з якими людина лишається у формі. ⚠️ Рендер **умовний** (дзеркально до `FlashMessages`): відповідь на 422 є повним рендером, вузол приходить новим разом із текстом, і `role="alert"` AT озвучує саме так — порожня коробка тут чутності не додала б. ⚠️ Заголовок — параметр: `provisioning/new` називає інший АКТ («ініціалізація не вдалася»), бо більшість причин там не з валідації моделі, а з guard-клауз контролера [SEC.25] |
 | **StatusBadge** | `status_badge.rb` | `status:`, `id:`, `class:` | AASM стан → семантичний кольоровий бейдж (20+ станів) |
 | **StatCard** | `stat_card.rb` | `label:`, `value:`, `sub:`, `danger:`, `class:` | Картка метрики дашборду з опціональним danger-виділенням |
-| **Pagination** | `pagination.rb` | `pagy:`, `url_helper:` | Pagy-навігація prev/next |
+| **Pagination** | `pagination.rb` | `pagy:`, `url_helper:`, `filters:` (дефолт `{}`) | Pagy-навігація prev/next. Список із фільтрами подає їх сюди (`filters:` від `BaseController#list_filters`) — вони їдуть у КОЖНЕ посилання сторінки; без них друга сторінка мовчки показує повний список. Лямбда `->(page:)` поруч із непорожніми фільтрами кидає [UI.7] |
+| **FilterNotice** | `filter_notice.rb` | `filters:`, `clear_href:`, `clear_label:` (дефолт «показати всі»; `/alerts` каже «всі активні» — без фільтрів там лише вони) | Рядок «відфільтровано — показати всі» над списком; без активних фільтрів не рендериться. Пара до `Pagination(filters:)`: відфільтрована видача інакше невідрізнима від повної [UI.7] |
 | **EmptyState** | `empty_state.rb` | `title:`, `description:`, `icon:`, `colspan:`, `class:` | Плейсхолдер порожніх даних (grid або `<tr><td>` режим). `class:` зливається через `tokens()` поверх дефолтної коробки `p-20` — для споживача, чия коробка вже стоїть довкола (хроніка дерева бере `p-4`, §8.2) |
 | **ActionBadge** | `action_badge.rb` | `action:`, `metadata:`, `class:` | Бейдж дії журналу аудиту; дім міток `ActionBadge.label` — 3 transition-родини через дім стану СВОЄЇ родини + літерали з fail-open (§12.14) |
 | **PhotoCard** | `photo_card.rb` | `photo:`, `record:`, `editable:` | Картка ActiveStorage blob з hover-оверлеєм |
-| **RelativeTime** | `relative_time.rb` | `datetime:`, `css_class:`, `prefix:` | "5 хвилин тому" з повною міткою часу у `title`-підказці |
+| **RelativeTime** | `relative_time.rb` | `datetime:`, `css_class:`, `prefix:` | "5 хвилин тому" з повною міткою часу (UTC, `moment_label`) у `title`-підказці |
 | **Skeleton** | `skeleton.rb` | `lines:`, `decorative:`, `class:` | Кістки плейсхолдера lazy-фрейма — **і нічого, крім них**: коробку дає власник вмісту (обгортка довкола фрейма чи константа `PANEL` компонента вмісту — §8.2), висоту — виклик через `lines:`. `BONE` = один словник кістки й для broadcast-стабів; `decorative: true` — без `t()`, для payload класу 2 (§8.1а). Носій збігу коробки — §8.2 |
-| **LocaleSwitcher** | `locale_switcher.rb` | `current_locale: nil` | Вибір мови в top-bar: нативний `<select>` + auto-submit (`onchange="this.form.requestSubmit()"`), із видимою submit-кнопкою як progressive-enhancement для no-JS. Перелік мов має ОДИН дім — `config.i18n.available_locales`; `SHORT_CODE_OVERRIDES` тримає рівно ті коди, де мова розходиться з очікуваною країною (`uk`→«UA») [I18N.3]. Форма несе `data-turbo-action="advance"` — без нього same-path редирект став би morph-рефрешем і зніс би полотно Leaflet [UI.11] |
+| **LocaleSwitcher** | `locale_switcher.rb` | `current_locale: nil` | Вибір мови в top-bar: нативний `<select>` + auto-submit (`data-autosubmit`, слухач у `application.js`), із видимою submit-кнопкою як progressive-enhancement для no-JS. Перелік мов має ОДИН дім — `config.i18n.available_locales`; `SHORT_CODE_OVERRIDES` тримає рівно ті коди, де мова розходиться з очікуваною країною (`uk`→«UA») [I18N.3]. Форма несе `data-turbo-action="advance"` — без нього same-path редирект став би morph-рефрешем і зніс би полотно Leaflet [UI.11] |
 | **MobileNavToggle** | `mobile_nav_toggle.rb` | `target_id: "mobile-nav-drawer"` | Мобільний гамбургер, що відкриває off-canvas-шухляду. Сама шухляда — нативний `<dialog>` у `DashboardLayout`, тож focus-trap, Escape і `::backdrop` дає браузер; Stimulus `mobile-nav` лишається тонким шимом на `showModal()` |
 
 #### StatusBadge — Маппінг Станів
@@ -658,7 +665,7 @@ render Views::Shared::UI::StatusBadge.new(status: "confirmed", class: "mt-2")
 |---|---|
 | `pending`, `dormant`, `maintenance_needed` | `bg-status-warning text-status-warning-text` |
 | `processing`, `updating` | `+ italic` — неколірний дискримінатор «у русі» [UI.3] |
-| `manual_review` | `bg-status-warning text-status-warning-text + outline-2 outline-offset-1 outline-current` — **[DOUBLE-SPEND GUARD]**: tx_hash існує або стан невідомий, потребує ручної звірки. Найсильніший дискримінатор трійки. Колір свідомо власний текстовий (6.37 / 7.28), не червоний: `--status-danger-accent` на цьому фоні дає **2.41** у темній, тобто провалив би 1.4.11. 🔴 **І `outline`, а НЕ `ring`** — куплено adversarial-проходом 2026-08-19: `ring-*` це `--tw-ring-shadow`, тобто `box-shadow`, а `forced-colors` примусово ставить `box-shadow: none`, тож маркер зникав саме для тієї когорти, яку [`00_07`](00_07_Action_Plan_Tracker) UI.1 тримає відкритою — і саме на грошовому стані. `outline`/`font-style`/`text-decoration` у тому режимі виживають [UI.3] |
+| `manual_review` | `bg-status-warning text-status-warning-text + outline-2 outline-offset-1 outline-current` — стан тижневого L1-якоря (`EthereumAnchor`; грошову транзакцію знято зрізом W1) і гард подвійної дії: транзакція пішла або могла піти, а доля її невідома — звіряє людина, автоматично стан не розвʼязується. Найсильніший дискримінатор трійки. Колір свідомо власний текстовий (6.37 / 7.28), не червоний: `--status-danger-accent` на цьому фоні дає **2.41** у темній, тобто провалив би 1.4.11. 🔴 **І `outline`, а НЕ `ring`** — куплено adversarial-проходом 2026-08-19: `ring-*` це `--tw-ring-shadow`, тобто `box-shadow`, а `forced-colors` примусово ставить `box-shadow: none`, тож маркер зникав саме для тієї когорти, яку [`00_07`](00_07_Action_Plan_Tracker) UI.1 тримає відкритою — і саме на грошовому стані. `outline`/`font-style`/`text-decoration` у тому режимі виживають [UI.3] |
 | **`active`**, `confirmed`, `fulfilled` | `bg-status-success text-status-success-text` |
 | `sent`, `maintenance` | `bg-status-info text-status-info-text` |
 | `failed`, `deceased`, `faulty` | `bg-status-danger text-status-danger-text` |
@@ -689,12 +696,12 @@ render Views::Shared::UI::StatusBadge.new(status: "confirmed", class: "mt-2")
 
 **Отже:** пульс/ping/spin легітимні лише на **чистій декорації без тексту**
 (LED-крапка, скелетон, SVG-штрих — таких у дереві більшість). Сенс несе статичний
-дискримінатор: `line-through` · `italic` · `ring-2 ring-current`. Носій —
+дискримінатор: `line-through` · `italic` · `outline-2 outline-offset-1 outline-current` (не `ring-*`: його стирає `forced-colors`). Носій —
 `spec/quality/motion_discriminator_spec.rb` (дві осі: рух як єдина різниця між
 станами реєстру ⊥ рух в одному класі з колірним токеном тексту; мутація-перевірено
 чотирма ходами, включно з негативним контролем на скелетоні).
 
-> 🔴 **Примітка щодо `active`.** `STYLES` ключований **самим рядком-значенням**, тож фізично не може віддати два стилі на одне слово. `"active"` у ньому **явно перелічений** — як danger, бо його вписав `EwsAlert` (нерозвʼязаний сигнал = погано). Отже будь-яка сутність, передана в `StatusBadge` зі станом `active`, дістає **червоне** — включно зі здоровим `Tree`/`Gateway`/`NaasContract`/`Actuator`, для яких те саме слово означає «все гаразд».
+> 🔴 **Примітка щодо `active`.** `STYLES` ключований **самим рядком-значенням**, тож фізично не може віддати два стилі на одне слово. До 2026-08-05 `"active"` стояв у ньому як danger (запис `EwsAlert`: нерозвʼязаний сигнал = погано), і здорові `Tree`/`Gateway`/`Actuator` дістали б **червоне**; сьогодні `active` = `bg-status-success` ↓.
 >
 > ✅ **Колізію РОЗВʼЯЗАНО 2026-08-05 разом із дротуванням.** `active` = `bg-status-success`, бо всі живі власники слова (`Tree` · `Gateway` · `NaasContract` · `Actuator`; `ParametricInsurance` — до зрізу W3; ⊕ `NaasContract` — до зрізу ARCH.123, лишається в історичних `audit_logs`) кажуть ним «усе гаразд»; носій протилежного значення зник разом із `Alerts::Badge` (§8.3), а решта UI тривог ходить булевими предикатами (`status_resolved?`), не словом. Пін фальсифіковний і мутація-перевірений — `spec/views/shared/ui/status_badge_spec.rb`, «maps active to the success token, never danger».
 >
@@ -831,18 +838,18 @@ render Views::Shared::Web3::Address.new(address: nil, fallback: "NOT_PROVISIONED
 
 | Простір імен | Компоненти | Ключові Props |
 |---|---|---|
-| `Alerts` | `Index`, `Row`, `Show` | `alert:` + **`current_user:`** (fail-closed `nil`, УСІ три листки — актор несучий за UI.5/UI.6, тож мовчання про нього тут дефект, а не стислість); `Index` бере ще `alerts:`/`pagy:`/`organization:` [DOC-T.79]. (`Badge` знято — UI без жодного рендерера); `Show` [ARCH.31] = table-обгортка Row (голий `<tr>` поза table браузер викидав) + SOP-панель: три операційні кроки (acknowledge → звірка незалежного свідка → Field-Audit) і чесний плейсхолдер доменної тактики (постачальника немає — UNI.12 §🗄️ 2026-10-12). ⛔ Формального content-слота (`yield` чи іменований параметр) для доменної тактики свідомо НЕМАЄ до першого реального SOP-тексту каналом UNI.12 (канал знято 2026-10-12; джерело тексту — настанови ДСНС, ⚖️ 2026-10-12, врізка під таблицею) — ⚖️ founder 2026-08-21 ([`00_07`](00_07_Action_Plan_Tracker) ARCH.31): порожній контракт стверджував би готову форму, а хардкоджений плейсхолдер чесно каже «контенту ще немає»; перший контент вставляється правкою файлу — свідома форма, не борг, і сигнал до перегляду — сам SOP-текст, не бажання «підготуватись» |
+| `Alerts` | `Index`, `Row`, `Show` | `alert:` + **`current_user:`** (fail-closed `nil`, УСІ три листки — актор несучий за UI.5/UI.6, тож мовчання про нього тут дефект, а не стислість); `Index` бере ще `alerts:`/`pagy:`/`organization:`/`filters:` [DOC-T.79]. (`Badge` знято — UI без жодного рендерера); `Show` [ARCH.31] = table-обгортка Row (голий `<tr>` поза table браузер викидав) + SOP-панель: три операційні кроки (acknowledge → звірка незалежного свідка → Field-Audit) і чесний плейсхолдер доменної тактики (постачальника немає — UNI.12 §🗄️ 2026-10-12). ⛔ Формального content-слота (`yield` чи іменований параметр) для доменної тактики свідомо НЕМАЄ до першого реального SOP-тексту каналом UNI.12 (канал знято 2026-10-12; джерело тексту — настанови ДСНС, ⚖️ 2026-10-12, врізка під таблицею) — ⚖️ founder 2026-08-21 ([`00_07`](00_07_Action_Plan_Tracker) ARCH.31): порожній контракт стверджував би готову форму, а хардкоджений плейсхолдер чесно каже «контенту ще немає»; перший контент вставляється правкою файлу — свідома форма, не борг, і сигнал до перегляду — сам SOP-текст, не бажання «підготуватись» |
 | `Clusters` | `Grid`, `Item`, `Show` | `cluster:` · **`Show` бере ще `gateways:`, `recent_alerts:` і пару покриття `health_measured:`/`health_total:` (⊕ `cluster_emission:` знято зрізом W1) — усі БЕЗ дефолту** (⊕ `active_contract:` знято з договором NaaS, ARCH.123) [DOC-T.79] [ARCH.84]: `nil`-дефолт на парі зробив би забуту проводку невідрізнимою від «виміряно повністю», бо `measurement_coverage` мовчить в обох випадках (той самий вибір, що `Gateways::Index#latest_logs`, PERF.1). ⚠️ Колонка props гейтом `component_doc_sync` **не покрита за його оголошеною стелею** («class names only, never props»), тож звіряється очима при кожній правці конструктора |
-| `Gateways` | `Index`, `Show` | `gateway:` |
+| `Gateways` | `Index`, `Show` | `gateway:`; `Show` — ще `active_soldiers:` (сітка, до `NODE_GRID_LIMIT`; спершу вузли під загрозою — `Tree.threatened_first`, як і на мапі дашборда) і обовʼязковий `active_total:` (скільки активних Є; зріз сторінка називає «N з M») |
 | `Actuators` | `Index`, `Show`, `Card`, `CommandStatusBadge`, `CommandStatusFrame`, `CommandStatusFrameStub` | `actuator:`, `command:` · **`CommandStatusFrame`/`CommandStatusFrameStub` = пара класу 2 «viewer-driven pull» [I18N.2]** (`command_id:`+`src:` у стаба): id фрейма НАВМИСНО ≠ id бейджа всередині (`command_status_frame_{id}` обгортає `command_status_{id}`) — збіг дав би дубль id у DOM, а ціллю броадкасту мусить бути саме ФРЕЙМ, бо `src` несе він. ⚠️ Відхилення від прецеденту гаманця свідоме: там сторінка теж ставить `src` (lazy-load дорогого балансу), тут — НІ, бо дані вже в `@commands`, а рядків до 20, тобто двадцять GET на перше відкриття заради того, що вже в пам'яті. Стаб рендерить рядкову кістку зі спільним `Views::Shared::UI::Skeleton::BONE`, а не сам компонент: місце бейджа рядкове, а компонент рендерить блок · `Card` і `Index` беруть останню команду ПАРАМЕТРОМ (`last_command:` / `last_commands:` = мапа `actuator_id ⇒ команда`, яку збирає контролер із преloaded асоціації). Доти `Card` мала фолбек `@actuator.commands.last` у конструкторі — порушення §6.4, що ще й віддавало РІЗНУ «останню команду» на двох сторінках: на `index` асоціація преloaded, тож `.last` брав останній у порядку БД, а на `show` летів окремий `ORDER BY id DESC`. Фікстура спеки навмисно вибухає на `commands` — повернення фолбека червонить кожен приклад |
-| `Maintenance` | `Index`, `Show`, `Form`, `PhotoGallery`, `PhotosPage` | `record:`, `photos:` + **`current_user:`** (fail-closed `nil` — `Form` і `Show`, UI.5/UI.6); `Index` бере `records:`/`pagy:` [DOC-T.79] |
+| `Maintenance` | `Index`, `Show`, `Form`, `PhotoGallery`, `PhotosPage` | `record:`, `photos:` + **`current_user:`** (fail-closed `nil` — `Form` і `Show`, UI.5/UI.6); `Index` бере `records:`/`pagy:`/`filters:` [DOC-T.79]; `Form` — ще `existing_photos:`/`photos_pagy:` (кількість ВСІХ фото, не показаної сторінки). **Галерея дописує, не заміняє:** кожна сторінка має власний фрейм (`page_frame_dom_id`), і «ще» кладе в нього сітку разом із фреймом наступної; решта дій усередині (видалення кадру) цілиться у фрейм усієї галереї, де стоїть і лічильник. Фрейм галереї є і за нуля фото (порожній стан сторінка подає блоком): відповідь на видалення останнього кадру кладеться саме в нього |
 | `Reports` | `Index` | `organization:` · `summary:` (⊕ `CarbonAbsorption` знято зрізом W1; `FinancialSummary` — з договором NaaS, ARCH.123) |
 | `TreeFamilies` | `Index`, `Show`, `Form` | `family:` + **`current_user:`** (fail-closed `nil` — `Index`, UI.5/UI.6); `Index` бере ще `families:`/`pagy:` [DOC-T.79] |
 | `Organizations` | `Index`, `Show` | `organization:` · `Index` додатково `acting_organization:` — перемикач контексту [UI.6]: окрема колонка дії (мутуючий POST під заголовком «Audit» брехав би скрін-рідеру), `aria-current`-маркер замість кнопки на поточному рядку, `button_to` іде звичайним Turbo-візитом (`data: { turbo: "false" }` знято разом із причиною, UI.11 — врізка ⚙️ у «Навігації» вище). Роле-предиката тут НЕМА свідомо: гард контролера класовий, тож дія не глибша за сторінку |
 | `Users` | `Index`, `Profile` | `user:` · `Profile` додатково **`current_user:`** (fail-closed `nil`): панель безпеки — лише на власному профілі [SEC.36] |
-| `AuditLogs` | `Index`, `Show` | `log:` |
+| `AuditLogs` | `Index`, `Show` | `log:`; `Index` — `logs:`/`pagy:`/`filters:` |
 | `SystemHealth` | `Show` | `health:` |
-| `Provisioning` | `New` | `clusters:`, `families:`, `device:` (дефолт `nil`) [DOC-T.79]. (`Success` знято — мертвий компонент, нуль рендерерів; історія його `@device.did`-бага лишається в §11) |
+| `Provisioning` | `New` | `clusters:`, `families:`, `device:` (дефолт `nil`) [DOC-T.79], `values:` (дефолт `{}`) — надіслані параметри: відмова повертає введене, а не перші рядки списків; саме параметри, бо в ранніх гілках контролера пристрою ще немає. Невибраний сектор і вид дерева — «оберіть», ніколи не перший рядок. (`Success` знято — мертвий компонент, нуль рендерерів; історія його `@device.did`-бага лишається в §11) |
 | `AccountSecurity` | `Show`, `MfaSetup`, `RecoveryCodes` | `Show` — `user:` + `password_error:` + `erasure_error:` (два слоти помилок, а не один: відмова стирання мусить зʼявитись У СВОЇЙ формі — спільний слот показав би її над полями зміни пароля, тобто в секції, якої людина не чіпала [SEC.18]); `MfaSetup` — `user:` + `error:` (422 verify-коду на місці; QR — інлайн-SVG rqrcode з нашого ж `otp_provisioning_uri`, CSP-чистий); `RecoveryCodes` — `codes:` (одноразовий reveal recovery-набору після активації/ротації — session-маркер знімається контролером ДО рендеру, тож компонент бачить набір рівно раз) [S6.21] |
 | `Notifications` | `Settings` | `user:`, `available_channels:` (дефолт `[]` — платформений факт `DeliveryChannels`, а не властивість користувача) [DOC-T.79]. ⚠️ `user:` тут читає ВЛАСНЕ поле адресата (`push_token`; до 2026-09-06 було ще й `telegram_chat_id` — знято разом із каналом [`ARCH.60`](00_07_Action_Plan_Tracker)), тобто це не актор-гейт UI.5/UI.6, і плутати ці дві ролі не можна. ⛔ **З 2026-09-06 компонент більше не має ФОРМИ** [`ARCH.60`](00_07_Action_Plan_Tracker): `render_channels_form` знято разом із поверхнею збору `push_token`, лишився лише `render_channels_status` — тобто екран став СВІДЧЕННЯМ про канали, а не їх налаштуванням. ⚠️ Наслідок, який легко проґавити при читанні реєстру: компонент більше не рендерить `ErrorSummary`, тож його знято і з переліку людських поверхонь у `model_message_localization_spec` — і саме той гейт це й спіймав, зворотною віссю власної декларації |
 | `Settings` | `Show` | `organization:` — налаштування тенанта. ✅ **`form_with(url: settings_path, method: :patch, multipart: true)`** — рукописну форму знято разом з усім класом (⚖️ UI.7, 11→0; носій — `phlex_no_handwritten_form_spec`, заборона з нульовим винятком). ⚠️ **`multipart: true` тут ЯВНИЙ і несучий:** авто-детект `form_with` спрацьовує на білдерному `f.file_field`, а логотип — сирий `input(type: "file")`, тож без цього аргумента `enctype` згорнувся б у `urlencoded` і файл приїхав би РЯДКОМ з іменем. ⚠️ І `model:`-форма тут заборонена не префіксом (він якраз збігається з `params.require(:organization)`), а МАРШРУТОМ: вона вивела б `organization_path`, для якого PATCH-роуту не існує. Браузерний приклад пінить цю форму окремо ([`04_06 §B.1.4`](04_06_Testing_Guide_and_Coverage)) — і саме він довів конверсію на справжньому Chrome. Причини відмови їдуть через `Views::Shared::UI::ErrorSummary` з `@organization.errors` — окремого kwarg'а немає, помилки приїжджають на самому записі |
@@ -925,6 +932,7 @@ START: Що це за компонент?
 | **map** | `map_controller.js` | `map` | Геопросторова карта дерев Leaflet.js |
 | **mobile-nav** | `mobile_nav_controller.js` | `mobile-nav` | Шим `<dialog>` мобільної навігації (backdrop-click + scroll-lock Safari) — § 15.2 |
 | **sidebar-scroll** | `sidebar_scroll_controller.js` | `sidebar-scroll` | Тримає власну скрол-позицію сайдбара через Drive-візит — § 7.5 |
+| **command-announcer** | `command_announcer_controller.js` | `command-announcer` | SR-анонс термінальних станів команд актуатора — § 7.4 |
 
 > **⚠️ Важливо:** Будь-який `*_controller.js` у директорії автоматично реєструється через `eagerLoadControllersFrom` — тобто **scaffold-файл їде в бандл і «конектиться» без жодного консюмера**, лишаючись невидимим для будь-якого гейта. Не лишайте таких у production: у цьому дереві їх зараз **нуль**, і саме тому перелік вище є повним, а не вибірковим.
 
@@ -973,14 +981,15 @@ START: Що це за компонент?
 - `connect()` — делегує в `ensureMap()`; сама ініціалізація (центр за замовчуванням — Черкаси: 49.4444, 32.0598; `this.markers = {}` — DID рядок → `L.Marker` instance; `this.markerLayer = L.layerGroup()`) живе в `ensureMap()` і **ідемпотентна**
 - 🔴 `ensureMap()` — **не «зайва» обгортка, а лік реального дефекту** ([`TEST.7`](00_07_Action_Plan_Tracker), 2026-08-03). Stimulus піднімає `targetObserver` **ДО** виклику `controller.connect()`, тож для вузлів, уже присутніх у серверній розмітці, `nodeTargetConnected` приходить **першим**. Доки ініціалізація стояла просто в `connect()`, перше ж геолоковане дерево ловило `this.markers` як `undefined`, а виняток валив **реєстрацію всього контролера** — тобто мапа не будувалась саме тоді, коли їй було що показати, і в проді була зламана постійно. Тому ініціалізація кличеться з ОБОХ входів. **Клас ширший за Leaflet:** будь-який контролер, що тримає стан у `connect()` і має `*TargetConnected`, мусить бути стійким до зворотного порядку — інакше він працює лише на порожній сторінці
 - `disconnect()` — викликає `this.map.off()`, `this.map.remove()`, встановлює `this.map = null`, `this.markerLayer = null`, скидає `this.markers = {}`, очищає `this.resizeTimeout`. **Turbo Drive Cache fix:** видаляє всі дочірні вузли (`replaceChildren()`) та Leaflet CSS-класи (`leaflet-*`) зі свого DOM-елемента — гарантує, що `connect()` ініціалізує карту з повністю чистого стану після відновлення зі snapshot-кешу Turbo.
-- `nodeTargetConnected(element)` — викликається автоматично Turbo/Stimulus коли `<div data-map-target="node">` додається до DOM через Turbo Stream; витягує `data-lat/lng/did/stress/charge` та викликає `updateMarker()`
+- `nodeTargetConnected(element)` — викликається автоматично Turbo/Stimulus коли `<div data-map-target="node">` додається до DOM через Turbo Stream; витягує `data-lat/lng/did/stress/status` та викликає `updateMarker()`
 
 **Логіка кольору маркера:**
 
 | Умова | Колір | Свічення |
 |---|---|---|
+| `status === "deceased"` — перед будь-яким виміром; слово про смерть — у попапі замість стресу й в імені маркера (`map-deceased-label` зі сторінки, у локалі глядача) | `#6b7280`, суцільний диск (не порожнє кільце) | немає, і без `animate-ping`: пульс — заява про живий сигнал |
 | `stress > 0.8` або `status === "removed"` | `#ef4444` (червоний) | `rgba(239,68,68,0.8)` |
-| `stress > 0.4` або `charge < 30` | `#eab308` (жовтий) | `rgba(234,179,8,0.6)` |
+| `stress > 0.4` | `#eab308` (жовтий) | `rgba(234,179,8,0.6)` |
 | За замовчуванням (здорове) | `#10b981` (emerald) | `rgba(16,185,129,0.5)` |
 | `stress` відсутній — «не виміряно» (ARCH.84; з ⚖️ E.64 (Б) 2026-10-10 — кожне дерево до першого прямого сигналу) | без заливки: пунктирне сіре кільце | немає, і без `animate-ping` |
 
@@ -1065,7 +1074,7 @@ START: Що це за компонент?
 
 > 🔴 **Двох боків НЕ досить — є третя вісь, і саме вона пропустила дефект.** «Продюсер існує» ⊕ «підписник існує» обидва резолвляться чисто для тракту, чия сторінка **недосяжна жодним маршрутом**: компонент-підписник просто ніхто не рендерить. Так прожив `"geospatial_matrix"` — `Dashboard::Map` не рендерився ЖОДНОГО разу за всю історію репо, а `Dashboard::Home` малював на його місці вічний спінер. Тобто повний контракт живого тракту — **продюсер ⟷ підписник ⟷ маршрут**, і третю ланку не бачить ані звірка реєстру, ані планований гейт пари.
 >
-> ✅ **Тракт дотягнуто (2026-07-27, ⚖️ власника).** `Dashboard::Home` рендерить `Dashboard::Map` замість спінера; дані — `org.trees.geolocated` з контролера, лише для html-гілки (JSON-споживач мапи не рендерить і за цей SELECT не платить). 🔴 **Дротування без скоупу було б НЕ фіксом, а вмиканням витоку:** ім'я стріму детерміноване, тож голий `"geospatial_matrix"` посадив би всіх глядачів застосунку в один канал і роздав координати й DID чужого флоту — рівно клас SEC.25. Тому продюсер і підписник пішли на `geospatial_matrix_org_{id}` одночасно з рендером, не після нього. Скоуп деривується `cluster&.organization_id`, і `return unless org_id` тут не перестраховка: `Cluster has_many :trees, dependent: :restrict_with_error` (⚖️ 2026-07-30 — доти `:nullify`), тож дерева без кластера як штатного стану більше немає, і адреси стріму в нього немає. Ліміт першого рендеру (`MAP_NODE_LIMIT`) — свідома стеля: понад неї сторінка показує підмножину флоту, бо кластеризація маркерів = нова JS-залежність (→ [`00_07`](00_07_Action_Plan_Tracker) UI.4). Живі оновлення ліміту не знають — `broadcast_replace` у ціль, якої нема в DOM, Turbo тихо ігнорує. ⚡ **[UI.4, 2026-08-17] Стеля тепер ОГОЛОШЕНА НА ЕКРАНІ, а не лише тут.** Доти HUD друкував `t(".live_nodes", count: @trees.size)`, тобто **зрізане** число як факт про флот: 10 000 геолокованих дерев читались «500», і побачити стелю міг лише той, хто відкривав контролер. Тепер під лічильником стоїть `measurement_coverage(@trees.size, map_total)` — той самий One-Home, що в [`ARCH.84`](00_07_Action_Plan_Tracker), тож рядок зʼявляється рівно тоді, коли зріз стався, і нових локаль-ключів не потребує. ⚡ COUNT платимо **лише впершись у стелю** (нижче неї показане й ціле рівні за побудовою) — та сама арифметика, якою сусідній рядок боронить `.size` замість `.count`. ⚠️ **Що НЕ полагоджено й чому:** сама мітка `live_nodes` («Живих активних вузлів») лишається неточною обабіч — набір це `where.not(latitude: nil, longitude: nil)` **без фільтра статусу**, тож `deceased`/`removed` з координатами теж рахуються, а «живих» не перевіряє ніхто. Це правка ТЕКСТУ в чотирьох локалях, і вона зчеплена з відкритим мовним питанням про плюралізацію того самого ключа — дім обох [`I18N.1`](00_07_Action_Plan_Tracker); множину при цьому звужувати НЕ можна: `MapNode` рендерить `status` саме щоб показати втрати.
+> ✅ **Тракт дотягнуто (2026-07-27, ⚖️ власника).** `Dashboard::Home` рендерить `Dashboard::Map` замість спінера; дані — `org.trees.geolocated` з контролера, лише для html-гілки (JSON-споживач мапи не рендерить і за цей SELECT не платить). 🔴 **Дротування без скоупу було б НЕ фіксом, а вмиканням витоку:** ім'я стріму детерміноване, тож голий `"geospatial_matrix"` посадив би всіх глядачів застосунку в один канал і роздав координати й DID чужого флоту — рівно клас SEC.25. Тому продюсер і підписник пішли на `geospatial_matrix_org_{id}` одночасно з рендером, не після нього. Скоуп деривується `cluster&.organization_id`, і `return unless org_id` тут не перестраховка: `Cluster has_many :trees, dependent: :restrict_with_error` (⚖️ 2026-07-30 — доти `:nullify`), тож дерева без кластера як штатного стану більше немає, і адреси стріму в нього немає. Ліміт першого рендеру (`MAP_NODE_LIMIT`) — свідома стеля: понад неї сторінка показує підмножину флоту, бо кластеризація маркерів = нова JS-залежність (→ [`00_07`](00_07_Action_Plan_Tracker) UI.4). Живі оновлення ліміту не знають — `broadcast_replace` у ціль, якої нема в DOM, Turbo тихо ігнорує. ⚡ **[UI.4, 2026-08-17] Стеля тепер ОГОЛОШЕНА НА ЕКРАНІ, а не лише тут.** Доти HUD друкував сам `@trees.size`, тобто **зрізане** число як факт про флот: 10 000 геолокованих дерев читались «500», і побачити стелю міг лише той, хто відкривав контролер. Тепер під лічильником стоїть `measurement_coverage(@trees.size, map_total)` — той самий One-Home, що в [`ARCH.84`](00_07_Action_Plan_Tracker), тож рядок зʼявляється рівно тоді, коли зріз стався, і нових локаль-ключів не потребує. ⚡ COUNT платимо **лише впершись у стелю** (нижче неї показане й ціле рівні за побудовою) — та сама арифметика, якою сусідній рядок боронить `.size` замість `.count`. ⚠️ **Підпис каже «на мапі», а не «живих активних» (`nodes_on_map`):** набір — усі геолоковані дерева **без фільтра статусу**, загиблі й зняті теж, і звужувати його НЕ можна: `MapNode` рендерить `status` саме щоб показати втрати.
 >
 > 🔴 **І вісь СКОУПУ ортогональна всім трьом.** `"telemetry_stream"` був голим глобальним рядком: продюсер є, підписник є, маршрут є — тракт «здоровий» за будь-якою з осей вище, і при цьому віддавав кожному автентифікованому глядачу `uid`, IP та сирий payload шлюзів УСІХ організацій. Полагоджено org-скоупом (2026-07-27, [`00_07`](00_07_Action_Plan_Tracker) SEC.25). Чому цього не бачить REST/Pundit-аудит: HTTP-відповідь `/telemetry/live` тенант-даних не несе взагалі — це хром сторінки й порожній плейсхолдер, а витік приїжджає вебсокетом **після** підписки. Тож перевіряти скоуп стріму мусить окремий гейт, і `SEC.16` тут не сусід, а інша вісь.
 >
@@ -1073,7 +1082,7 @@ START: Що це за компонент?
 >
 > 🔒 **Чому екстрактор на AST, і чому набір методів дериваний із ГЕМА** — обидва рішення куплені виміряними помилками, не стилем. Регекс сусіднього гейта (§8.1а) вимагає багаторядкового виклику, тож однорядковий `broadcast_*_to(...)` для нього не існує. А будь-який патерн на іменах хибний в ОБИДВА боки: `broadcast_\w*_to` пропускає не-`_to` форми, а `broadcast_\w+` загрібає власні приватні хелпери застосунку, яких у дереві вдвічі більше за самі гем-виклики. Тому набір беруть із `Turbo::Streams::Broadcasts` ∪ `Turbo::Broadcastable` у рантаймі — апгрейд turbo-rails покривається без правки гейта. І окрема пастка, знайдена мутацією вже після «зеленого»: **безаргументний** виклик (`broadcast_refresh`) дає Ripper-форму `:vcall`, яку перший walker не обробляв — тобто гейт був сліпий рівно до найідіоматичнішої форми того, що забороняє. Стелі гейта названі в шапці спеки (пінить ІМʼЯ приклада-доказу, не його доказовість · походження org-токена статично невидиме · підписка в обхід хелпера невидима · **клас із форми ІМЕНІ, а форма доказу — з КАРДИНАЛЬНОСТІ сторінки**, чого екстрактор не бачить у принципі). Останню стелю купив реальний промах: `Gateways::Show` був зареєстрований на приклад крос-org-404, який іде `as: :json` — тобто HTML-гілки зі стрімом не рендерить, і сторінка спокійно віддавала б чуже імʼя каналу (доведено мутацією: підміна на `Gateway.last.uid` лишалась зеленою). Скоуп там доведений транзитивно — org-скоуплений `find` стоїть ПЕРЕД `respond_to`, — а недоведеним лишалось саме імʼя; тепер обидва сайти цього класу пінені рівністю множини на HTML-гілці.
 
-> 🧱 **Імена стрімів виводить ОДИН дім — `lib/turbo_streams/name.rb`, і кличуть його обидві сторони тракту** (2026-07-28). Таблиця нижче — читабельне дзеркало, а не джерело: правити імена там. 🔴 Чому це несуче, а не косметика: до цього кожне з чотирьох рядкових імен було написане руками **одинадцять разів** через два шари (5 підписок + 6 броадкастів), і сторони не звіряло ніщо. Один символ різниці дає або тихо мертвий тракт, або — якщо втрачено саме токен `_org_` — живий крос-тенант витік. ⚠️ **Чесно про доказову базу:** розходжень самого ІМЕНІ СТРІМУ репо ще не відвантажувало (прецедентів нуль), а три відомі катастрофи цього роду (`wallet` проти `[wallet, :transactions]` · `transaction_{id}` проти `blockchain_transaction_{id}` · `actuator_card_{id}` проти `actuator_{id}`) сиділи на **сусідній осі — target-id і record-форма**, якої дім імен не накриває. Виправдання дому інше й вужче: найбільший радіус ураження (втрата `_org_` = витік, чого жодна з тих трьох дати не могла) плюс здешевлення гейт-пари ↓. **Сусідня поверхня — target-id — досі рукописна по обидва боки, і дому в неї немає** (інвентар, межа класу й чому `dom_id` тут НЕ безкоштовний → [`00_07`](00_07_Action_Plan_Tracker) UI.4; механіка — §8.3). ⚠️ Числа сайтів тут свідомо НЕ стоїть: воно вже двічі розійшлося між домами, а відтворюється лише під визначенням скоупу, якого жоден із них не проговорював — за ширшим читанням («рукописний id, що мусить збігтися у двох незалежних місцях») клас удвічі більший. Лічильник тут карав би за кожен майбутній дедуп; інвентар живе в трекері, правило — тут. Тобто дім прибирає клас **конструктивно**, замість ловити його постфактум, і заразом здешевлює планований гейт-пару з [`UI.4`](00_07_Action_Plan_Tracker): обидві сторони тепер буквально кличуть ту саму функцію. ⚠️ Що дім НЕ робить: він не доводить, що передана організація — глядачева. Це питання «чи МОЖЕ це зʼєднання слухати цей стрім», і обидва факти разом існують лише в `subscribed` власного каналу (→ [`00_07`](00_07_Action_Plan_Tracker) SEC.25 Ф1). Render-time assert свідомо відкинуто: він тавтологічний (усі три контролери виводять org тим самим виразом, з яким його б і порівнювали) і недосяжний для компонент-спек-харнеса, що рендерить через `ApplicationController.renderer`, де `current_user` хелпером не оголошений.
+> 🧱 **Імена стрімів виводить ОДИН дім — `lib/turbo_streams/name.rb`, і кличуть його обидві сторони тракту** (2026-07-28). Таблиця нижче — читабельне дзеркало, а не джерело: правити імена там. 🔴 Чому це несуче, а не косметика: до цього кожне з чотирьох рядкових імен було написане руками **одинадцять разів** через два шари (5 підписок + 6 броадкастів), і сторони не звіряло ніщо. Один символ різниці дає або тихо мертвий тракт, або — якщо втрачено саме токен `_org_` — живий крос-тенант витік. ⚠️ **Чесно про доказову базу:** розходжень самого ІМЕНІ СТРІМУ репо ще не відвантажувало (прецедентів нуль), а три відомі катастрофи цього роду (`wallet` проти `[wallet, :transactions]` · `transaction_{id}` проти `blockchain_transaction_{id}` · `actuator_card_{id}` проти `actuator_{id}`) сиділи на **сусідній осі — target-id і record-форма**, якої дім імен не накриває. Виправдання дому інше й вужче: найбільший радіус ураження (втрата `_org_` = витік, чого жодна з тих трьох дати не могла) плюс здешевлення гейт-пари ↓. **Сусідня поверхня — target-id — має власні доми й власний гейт (§8.3).** Дім імен прибирає розбіжність **конструктивно**, замість ловити її постфактум: обидві сторони кличуть ту саму функцію. ⚠️ Що дім НЕ робить: він не доводить, що передана організація — глядачева. Це питання «чи МОЖЕ це зʼєднання слухати цей стрім», і обидва факти разом існують лише в `subscribed` власного каналу (→ [`00_07`](00_07_Action_Plan_Tracker) SEC.25 Ф1). Render-time assert свідомо відкинуто: він тавтологічний (усі три контролери виводять org тим самим виразом, з яким його б і порівнювали) і недосяжний для компонент-спек-харнеса, що рендерить через `ApplicationController.renderer`, де `current_user` хелпером не оголошений.
 >
 > Гейт тримає це трьома окремими інваріантами понад скоуп: **рядкове імʼя, зібране руками, — червоне як ФОРМА** (навіть з правильним скоупом: воно виведене окремою копією); **на боці ПІДПИСКИ легальні лише два джерела** — дім або сам AR-запис; і **на боці ПРОДЮСЕРА непрозора адреса легальна лише за походженням**. Усі три mutation-verified.
 >
@@ -1231,7 +1240,7 @@ Turbo::StreamsChannel.broadcast_replace_to(
 >
 > 🔴 **«Дані» включають АТРИБУТИ, і саме ця половина правила пережила два попередні зняття (UI.11 крок 3, 2026-08-06).** Мапа й сайдбар були випадками серверного ВМІСТУ — його видно оком. Останній permanent-вузол дерева, `#theme-switcher`, не мав видимого тексту взагалі: усередині нього стояв `aria_label: t("theme.toggle_label")`, тобто локалізований рядок в **атрибуті**. Наслідок був такий самий (Turbo пересаджує старий вузол, morph permanent пропускає взагалі — `MorphingPageRenderer#preservingPermanentElements` просто виконує колбек без Bardo), але дефект був невидимий для зрячого QA і платив за себе **чужим обходом**: `LocaleSwitcher` мусив ходити повним перезавантаженням, інакше ім'я тумблера застрягало мовою першого візиту. **Рефлекс: питай не «чи видно там серверні дані», а «чи є в цьому піддереві бодай один рядок, який породив сервер» — включно з `aria-*`, `title`, `alt`, `value` і `data-label`.**
 >
-> ✅ **Станом на 2026-08-06 permanent-вузлів у дереві НЕМАЄ ЖОДНОГО**, і це міняє форму майбутнього гейта: замість allowlist'а дозволених id (реєстр, що гниє тихо) інваріант записується як заборона з іменованим винятком-нулем. Носій сьогодні — компонентна спека `theme_switcher_spec` (пін на ВІДСУТНІСТЬ атрибута) плюс браузерний приклад, що пінить сам інваріант — «ім'я тумблера дорівнює мові сторінки після перемикання» (mutation-verified: повернення атрибута червонить його поіменно). Ратифікація політики цілком — [`00_07`](00_07_Action_Plan_Tracker) UI.11.
+> ✅ **Станом на 2026-08-06 permanent-вузлів у дереві НЕМАЄ ЖОДНОГО**, і тримає це заборона з нульовим винятком — `spec/quality/no_turbo_permanent_spec.rb`, а не allowlist дозволених id (реєстр, що гниє тихо); поведінкову половину — `spec/features/dashboard_browser_smoke_spec.rb`.
 
 > 🔬 **Третя форма власності, знайдена 2026-08-18: ціль, яку не вміє ЖОДЕН фрагмент.** Дві попередні ноти розрізняли, ХТО володіє формою (сторінка vs продюсер). Стрічка подій дашборда додає випадок, де питання «який фрагмент слати» не має відповіді взагалі: її вміст — **похідний міжсутнісний рейтинг** (три незалежні запити по 3, злиті, пересортовані за `created_at` і зрізані до 8). Продюсер тут не знає ні свого місця в рейтингу, ні кого він витісняє, ні чи взагалі проходить зріз — тож `prepend` дає **неправильне дієслово** (список росте нескінченно, кап-3 на тип і зріз-8 не шануються), а заміна контейнера тягне **locale-залежний payload** (рядок несе виклики `t()`, а стрім спільний для всіх глядачів орг.). **Правило: коли ціль — похідний рейтинг НАД кількома сутностями, push-HTML нелегальний не через власність, а через ВІДСУТНІСТЬ форми; лишаються рівно два кандидати — сторінковий сигнал і locale-free `turbo_frame`-заглушка, і сигнал домінує (нуль нових маршрутів, дебаунс у гемі).** ⚠️ Ціна ця, однак, вимагає передумови з нот вище: сигнал легальний ЛИШЕ якщо весь клієнтський стан сторінки має присуд (див. інвентар §8.1) — для дашборда це стало правдою аж 2026-08-17, коли полотно мапи оголосило себе непрозорим для морфу. **Тобто «яку форму слати» і «чи сторінка переживе морф» — одне питання, рознесене на дві секції, і читати їх треба разом.**
 >
@@ -1270,7 +1279,7 @@ end
 
 Іменовані DOM-цілі, що використовуються Sidekiq workers для інжекції контенту в реальному часі:
 
-> 🧱 **Target-id — це та сама двостороння угода, що й імʼя стріму, але дому в неї ще немає, і саме на ній репо реально відвантажувало баги.** Розходження імені СТРІМУ прецедентів не має жодного; розходження ЦІЛІ дало три (`transaction_{id}` проти `dom_id` · `actuator_card_{id}` проти `actuator_{id}` · голий `wallet` проти композитного `[wallet, :transactions]`). Симптом завжди однаковий і безшумний: Turbo мовчки ігнорує `broadcast_replace` у ціль, якої в DOM немає.
+> 🧱 **Target-id — це та сама двостороння угода, що й імʼя стріму, і саме на ній репо реально відвантажувало баги.** Дім цілі — метод класу чи константа компонента, який її рендерить; гейт — `spec/quality/turbo_target_id_home_spec.rb` (курований реєстр префіксів: нову ціль допиши туди). Розходження імені СТРІМУ прецедентів не має жодного; розходження ЦІЛІ дало три (`transaction_{id}` проти `dom_id` · `actuator_card_{id}` проти `actuator_{id}` · голий `wallet` проти композитного `[wallet, :transactions]`). Симптом завжди однаковий і безшумний: Turbo мовчки ігнорує `broadcast_replace` у ціль, якої в DOM немає.
 >
 > ⚠️ **«Просто вживай `dom_id`» — пастка, записана тут ПІСЛЯ виміру.** `dom_id(record, prefix)` завжди вставляє `param_key` МІЖ префіксом і id, тобто `dom_id(tree, :map_node)` дає `map_node_tree_42`, а не `map_node_42`. Безкоштовна заміна лише там, де рукописний рядок уже дорівнює `{param_key}_{id}` без описового слова (`actuator_{id}`, `ews_alert_{id}` — обидва вже на `dom_id`; третій, `blockchain_transaction_{id}`, знято зрізом W1). З описовим префіксом це **координоване перейменування обох боків**, а там, де id ключується на не-PK колонку (`ota_progress_{uid}`), `dom_id` непридатний у принципі.
 >
@@ -1296,7 +1305,7 @@ end
 
 > ✅ **Цілей без сторінки більше немає** (2026-07-27) — і жодного продюсера в порожнечу теж. Останній тракт (`command_status`) дотягнуто; решту пʼять знято того ж дня разом із їхніми продюсерами.
 >
-> 🧭 **Два дефекти, які легко сплутати, бо симптом однаковий («нічого не оновлюється»).** «Нікуди» = сторінка не рендерить `target`; «нікому» = ніхто не підписаний на стрім. Тут довелось закрити ОБИДВА, послідовно: спершу сторінка почала рендерити ціль, і лише тоді підписка стала осмисленою. Гейта на жодну з цих осей поки НЕМА (він — відкритий пункт [`00_07`](00_07_Action_Plan_Tracker) UI.4); а коли зʼявиться, він за побудовою бачитиме лише другий: пара «продюсер ⟷ підписник» відповідає на «чи є кому слухати», і структурно не може відповісти на «чи рендериться ціль». Тобто вісь «ціль існує в DOM» лишається на читанні навіть після того гейта.
+> 🧭 **Два дефекти, які легко сплутати, бо симптом однаковий («нічого не оновлюється»).** «Нікуди» = сторінка не рендерить `target`; «нікому» = ніхто не підписаний на стрім. Тут довелось закрити ОБИДВА, послідовно: спершу сторінка почала рендерити ціль, і лише тоді підписка стала осмисленою. Гейта на жодну з цих осей немає: пару «продюсер ⟷ підписник» відкинуто виміром (§8.1), а «ціль існує в DOM» статично не видна — обидві тримає читання.
 >
 > `Alerts::Badge` тут більше немає — і компонента теж немає ніде: разом із його єдиним продовим рендерером (`EwsAlert#broadcast_status_change`, тракт із ціллю, якої не існувало в DOM жодної сторінки) знято сам клас, його спеку, Lookbook-preview і 4-локальний скоуп `alerts.badge.*`. Наслідок зняття, який лишається чинним: із `StatusBadge::STYLES` зник **носій колізії** `active` (див. §6.1), тож прибирання мертвих записів звідти безпечне.
 >
@@ -1317,7 +1326,7 @@ end
 | `scope="col"` на `<th>` | Всі заголовки таблиць |
 | `focus-visible:` а не `focus:` | 100% відповідність у всьому дереві компонентів. ⚠️ Числа тут немає свідомо — нижня межа «83+» стояла з 07-2026 і не рухалась, поки дерево росло; перевірка = греп за голим `focus:` (без `-visible`/`-within`) по `app/views/**`, і сьогодні він дає нуль |
 | `aria-hidden="true"` на декоративних елементах | Іконки бічної панелі, фонові текстові водяні знаки |
-| Клавіатурно-навіговані focus rings | `focus-visible:ring-2 focus-visible:ring-gaia-primary` на всіх інтерактивних елементах |
+| Клавіатурно-навіговані focus rings | `focus-visible:ring-2 focus-visible:ring-gaia-primary-strong` на всіх інтерактивних елементах (деструктивна дія — `ring-status-danger-accent`); інше кільце червонить `spec/quality/focus_ring_contrast_spec.rb` |
 | 🔴 **Колір ТЕКСТУ під `hover:` тримає AA так само, як спокій** | Бренд-емералд `--gaia-primary` **провалює** AA у світлій темі (виміряно 2.52:1 на хлібній крихті), тож для тексту під станом бери ПАРНИЙ токен `hover:text-gaia-primary-strong` — у темній його значення тотожне, тож вона не змінюється. ⚠️ Стан вимірюється лише браузером і лише ПІСЛЯ переходу (`transition-*` робить перше читання старим); носій — два приклади `:hover` у `contrast_root_tokens_spec` [UI.3, 2026-08-19] |
 | Контрастність кольорів | ⚠️ **НЕ гарантована автоматично — токен придатний для ПОВЕРХНІ, а не «взагалі».** Семантичні токени дають тем-парність, але не контраст: пару `text-*` × `bg-*` треба міряти на тій поверхні, де вона реально стоїть. Зокрема `gaia-primary` — бренд-акцент (§3.1), і як ТЕКСТ на світлих `gaia-*`-поверхнях він AA не тримає. **Партнерів у нього ДВА, і плутати їх — окремий режим відмови:** `gaia-primary-text` — текст **НА** ньому (на `bg-gaia-primary`), `gaia-primary-strong` — сам бренд **у ролі тексту** на пастельній/тонованій поверхні. Тобто питання не «який emerald узяти», а **по який бік фону стоїть напис**. **Статичним сканом це невимірне** — фактичний фон часто приходить від батьківського компонента або з `<body>`, — тож гейт `spec/quality/design_token_existence_spec.rb` судить ІСНУВАННЯ токена й ніколи придатність. ✅ **Але машинний ПРИЛАД відтепер є (2026-08-07):** `lib/silken_net/contrast.rb` (WCAG-арифметика, pure Ruby, оракули з WebAIM + W3C ACT) + `spec/support/contrast_audit.rb` (браузерний збирач через cuprite). Він розв'язує фактичну пару в рендері, компонує стек напівпрозорих шарів і судить кожну тему окремо. ✅ **І це вже ГЕЙТ, а не лише інструмент** (2026-08-18): `contrast_root_tokens_spec` і `auth_contrast_spec` обидва червонять сюїту на провалі AA, а `contrast_contour_registry_spec` стереже ПОПУЛЯЦІЮ. Виміряні числа й черга → [`00_07` UI.3](00_07_Action_Plan_Tracker). 🔴 **Дві сліпоти приладу зняті, і читати їх треба РАЗОМ, бо вони лягли на ОДИН вузол:** (а) текст контрола, що живе в **атрибуті** (`input[type=submit]` несе підпис у `value`), обхідник текстових вузлів не бачив за побудовою — такий вузол не потрапляв навіть у кошик «невимірне», тобто повний облік трьох кошиків його відсутності не показував; (б) `backdrop-filter` обривав обхід фону як `painted_backdrop`, хоча blur однорідного поля **колір не міняє** — через це весь вміст скляної картки був «відмовою міряти». Разом вони ховали живий дефект: підпис кнопки входу давав **2.28:1** у світлій темі. **Рефлекс, ширший за прилад: коли інструмент має кошик «не зміг виміряти», це перелік місць для РУЧНОГО огляду, а не перелік того, що пройшло — а вузол, якого немає в ЖОДНОМУ кошику, не має навіть цього сигналу.** Стелі обох половин названо в шапці збирача |
 | `disabled:opacity-50 disabled:cursor-not-allowed` | Всі відключені кнопки (наприклад, видалення PhotoCard) — тут прозорість ЗАКОННА: `disabled` є нормативним винятком 1.4.3 |
@@ -1350,7 +1359,7 @@ end
 
 ```ruby
 # ✅ Канонічне focus ring для всіх інтерактивних елементів
-class: "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gaia-primary"
+class: "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gaia-primary-strong"
 
 # ✅ Патерн переходу
 class: "transition-all duration-200 ease-in-out"
@@ -1442,15 +1451,17 @@ config.lookbook.preview_paths = [ root.join("spec/components/previews").to_s ]
 
 Щоб розширити систему семантичних колірних токенів новим кольором статусу:
 
-1. **Define CSS variables** in `app/assets/tailwind/application.css` for both `:root` and `.dark`:
+1. **Define CSS variables** in `app/assets/tailwind/application.css` for both palettes — `:root` (light) and the dark media block (no element carries a `.dark` class, §3):
    ```css
    :root {
      --status-new: #e0f2fe;
      --status-new-text: #075985;
    }
-   .dark {
-     --status-new: #0c4a6e;
-     --status-new-text: #bae6fd;
+   @media screen and (prefers-color-scheme: dark) {
+     :root {
+       --status-new: #0c4a6e;
+       --status-new-text: #bae6fd;
+     }
    }
    ```
    2. **Зареєструйте токен** у блоці `@theme` в `application.css`:
@@ -1473,13 +1484,26 @@ config.lookbook.preview_paths = [ root.join("spec/components/previews").to_s ]
 ```ruby
 # Controller
 def index
-  @pagy, @trees = pagy(Tree.includes(:cluster, :tree_family).active, items: 20)
+  @pagy, @trees = pagy(@cluster.trees.includes(:tree_family).order(:did), limit: 20)
 end
 
 # View
 render Views::Shared::UI::Pagination.new(
   pagy: @pagy,
-  url_helper: ->(page:) { helpers.cluster_trees_path(@cluster, page: page) }
+  url_helper: ->(page:) { cluster_trees_path(@cluster, page: page) }
+)
+```
+
+**Порядок списку — явний і повний:** унікальна колонка або сама є порядком (`uid`, `name`, `did`), або стоїть хвостом (`created_at: :desc, id: :desc`). Без цього PostgreSQL вільний переставити рядки між запитами, і рядок потрапляє на дві сторінки або на жодну.
+
+**Список із фільтрами** проводить їх трьома точками, і пропустити жодної не можна [UI.7]: контролер — `filters = list_filters(:status, :severity)`, і з того самого переліку читає сам ЗАПИТ, не з `params` (перелік поіменний: чужий ключ запиту для маршрут-хелпера був би опцією, а не даними; масив і половина складеного фільтра в нього не потрапляють, тож не фільтрують і не заявляють про себе), сторінка — `FilterNotice` над списком і `Pagination` з тими самими фільтрами під ним:
+
+```ruby
+render Views::Shared::UI::FilterNotice.new(filters: @filters, clear_href: alerts_path)
+render Views::Shared::UI::Pagination.new(
+  pagy: @pagy,
+  filters: @filters,
+  url_helper: ->(**query) { alerts_path(**query) }
 )
 ```
 
@@ -1491,14 +1515,14 @@ render Views::Shared::UI::Pagination.new(
 # ✅ Good — eager load everything the view needs
 def index
   @pagy, @logs = pagy(
-    AuditLog.includes(:user).order(created_at: :desc),
-    items: 20
+    AuditLog.includes(:user).order(created_at: :desc, id: :desc),
+    limit: 20
   )
 end
 
 # ❌ Bad — N+1 when the view calls log.user.full_name
 def index
-  @pagy, @logs = pagy(AuditLog.order(created_at: :desc), items: 20)
+  @pagy, @logs = pagy(AuditLog.order(created_at: :desc, id: :desc), limit: 20)
 end
 ```
 
@@ -1577,7 +1601,7 @@ render Views::Shared::UI::Pagination.new(pagy: @pagy, url_helper: ->(page:) { pa
 render Views::Shared::UI::EmptyState.new(title: "Немає даних.", colspan: 5)
 
 # Умовні класи
-span(class: tokens("text-tiny uppercase", "text-red-500": danger?, "text-emerald-500": !danger?))
+span(class: tokens("text-tiny uppercase", "text-status-danger-accent": danger?, "text-gaia-primary-strong": !danger?))
 
 # Web3 адреса з кнопкою копіювання
 render Views::Shared::Web3::Address.new(address: "0x1234...")
@@ -1636,7 +1660,7 @@ Layout-компоненти (`AuthLayout`, `DashboardLayout`) використо
 3. **`bin/rails tailwindcss:build` обов'язковий перед тестами**, якщо layout-компоненти посилаються
    на скомпільовані CSS-файли.
 
-> **CSRF** — `protect_from_forgery with: :exception` + Bearer-bypass через `handle_unverified_request`: дім опису — §1 (архітектура контролера).
+> **CSRF** — `protect_from_forgery with: :exception` + Bearer-bypass через `handle_unverified_request`: дім опису — [`04_03 §1`](04_03_REST_API_v1_Reference).
 
 ---
 
@@ -1658,8 +1682,8 @@ Layout-компоненти (`AuthLayout`, `DashboardLayout`) використо
    - Працює як у controller-render контексті, так і в `Component.new(...).call` (specs/Turbo broadcasts)
    - Для анонімних subclasses (`Class.new(Component)` у тестах) scope обчислюється по першому named ancestor
    - **Міграція завершена:** всі компоненти переведені на `t(".key")` relative-lookup. Абсолютні `t("alerts.table.severity")` залишаються тільки для cross-scope ключів (ключ із сусіднього компонента). ⚠️ **І саме ця форма має названу ціну, бо ламається ТИХО** ([`00_07`](00_07_Action_Plan_Tracker) UI.4): абсолютний ключ у скоуп СУСІДНЬОГО компонента переживає перейменування того скоупа мовчки — `i18n-tasks` бачить ключ ужитим і не судить, чий він файл. **Тож коли два компоненти малюють ту саму кнопку, дім ключа — КОНСТАНТА на тому з них, кому скоуп належить** (`PhotoGallery::LOAD_MORE_KEY`), а сусід кличе її: залежність стає видимою, а перейменування — гучним. Голий абсолютний рядок лишається легальним лише там, де скоуп-власник стабільний за побудовою. `I18n.t()` у view-шарі повністю замінено на `t()` — 0 залишків. Detail-pattern та приклади — §12.6.
-4. **Controller-side strings.** Flash, error JSON, redirect notice — всі через `I18n.t("flash.<controller>.<action>")` / `I18n.t("errors.api.<code>")`. Hardcoded UA рядки у контролерах = CI failure. Детальний мапінг доменів — §12.8.
-5. **Mailer та service-worker.** Mailer templates (`app/views/<mailer>/*.erb`) та `pwa/service-worker.js` поки **out of scope** для авто-перевірки — їх локалізують вручну за тим самим патерном (`config/locales/mailers/...`, `pwa/...`). Service-worker не йде через I18n (це JS у браузері). Поточний backlog — §12.13.
+4. **Controller-side strings.** Flash, error JSON, redirect notice — всі через `I18n.t("flash.<controller>.<action>")` / `I18n.t("errors.api.<code>")`. CI ловить лише літерал після `title:` (`controller_title_literals_spec`, §12.8) і відсутній ключ; решту хардкоду — рев'ю (п. 1). Детальний мапінг доменів — §12.8.
+5. **Mailer та service-worker.** Mailer templates (`app/views/<mailer>/*.erb`) локалізовані (`config/locales/mailers/`) і **в периметрі** `i18n-tasks` (§12.8 «Пошта»). `pwa/service-worker.js` не йде через I18n (це JS у браузері) — §12.13.
 
 ### 12.2 Конфігурація
 
@@ -1758,8 +1782,8 @@ Array, Hash і `OrderedOptions`; з `true` він будує `Fallbacks.new(defa
 
 ```
 config/locales/
-├── defaults/<locale>.yml       # app-shell: name, theme, locale-switcher, accessibility
-├── components/<locale>.yml     # cross-cutting UI components
+├── defaults/<locale>.yml       # app-shell: locale-switcher, accessibility
+├── ui/<locale>.yml             # мітки shared/ui (`ui.status`, `ui.measurement`, …)
 ├── navigation/<locale>.yml     # sidebar, top bar, breadcrumb
 ├── sessions/<locale>.yml       # login screen
 ├── dashboard/<locale>.yml      # dashboard home
@@ -1811,7 +1835,7 @@ params[:locale] → cookies[:locale] → users.locale → Accept-Language → I1
 
 ### 12.5 LocaleSwitcher (`Views::Shared::UI::LocaleSwitcher`)
 
-Native `<form>` + `<select>` + `onchange="this.form.requestSubmit()"` — Rails-canonical pattern. Браузер сам обробляє позиціонування, keyboard navigation, focus management та accessibility — **нуль custom JS**, **без Stimulus**, **без Popover API**. Коли JS вимкнено, `<noscript>` показує submit button — форма працює end-to-end.
+Native `<form>` + `<select data-autosubmit>`; надсилає один делегований слухач `change` у `application.js`. ⛔ Не `onchange` в атрибуті: CSP (§18, `CSP_ENFORCE`) пускає inline-код лише з nonce, якого атрибут мати не може, тож обробник мовчки перестав би працювати. Браузер сам обробляє позиціонування, keyboard navigation, focus management та accessibility — **без Stimulus**, **без Popover API**. Коли JS вимкнено, `<noscript>` показує submit button — форма працює end-to-end.
 
 ```ruby
 # layout
@@ -1916,11 +1940,11 @@ uk:  { one: "1 фото", few: "%{count} фото",                     # 4 фо
 
 | Domain | YAML файл | Приклад ключа |
 |---|---|---|
-| Flash messages | `flash/{en,uk}.yml` | `flash.sessions.signed_in` |
-| Error JSON | `errors/{en,uk}.yml` | `errors.api.forbidden` |
-| Account Security | `account_security/{en,uk}.yml` | `account_security.mfa.disabled` |
-| Passwords | `passwords/{en,uk}.yml` | `passwords.reset.email_sent` |
-| M2M auth | `m2m_auth/<locale>.yml` | `m2m_auth.token.issued` |
+| Flash messages | `flash/<locale>.yml` | `flash.sessions.neural_link_established` |
+| Error JSON | `errors/<locale>.yml` | `errors.api.forbidden` |
+| Account Security | `account_security/<locale>.yml` | `account_security.mfa.disabled` |
+| Passwords | `passwords/<locale>.yml` | `passwords.forgot_sent_flash` |
+| M2M auth | `m2m_auth/<locale>.yml` | `m2m_auth.invalid_signature` |
 | **Заголовок сторінки** | `<domain>/<locale>.yml` | `clusters.index_title` · `trees.show_title` (інтерполяція — `%{name}`/`%{uid}`/`%{id}`) |
 | **Імена полів моделей** | `attributes/<locale>.yml` | `attributes.latitude` (глобально) · `activerecord.attributes.maintenance_record.user` (перекриття) |
 
@@ -1986,7 +2010,7 @@ bundle exec i18n-tasks check-normalized                 # YAML не у норм�
 
 **Усі три → red build напряму, і всі три дискримінують exit-кодом.** ⚠️ Твердження «`check-normalized` завжди виходить з нульовим кодом (upstream-quirk), тож його гейтить грепом по виводу» стояло тут, у §12.14, у скілі, в памʼяті й у самому `ci.yml` — і **померло**: на `i18n-tasks 1.1.2` гем повертає `:exit1 unless non_normalized.empty?` (`command/commands/data.rb`). Виміряно 2026-08-13 мутацією по одному механізму: ключ поза алфавітом → 1, битий YAML → 78 (усі три). Grep-обгортку знято з `ci.yml` — вона була ще й **недосяжна**, бо `run:` виконується під `bash -e`, тож `output=$(…)` уривав крок раніше; лишаючись, вона лише вчила читача, що цей exit-код нічого не вартий, і пінила англійське речення чужого гема, яке Dependabot може переписати. 🔴 **Локальний носій усіх трьох — `.githooks/pre-push`** ([`00_07`](00_07_Action_Plan_Tracker) I18N.4): доти `i18n_check` був єдиною смугою CI без локального еквівалента взагалі, і вона одного разу протримала `main` червоним, поки два зелені рани це маскували (джоба гейтована `ruby||ci`, тож docs-only коміти її не запускають). Runtime safety net (test env): `config.i18n.raise_on_missing_translations = true` — будь-який spec, що проходить по missing-ключу, валить CI.
 
-> 🔒 **Периметр i18n-гейтів як МНОЖИНА — бо поодинці кожен зелений і на своїй осі, а разом вони не покривають того, що здається покритим.** CLI-кроки вище тримають парність каталогу; решту осей тримають спеки в `spec/i18n/`: `enum_label_parity_spec` (джерело значень ⟷ базова локаль, двобічно) · `label_distinctness_spec` (мітки мусять РІЗНИТИСЬ там, де стани операційно різні — єдиний гейт, що свідомо ходить по всіх локалях) · `pluralization_gate_spec` (наявність plural-блоку; борг вичерпано 2026-08-21, а критерій звільнення переписано з англоцентричного «число останнє» на мовно-нейтральний «число — ЗНАЧЕННЯ після двокрапки, а не числівник при іменнику» — стеля в шапці) · `broadcast_payload_invariance_spec` (payload без локаль-залежної прози, §8.1а) · `controller_title_literals_spec` (жодного рядкового літерала після `title:`) · `locale_catalog_invariance_spec` (locale-інваріантні дані не множаться по локалях) · `i18n_tasks_config_spec` (шов «конфіг гейта ⟷ конфіг Rails») · `attribute_name_localization_spec` (ПЕРША половина `full_messages` — чи має ім'я поля ключ узагалі, §12.8) · `validation_message_agreement_spec` (ДРУГА половина того ж рядка — чи узгоджується generic-повідомлення з іменем поля будь-якого роду й числа, §12.8) · `spec/quality/token_ticker_parity_spec` (єдиний ПОЗА `spec/i18n/`: базова мітка мусить дорівнювати назві з `ERC20("…")` — вісь «локаль ⟷ чуже джерело», а не «локаль ⟷ локаль»). Додаючи гейт на нову вісь — допиши рядок сюди, інакше наступний читач вирішить, що осей рівно стільки, скільки CLI-кроків. ⚠️ Ця сітка **не покриває Phlex** (§12.14): `ApplicationComponent#t` для абсолютних ключів кличе голий `I18n.t`, якого цей конфіг не хукає.
+> 🔒 **Периметр i18n-гейтів як МНОЖИНА — бо поодинці кожен зелений і на своїй осі, а разом вони не покривають того, що здається покритим.** CLI-кроки вище тримають парність каталогу; решту осей тримають спеки в `spec/i18n/`: `enum_label_parity_spec` (джерело значень ⟷ базова локаль, двобічно) · `label_distinctness_spec` (мітки мусять РІЗНИТИСЬ там, де стани операційно різні — єдиний гейт, що свідомо ходить по всіх локалях) · `pluralization_gate_spec` (наявність plural-блоку; борг вичерпано 2026-08-21, а критерій звільнення переписано з англоцентричного «число останнє» на мовно-нейтральний «число — ЗНАЧЕННЯ після двокрапки, а не числівник при іменнику» — стеля в шапці) · `broadcast_payload_invariance_spec` (payload без локаль-залежної прози, §8.1а) · `controller_title_literals_spec` (жодного рядкового літерала після `title:`) · `locale_catalog_invariance_spec` (locale-інваріантні дані не множаться по локалях) · `i18n_tasks_config_spec` (шов «конфіг гейта ⟷ конфіг Rails») · `attribute_name_localization_spec` (ПЕРША половина `full_messages` — чи має ім'я поля ключ узагалі, §12.8) · `validation_message_agreement_spec` (ДРУГА половина того ж рядка — чи узгоджується generic-повідомлення з іменем поля будь-якого роду й числа, §12.8) · `breadcrumb_segment_parity_spec` (мітки крихт ⟷ маршрути) · `label_in_name_spec` (`aria-label` містить видимий текст, §9) · і два ПОЗА `spec/i18n/`: `spec/quality/enum_label_call_site_spec.rb` (сайт рендеру питає дім мітки, §12.14) · `spec/quality/model_message_localization_spec.rb` (повідомлення валідації — ключ, §12.14). Додаючи гейт на нову вісь — допиши рядок сюди, інакше наступний читач вирішить, що осей рівно стільки, скільки CLI-кроків. ⚠️ Ця сітка **не покриває Phlex** (§12.14): `ApplicationComponent#t` для абсолютних ключів кличе голий `I18n.t`, якого цей конфіг не хукає.
 
 Конфіг: `config/i18n-tasks.yml` (base locale `:en`, scan `app/` + `lib/`, `app/javascript` + `app/assets` excluded). **Перелік локалей там не дублюється** — деривується з `available_locales` (§12.2) через Erubi, fail-closed; шов «конфіг гейта ⟷ конфіг Rails» пінить `spec/i18n/i18n_tasks_config_spec.rb`, бо поодинці обидва боки лишаються зеленими навіть розійшовшись.
 
@@ -2175,8 +2199,8 @@ end
 | Шар | Файл | Відповідальність |
 |---|---|---|
 | Trigger | `Views::Shared::UI::MobileNavToggle` | Бургер-кнопка `<button>` (mobile-only, `md:hidden`) |
-| Drawer | `DashboardLayout#render_mobile_drawer` | `<aside role="dialog">` slide-in panel + `<div>` backdrop |
-| Behaviour | `app/javascript/controllers/mobile_nav_controller.js` | open/close, scroll-lock, focus-trap, Escape, Turbo-visit close |
+| Drawer | `DashboardLayout#render_mobile_drawer` | Нативний `<dialog>` зі slide-in і `::backdrop`; focus-trap, Escape і повернення фокуса дає браузер |
+| Behaviour | `app/javascript/controllers/mobile_nav_controller.js` | Тонкий шим: `showModal()`/`close()`, клік по backdrop, scroll-lock, `aria-expanded`, закриття на навігації |
 
 ### 13.2 Поведінка
 
@@ -2189,7 +2213,7 @@ end
   - Tab/Shift+Tab закільцьовуються всередині drawer (focus-trap)
 - **Escape** → close.
 - **Backdrop click** → close.
-- **Turbo `turbo:visit`** → close (щоб наступна сторінка не успадкувала open-state).
+- **Turbo `turbo:visit`** → close, лише коли адреса візиту ІНША: морф-refresh і редирект на ту саму адресу шухляду не закривають (§8).
 
 ### 13.3 Адаптивність
 
@@ -2274,9 +2298,10 @@ h3 { font-size: clamp(1.125rem, 1vw + 0.5rem,   1.25rem);  }
 ## 16. Codemod-Driven Migration (Phase 4)
 
 > Page-component migration from raw Tailwind to gaia tokens is automated
-> through a deterministic Ruby codemod. The migration is **incremental**:
-> each PR migrates a domain (trees / gateways / alerts / …), the codemod
-> guarantees consistent mapping, and the CI lint task prevents regressions.
+> through a deterministic Ruby codemod. The migration is **complete**
+> (2026-08-20): the default `gaia:lint_tokens` perimeter is the whole view layer, and the
+> CI lint task prevents regressions. The codemod stays as the remedy that task prints for
+> a new raw class; it is not visually neutral, so check both themes after a run.
 
 ### 16.1 Tooling
 
@@ -2332,8 +2357,9 @@ LINT_SCOPE=app/views/components/gateways/ bin/rails gaia:lint_tokens
 Brand-glow / decorative Tailwind utilities never go through the codemod
 (значення тут — дзеркало SSOT: живий перелік = `allowlist` у `lib/tasks/gaia_lint.rake`, правити там):
 
-- `bg-emerald-500/10`, `bg-emerald-500/20` — login submit brand glow
-- `border-emerald-500/20` (with `animate-spin`) — spinner ring
+- `bg-[radial-gradient(var(--gaia-primary)_1px,transparent_1px)]` — dot-grid of the auth/error screens
+- `backdrop:bg-black/60` — scrim under the mobile drawer, black in both themes on purpose (§3.5); bare `bg-black` stays a violation
+- `justify-center p-6 bg-white w-fit` — QR quiet-zone of the MFA setup; the entry is the whole class string, so bare `bg-white` stays a violation
 - `text-emerald-900/5` — declared watermarks (`aria-hidden`)
 - `shadow-[0_0_8px_#10b981]` / `shadow-[0_0_8px_#ef4444]` — LED-glow пари (тінь — не текст і не сигнал; радіус ЄДИНИЙ 8px свідомо, щоб реєстр не ріс переліком форм)
 
@@ -2345,18 +2371,7 @@ These encode brand expression, not theme intent — leave them alone.
 
 ### 16.5 i18n locale-file convention
 
-```
-config/locales/
-├── defaults/      # app-shell, accessibility, theme, locale-switcher
-├── components/    # cross-cutting UI components
-├── navigation/    # sidebar, top bar, breadcrumb
-├── sessions/      # login screen
-├── dashboard/     # dashboard home
-└── trees/         # tree show page
-```
-
-Each domain = one folder × two files (`uk.yml` + `en.yml`). Keep nesting
-shallow (≤ 4 levels). See § 12.2 — same rules for new domains.
+Дім розкладки — §12.3: папка на домен × по файлу на **кожну** налаштовану локаль (`config.i18n.available_locales`). Неповний набір червонить `i18n-tasks missing` (§12.10).
 
 ---
 
@@ -2435,7 +2450,8 @@ Pair the responsive table with `Views::Shared::UI::Pagination.new(sticky_mobile:
 ```ruby
 render Views::Shared::UI::Pagination.new(
   pagy: @pagy,
-  url_helper: ->(page:) { alerts_path(page: page) },
+  filters: @filters,
+  url_helper: ->(**query) { alerts_path(**query) },
   sticky_mobile: true   # adds `gaia-pagination-sticky` CSS class
 )
 ```
@@ -2456,10 +2472,10 @@ The mobile labels come from `data-label`, which itself is i18n'd through the sta
 ### 18.1 Accessibility — WCAG 2.2 AA + WAI-ARIA 1.2
 
 - **Контрастність:** мінімум 4.5:1 для тексту, 3:1 для UI-елементів та non-text — **вимога, в обох темах.** Вимірювачі: контраст тримають браузерні контури (`spec/features/*_contrast_spec.rb`, обидві теми; перелік — `ContrastRegistry::CONTOURS` у `spec/support/contrast_registry.rb`, §9), решту axe-правил — advisory axe-lens (§18.9, `spec/features/axe_audit_spec.rb`). Кампанія сирої палітри → [`00_07`](00_07_Action_Plan_Tracker) UI.1.
-- **Focus visible:** `focus-visible:ring-2 focus-visible:ring-gaia-primary` на всіх інтерактивних елементах (canon WCAG 2.4.7).
+- **Focus visible:** `focus-visible:ring-2 focus-visible:ring-gaia-primary-strong` на всіх інтерактивних елементах (canon WCAG 2.4.7).
 - **Reduced motion:** глобальний `@media (prefers-reduced-motion: reduce)` у `application.css` — § 14.4.
 - **Semantic landmarks:** `<header role="banner">`, `<nav role="navigation">`, `<main role="main">`, `<aside>`, `<footer role="contentinfo">`.
-- **ARIA patterns:** офіційний APG (Authoring Practices Guide) для menu, dialog, disclosure. `LocaleSwitcher` — нативний `<select>` з auto-submit (`onchange` → `requestSubmit`), sr-only `<label>` + `aria-label` (без Popover/Stimulus — § 12.5).
+- **ARIA patterns:** офіційний APG (Authoring Practices Guide) для menu, dialog, disclosure. `LocaleSwitcher` — нативний `<select>` з auto-submit (`data-autosubmit` → `requestSubmit`), sr-only `<label>` + `aria-label` (без Popover/Stimulus — § 12.5).
 - **Keyboard nav:** Escape, Tab order, focus-trap (для drawer — забезпечується нативним `<dialog>.showModal()`, § 13.1).
 - **Touch targets:** мінімум 24×24 CSS px (WCAG 2.5.8), цільовий 44×44 (Apple HIG) для primary actions.
 - **Responsive tables:** `data-label` per `<td>` + `gaia-responsive-table` CSS — § 17 — зберігає семантику для AT, доступний на mobile.
@@ -2470,15 +2486,15 @@ The mobile labels come from `data-label`, which itself is i18n'd through the sta
 - **Pluralization:** `t(..., count:)` + CLDR rules (UA — 4 форми: one/few/many/other; EN — one/other).
 - **Інтерполяція:** ніяких зарезервованих ключів (`:locale`, `:scope`, `:default`).
 - **`<html lang>`:** SEO + screen readers (W3C HTML 5.2). Виставляється у `dashboard_layout`/`auth_layout` через `I18n.locale`.
-- **No hardcoded strings** у view-shared компонентах — `bin/migrate-tailwind-tokens` + `t(".key")` lazy-lookup pattern (§ 12.5).
-- **Locale = `uk`, не `ua`** — ISO-639-1 (§ 12.1).
+- **No hardcoded strings** у view-shared компонентах — `t(".key")` lazy-lookup pattern (§ 12.6).
+- **Locale = `uk`, не `ua`** — ISO-639-1 (§ 12.2).
 
 ### 18.3 Security — OWASP ASVS L2 + GitHub Security
 
 - **CSRF:** Rails default `protect_from_forgery` — `LocaleSwitcher` submit це звичайна form з authenticity token.
 - **Open-redirect guard:** `LocalesController#sanitized_referer` валідує `request.host == referer.host`.
 - **Cookie flags:** `httponly: true`, `same_site: :lax`, `secure: production?`.
-- **CSP:** дотримуємося існуючої політики (`csp_meta_tag`); inline-стилі заборонені.
+- **CSP:** дотримуємося існуючої політики (`csp_meta_tag`): inline-`<script>` — лише з nonce, `style`-атрибути дозволені (`style_src` несе `unsafe_inline` — Leaflet і `--gaia-col-N`, §17.2). Сирий колір у `style:` лишається дефектом теми (§3.5), хоч токен-гейти його й не бачать: вони сканують класи.
 - **HSTS / X-Frame-Options** *(інфра-шар — дім [`06_01`](06_01_Deployment_Kamal_Terraform) + `SECURITY_ASSURANCE_CASE.md`; тут лише те, що фронт на них спирається)*: HSTS — `force_ssl` (`production.rb`); `X-Frame-Options: DENY` + Permissions-Policy/COOP/CORP — `config/application.rb` (SEC.35: до 2026-09-02 лежали в ініціалізаторі й НЕ діяли — Rails копіює дефолти раніше; носій — `spec/requests/security_headers_spec.rb`).
 - **Dependency scanning:** GitHub Dependabot + `bundle audit` + `gh-advisory-database` на кожен PR (DoD § 18.9).
 - **Secret scanning:** GitHub native secret-scanning + push-protection (у CI).
@@ -2524,14 +2540,14 @@ DORA-вісь є CI/CD-предметом, а не фронтендовим, і 
 - [ ] WCAG AA contrast verified у обох темах (браузерні контури `contrast_*_spec` — двотемні; додатково axe-lens нижче), мінімум 4.5:1 для тексту
 - [ ] Keyboard reachable — Tab + Escape, focus order логічний
 - [ ] `prefers-reduced-motion` поважається (без важких decorative animations при reduce)
-- [ ] `focus-visible:ring-2 focus-visible:ring-gaia-primary` на нових інтерактивних елементах
+- [ ] `focus-visible:ring-2 focus-visible:ring-gaia-primary-strong` на нових інтерактивних елементах
 - [ ] No hardcoded EN/UK strings у `app/views/components/` чи `app/views/shared/` — `t(".key")` lazy-lookup
 - [ ] Cookie flags `secure / httponly / same_site` встановлені де писали cookie
 - [ ] No open-redirect — `referer` валідується проти `request.host`
 - [ ] Conventional Commit message (`feat(scope):` / `fix(scope):` / `docs(scope):`)
 - [ ] `bin/rubocop && bin/rspec spec/views/ spec/requests/<changed>` зелено
-- [ ] `bin/rails gaia:lint_tokens` зелено (§ 16) — дефолт покриває `shared/`, а торкнуті доменні файли ганяй через `LINT_SCOPE=`
-- [ ] `parallel_validation` (Code Review + CodeQL) пройшов або addressed
+- [ ] `bin/rails gaia:lint_tokens` зелено (§ 16) — дефолт судить увесь вʼю-шар (`components/` · `shared/` · `layouts/`), `LINT_SCOPE=` звужує прогін до одного шляху
+- [ ] Рев'ю закрите, CodeQL (default-setup GitHub) без нових знахідок
 
 **Axe-lens існує з 2026-08-20** (⚖️ ADVISORY, не HARD — [`00_07`](00_07_Action_Plan_Tracker) UI.3): `COVERAGE=0 bin/rspec spec/features/axe_audit_spec.rb --tag advisory` ганяє axe-core по обох контурах `ContrastRegistry` (дефолтний прогін і CI спеку не бачать — тег вимкнено у `rails_helper`; знахідки тріажаться в трекер). Стелі названі в шапці спеки: одна тема за прогін, `color-contrast` вимкнено (вісь тримають власні двотемні контури), популяція = контури реєстру. ⚠️ Matcher гема `be_axe_clean` на Cuprite мертвий ОБОМА шляхами (selenium `driver.manage` ⊥ `execute_async_script` на сирому Browser — виміряно) — спека кличе axe власним poll-ом, а гем є носієм `axe.min.js` (версія їде атомарно з `bundle update`).
 
