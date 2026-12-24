@@ -80,7 +80,7 @@ API підтримує **два паралельні механізми** авт
 Authorization: Bearer <token>
 ```
 
-- Токен генерується при успішному POST `/login` (поле `token` у відповіді).
+- Токен генерується при успішному POST `/login` у форматі JSON (поле `token` у відповіді); сам запит несе CSRF-токен сторінки входу (§5.1) — окремого входу для зовнішнього API-клієнта немає.
 - Реалізація: `User.find_by_token_for(:api_access, token)` — Rails 8 `generates_token_for`. ⚠️ **[SEC.16] Purposes ДВА, і резолвер пробує обидва:** `:api_access` (людина) ⊥ `:m2m_access` (машина, §1.4). Вони ізольовані криптографічно — токен одного не резолвиться іншим, — і саме цим `authenticate_user!` знає, кого автентифікував; наслідок для scope тримає allowlist у §1.4.
 - Токен має термін дії 30 днів.
 - **Обмеження на вхід:** rate limit — 5 спроб за 1 хвилину (HTTP 429 при перевищенні).
@@ -94,7 +94,7 @@ Authorization: Bearer <token>
 - Захист від Session Fixation: `reset_session` перед встановленням нової сесії — **і симетрично на виході** [SEC.16, 2026-08-15]. Логаут доти знімав рівно `session[:user_id]`, тобто ОДИН ключ із трьох: `:ps` і `:acting_org_id` переживали вихід і лежали в cookie до наступного логіну. Доступу це не давало (`authenticate_user!` вимагає `:user_id`), тож клас — не діра, а **залишковий слід**, і найдорожчий із трьох саме `:acting_org_id`: на спільному пристрої в браузері лишалась організація, в контексті якої працював попередній оператор.
 - 🔴 **Звіряльників salt-stamp'а ЧОТИРИ, спільного предка в них немає, і саме тому предикат живе на МОДЕЛІ** (`User#session_salt_matches?` / `#session_salt_stamp`, [SEC.16] 2026-08-15): `BaseController#authenticate_user!` · `LocalesController` (успадковує сестру `ApplicationController`, власного `current_user` не має) · `ApplicationCable::Connection#verified_user` (ActionCable, не ActionController) · route-constraint `/sidekiq` у `config/routes.rb`. **Розходження між ними означало б, що один шлях переживає ревокацію, яку інший уже застосував** — тож форма звірки мусить бути ОДНА, і тепер вона фізично одна. ⚠️ Найтихіша частина периметра — четвертий сайт: він живе в `config/`, тому рецепт «`rg password_salt app/`» його не бачить ЗА ПОБУДОВОЮ.
   **Форма fail-CLOSED, і це не оборонність:** `password_salt` віддає `nil`, поки нема `password_digest`, а попереднє порівняння `session[:ps].to_s == user.password_salt.to_s.last(10)` згортало ОБИДВА боки в `""` — тобто для акаунта без пароля перевірка ставала **істинною** в усіх чотирьох місцях одразу. Сьогодні недосяжно (валідація вимагає пароль) і лишиться недосяжним за побудовою — акаунт без пароля не створюється. Форма лишається (коштує один предикат) як захист без запланованого пускача, а не як конструкція, що чекає свого тригера. Носій — `spec/models/user_spec.rb` (мутація на стару форму червонить рівно fail-CLOSED-приклади, позитивні лишаються зеленими).
-- Rack::Attack `account_security/ip` (10/хв на PATCH/DELETE `/account_security*`) — step-up brute-force guard підбору `current_password` **[SEC.16]**.
+- Rack::Attack `account_security/ip` (10/хв на будь-який запис під `/account_security*` — усе, крім GET/HEAD, тож і POST-ротація recovery-набору) — step-up brute-force guard підбору `current_password` **[SEC.16]**.
 - 🔴 **Обмежувачів на auth-шляху ДВА, вони незалежні, і safelist ОДНОГО не звільняє від другого — це присуд, не недогляд** [SEC.32, ратифіковано 2026-08-14]. Rack::Attack (ініціалізатор, IP-keyed, має safelist на loopback і приватні мережі) ⊥ **Rails-нативний `rate_limit` у контролері** (`sessions#create` 5/хв · `passwords#create` 3/5хв; `passwords#update` не має). Виміряно: `safelists["allow-localhost"].matched_by?` віддає `true` для `127.0.0.1`, а шостий `POST /login` із тієї ж адреси все одно дістає **429**.
   **Підстава розділення — різні предмети захисту.** Edge-шар боронить від ОБСЯГУ (скани, DoS), і там «внутрішня адреса» є осмисленим винятком. Контролерний ліміт боронить КОНКРЕТНИЙ обліковий запис від перебору пароля — а внутрішній брутфорс є таким самим брутфорсом, тож скомпрометований внутрішній хост це рівно той сценарій, проти якого ліміт і стоїть. **Тому safelist лишається поняттям edge-шару й на auth-ліміт не поширюється.**
   ⚠️ **Наслідок, який треба знати, плануючи throttle:** правило `logins/ip` (10/хв) **заступлене на двох шляхах із трьох** — Rails спрацьовує раніше (5 і 3 проти 10), і живим `logins/ip` лишається тільки `PATCH /reset_password`. Питай не «який ліміт», а «який ЩЕ механізм на цьому шляху відповість раніше»; контролер тут є таким механізмом нарівні з middleware. Носій межі — `spec/initializers/rack_attack_spec.rb` (пін червоніє, щойно в auth-контролері зʼявиться посилання на edge-шар: у Rails `rate_limit` є `by:`-лямбда, тобто спільний safelist коштує один рядок, і саме тому рішення потребує сторожа, а не коментаря).
@@ -107,6 +107,7 @@ Authorization: Bearer <token>
 |---|---|---|
 | `/login` | GET, POST | Форма та обробка входу |
 | `/logout` | DELETE | Вихід |
+| `/login/mfa` | GET, POST | [S6.21] Другий фактор — лише під pending-міткою пройденого пароля |
 | `/forgot_password` | GET, POST | Запит скидання пароля |
 | `/reset_password` | GET, PATCH | Форма та обробка нового пароля |
 | `/api/v1/telemetry/helium` | POST | **[ARCH.77 машинний контур]** [ARCH.34 L3] Helium SOS webhook (HMAC-SHA256 через `X-Helium-Signature`, ENV `HELIUM_WEBHOOK_SECRET`; той самий SEC.5-патерн: dev-пропуск з warn, `WEB3_STRICT_MODE=true` → fail-fast) → `HeliumSosWorker` → `EwsAlert(queen_uplink_lost)`. Wire 12B — [`06_08 §1.2`](06_08_Resilience_and_Failover_Policy) |
@@ -115,14 +116,14 @@ Authorization: Bearer <token>
 | `/up` | GET | Liveness — Rails `rails/health#show` (процес живий, без перевірки залежностей) |
 | `/ready` | GET | Readiness — `ReadinessController` (root-level); DB + Redis (Sidekiq + Kredis) round-trip → 200 `ready` / 503 `not_ready` (ops/семантика: [`06_05`](06_05_Puma_Configuration)) |
 
-> 🧱 **Ця таблиця ВИЧЕРПНА, і тримає її явний перелік railtie [ARCH.79].** `rails/all` вантажить десять railtie пакетом, і три з них ніхто не вмикав рішенням — `action_mailbox/engine` публікував **14** ingress-маршрутів (Postmark/SendGrid/Mandrill/Mailgun/Relay + `rails/conductor`) плюс модель `InboundEmail`, що пише блоб у НАШЕ сховище на кожен вхідний лист, при повній відсутності `app/mailboxes/`; `action_text/engine` — при нулі `has_rich_text`; `rails/test_unit/railtie` — при сюїті на RSpec. Відтоді `config/application.rb` перелічує railtie поіменно (порядок збережено — він несучий: argon2id мусить зайти до vips), і зміряно прямо: **161 → 147 маршрутів**, тобто зникло рівно 14. 🔴 **Клас окремий і найтихіший: поверхня, що існує без рішення когось її створити** — її не бачить ані аудит «чи всі наші ендпоінти захищені» (вона не наша), ані аудит мертвого коду (коду нема). Носій проти повернення (`rails app:update` переписує `application.rb` мовчки) — `spec/security/unmounted_engine_surface_spec.rb`, і він пінить ПОВЕРХНЮ, а не текст конфігу; ⚠️ його названа стеля — судить завантаження engine, ніколи Gemfile.
+> 🧱 **Ця таблиця ВИЧЕРПНА, і тримає її явний перелік railtie [ARCH.79].** `rails/all` вантажить десять railtie пакетом, і три з них ніхто не вмикав рішенням — `action_mailbox/engine` публікував **14** ingress-маршрутів (Postmark/SendGrid/Mandrill/Mailgun/Relay + `rails/conductor`) плюс модель `InboundEmail`, що пише блоб у НАШЕ сховище на кожен вхідний лист, при повній відсутності `app/mailboxes/`; `action_text/engine` — при нулі `has_rich_text`; `rails/test_unit/railtie` — при сюїті на RSpec. Відтоді `config/application.rb` перелічує railtie поіменно (порядок збережено — він несучий: argon2id мусить зайти до vips), і зміряно прямо: **161 → 147 маршрутів**, тобто зникло рівно 14. 🔴 **Клас окремий і найтихіший: поверхня, що існує без рішення когось її створити** — її не бачить ані аудит «чи всі наші ендпоінти захищені» (вона не наша), ані аудит мертвого коду (коду нема). Носій проти повернення (`rails app:update` переписує `application.rb` мовчки) — `spec/security/unmounted_engine_surface_spec.rb`, і він пінить ПОВЕРХНЮ, а не текст конфігу; ⚠️ його названа стеля — судить завантаження engine, ніколи Gemfile. ⊕ [SEC.27 · SEC.18, 2026-12-24] Active Storage вантажиться, але маршрутів не малює (`config.active_storage.draw_routes = false`): усі девʼять були публічні — `direct_uploads` писав у наше сховище без входу, а посилання на файл не мало строку. Файл приходить multipart-ом разом із формою, а віддає його власний екшен під входом (рядок 69a у §4); той самий носій стереже й це.
 
 
 #### 1.3а Машинний вхід = ДВА зняття, не одне [SEC.30]
 
 > 🧱 **Інваріант: `skip_before_action :authenticate_user!` без `skip_forgery_protection` робить машинний ендпоінт мертвим у production.**
 
-`protect_from_forgery with: :exception` оголошено в `Api::V1::BaseController`, тож `verify_authenticity_token` лишається в ланцюгу навіть тоді, коли автентифікацію знято, а `handle_unverified_request` пропускає **лише** Bearer. Машинний клієнт свій доказ несе в заголовку (HMAC) або в тілі (Ed25519), отже запит падає `InvalidAuthenticityToken` → `rescue_from StandardError` → **500, ще до власного крипто-гарда**. Симптом читається як «інтеграція не працює», а не як помилка авторизації.
+`protect_from_forgery with: :exception` оголошено в `Api::V1::BaseController`, тож `verify_authenticity_token` лишається в ланцюгу навіть тоді, коли автентифікацію знято, а `handle_unverified_request` пропускає **лише** Bearer. Машинний клієнт свій доказ несе в заголовку (HMAC) або в тілі (Ed25519), отже запит гине на `InvalidAuthenticityToken` **ще до власного крипто-гарда**. ⊕ З 2026-12-24 ця відмова має власний рендерер — **422** `code: "csrf_token"` (HTML: «сторінка застаріла»); доти її ковтав `rescue_from StandardError`, і симптом читався як 500 «збій сервера», а не як відмова авторизації.
 
 Правило походить із того, **що саме стереже CSRF** — ambient authority, тобто повноваження, які браузер додає до запиту САМ (cookie). Машинний вхід її не має за побудовою: доказ там явний і в кожному запиті. Дзеркально — там, де ambient authority є, захист лишається, тому зняття мусить бути **вужчим за контролер**, якщо в ньому є хоч одна cookie-досяжна дія (`m2m_auth`: `skip_forgery_protection only: :create`, бо `refresh` іде через `authenticate_user!`, який приймає й сесію).
 
@@ -161,7 +162,7 @@ POST /api/v1/auth/m2m_token
 
 - Ed25519 public key реєструється під час provisioning (поле `ed25519_public_key`) і зберігається в `hardware_keys.ed25519_public_key_hex`.
 - Бекенд перевіряє підпис та timestamp (±5 хвилин) перед видачею токена.
-- **Replay-захист (nonce):** SHA256-дайджест підпису зберігається в Redis із TTL 10 хв (`SET NX`). Повторне використання тієї ж `signature` повертає `401 Unauthorized` із повідомленням `"Replay attack detected"`. **[S6.1]** При Redis outage: fallback на Postgres (`ReplayNonce`, атомарна unique-вставка — SEC.39) — шлюзи не отримують `503`; `503` — лише коли впав і Postgres.
+- **Replay-захист (nonce):** SHA256-дайджест БАЙТІВ підпису зберігається в Redis із TTL 10 хв (`SET NX`). Повторне використання тієї ж `signature` — хоч би в якому регістрі hex — повертає `401 Unauthorized` із повідомленням `"Replay attack detected"`. **[S6.1]** При Redis outage: fallback на Postgres (`ReplayNonce`, атомарна unique-вставка — SEC.39) — шлюзи не отримують `503`; `503` — лише коли впав і Postgres.
 - Токен дійсний 30 днів. Для оновлення: `POST /api/v1/auth/m2m_token/refresh` з поточним Bearer token (§5.15.1), або повторний `POST /api/v1/auth/m2m_token` з Ed25519-підписом.
 - ✅ **[SEC.16] Scope звужено 2026-08-15.** Доти виданий токен був `:api_access` першого org-admin'а — **нерозрізнимий від людського** admin-Bearer, тобто компрометована польова Королева відкривала повний admin-API організації (2-га ланка cross-tenant-takeover з аудиту §04). Тепер видається окремий purpose **`:m2m_access`**, а `BaseController::M2M_ALLOWED_ACTIONS` тримає стелю поверхні: `m2m_auth#refresh` + `telemetry#gateway_uplink` — і це **весь** Bearer-периметр машини, бо решта машинних маршрутів автентифікується не токеном (`m2m_auth#create` — Ed25519 у тілі; `helium_sos` — HMAC). Поза allowlist'ом — **403 `code: "m2m_scope"`, свідомо не 401**: токен валідний, просто не для цих дверей, а 401 послав би прошивку крутити Ed25519-цикл перевидачі проти дверей, які не відчиняться ніколи.
   🔴 **Purpose мусить перевидаватись ТОЙ САМИЙ, інакше звуження живе рівно один refresh-цикл:** `refresh` стоїть у машинному allowlist'і, тож видача звідти `:api_access` дозволила б машині **підвищити саму себе** до повного scope одним запитом. Форма — **allowlist, ніколи denylist**: нових admin-екшенів зʼявляється більше, ніж машинних, тож denylist роздавав би доступ кожному, кого забули дописати; тут забудькуватість коштує гучного 403 на машинному шляху.
@@ -222,6 +223,7 @@ POST /api/v1/auth/m2m_token
 | 400 Bad Request | `error` | `"Відсутній обов'язковий параметр: provisioning"` |
 | 409 Conflict | `error` | `"Пристрій з UID ... вже зареєстрований в системі."` |
 | 422 Unprocessable | `errors` | `["Name can't be blank", ...]` |
+| 422 Unprocessable (CSRF) | `error` + `code: "csrf_token"` | `"Ця сторінка застаріла. Оновіть її й повторіть дію."` |
 | 429 Too Many Requests | `error` | `"Забагато спроб входу. Спробуйте через хвилину."` |
 | 500 Internal Server Error | `error` | `"Збій у ядрі Океану. Повідомте Архітектора."` |
 
@@ -255,7 +257,7 @@ POST /api/v1/auth/m2m_token
 
 ⚠️ **Асиметрія всередині одного `respond_to` — найчастіша форма дефекту, і вона сама себе викриває:** `format.json` віддає 422, а `format.html` мовчки бере дефолт `status: :ok` з `render_dashboard`. Тобто автор знав правильний статус — просто HTML-гілка його не отримала. Шукати треба саме цю пару, а не «місця без `status:`» взагалі: у GET-екшенах `200` законний.
 
-🔴 **`respond_to` без збігу формату НЕ дає чистої 406 — він спершу проходить через наш ВЛАСНИЙ обробник, і саме тому «яку помилку побачить людина» залежить від того, чи вміє error-рендерер віддати запитаний формат.** `UnknownFormat` — це `StandardError`, тож його першим ловить `rescue_from StandardError` (§2.2) і кличе `render_internal_server_error`; а той сам робить `respond_to`. Якщо запитаний формат рендерер уміє (`text/html`) — людина дістає нашу сторінку 500. Якщо ні (екзотичний `application/xml`) — хендлер падає вдруге вже зсередини себе, виняток виходить у middleware, і Rails мапить його на **406** (виміряно рантаймом; `Accept: */*`, тобто всі реальні клієнти, негоціює нормально). ⚠️ Практичний наслідок для браузерного контуру: гілка `respond_to` без `format.html` на дії, яку тисне `button_to`, дає не «чесний 406», а помилку ЗАСТОСУНКУ — тобто відсутність html-гілки маскується під збій сервера.
+🔴 **`respond_to` без збігу формату НЕ дає чистої 406 — він проходить через наш ВЛАСНИЙ обробник і стає 500 «збій ядра».** `UnknownFormat` — це `StandardError`, тож його першим ловить `rescue_from StandardError` (§2.2) і кличе `render_internal_server_error`, а той має гілку на будь-який формат: HTML-сторінку або JSON (переміряно 2026-12-24 на `Accept: image/png`; `Accept: */*` негоціює нормально). Тому відмова, яку кличе `before_action` чи сам екшен, несе `format.any`, щойно її досягає маршрут не-json/html (`maintenance_record_photos`). 406 лишається одному випадку — двоформатному рендереру, якого кличе сам `rescue_from` (відмова CSRF, §2.2): виняток із хендлера другого обробника не має й виходить у middleware. ⚠️ Практичний наслідок для браузерного контуру: гілка `respond_to` без `format.html` на дії, яку тисне `button_to`, дає не «чесний 406», а помилку ЗАСТОСУНКУ — тобто відсутність html-гілки маскується під збій сервера.
 
 ⚠️ **Ціна невидимості на рівні тестів:** request-спека бачить статус і тіло, але не бачить, що з тим тілом зробив браузер — тож `have_http_status(:ok)` на мутації **цементує** дефект замість ловити його. Доказ цього класу належить browser-шару ([`04_06 §B.1.4`](04_06_Testing_Guide_and_Coverage)).
 
@@ -586,6 +588,7 @@ Turbo-стріму детерміноване й без TTL, а ActionCable пі
 | 67 | PATCH | `/maintenance_records/:id/attest` | `maintenance_records#attest` | 🌿 Forester | [E.20] **«Атестатор ≠ бенефіціар»** — друга пара очей на записі. ⚖️ founder 2026-08-24: акаунт атестатора живе В організації власника, а незалежність купується ДОГОВОРОМ; буквальну форму «інша організація» відкинуто виміром (читацький скоуп деривується з `acting_organization!.clusters`, тож чужий атестатор запису не бачить — це була б діра в ізоляції, а не колонка). ⛔ Екшен СВІДОМО поза `authorize_record_mutation!`: той пускає АВТОРА або admin+, тобто рівно того, кого треба відсікти. Самозвіт → **403**; повтор тим самим атестатором — no-op (не зсуває `attested_at`); ⊕ інший засвідчувач на вже засвідченому записі → **409** [SEC.37, 2026-10-24] |
 | 68 | GET | `/maintenance_records/:id/photos` | `maintenance_records#photos` | 🌿 Forester | Фото запису (пагінація) |
 | 69 | DELETE | `/maintenance_records/:maintenance_record_id/photos/:id` | `maintenance_record_photos#destroy` | 🌿 Forester | Видалити фото. **Тільки автор або admin+** [UI.6] — шлях мутує той самий запис, що рядки 63/64. Замкнені (ремонт · монтаж · біомаса · ⊕ будь-який засвідчений запис [SEC.37, 2026-10-24]) → **422** |
+| 69a | GET | `/maintenance_records/:maintenance_record_id/photos/:id` | `maintenance_record_photos#show` | 🌿 Forester | Файл фото — оригінал (з EXIF, свідомо) або `?variant=thumb` (мініатюра без метаданих). Лише своя організація, `Cache-Control: private`; сесійний cookie назад не пише, тож запізніла мініатюра не повертає входу після виходу [SEC.18, 2026-12-24] |
 | **⊙ Оракул (AI Insights)** | | | | | |
 | 70 | GET | `/oracle_visions` | `oracle_visions#index` | 🌿 Forester | AI-прогнози (прогноз емісії SCC знято зрізом W1) |
 | **🔔 Сповіщення** | | | | | |
@@ -631,7 +634,7 @@ Turbo-стріму детерміноване й без TTL, а ActionCable пі
 |---|---|---|---|---|---|
 | 8 | POST | `/api/v1/auth/m2m_token` | `m2m_auth#create` | 🌐 Public (Ed25519) | **M2M Auth:** Gateway отримує Bearer token через Ed25519-підпис DID |
 | 8a | POST | `/api/v1/auth/m2m_token/refresh` | `m2m_auth#refresh` | 🔑 Auth (Bearer) | **M2M Refresh:** Оновлення Bearer token без Ed25519 re-auth |
-| 38 | POST | `/api/v1/gateways/:id/telemetry` | `telemetry#gateway_uplink` | 🔑 Auth | **HTTP Uplink:** передати зашифрований батч телеметрії від Gateway. ⚠️ Той самий шлях, інший метод: `GET` цього ж `/gateways/:id/telemetry` — браузерне читання, §4.1 row 37. |
+| 38 | POST | `/api/v1/gateways/:id/telemetry` | `telemetry#gateway_uplink` | 🌿 Forester або машинний токен | **HTTP Uplink:** передати зашифрований батч телеметрії від Gateway. ⚠️ Той самий шлях, інший метод: `GET` цього ж `/gateways/:id/telemetry` — браузерне читання, §4.1 row 37. |
 | 38a | POST | `/api/v1/telemetry/helium` | `helium_sos#create` | 🌐 Public (HMAC) | **[ARCH.34 L3]** Helium SOS webhook (`X-Helium-Signature` HMAC-SHA256, ENV `HELIUM_WEBHOOK_SECRET`) → `HeliumSosWorker` → `EwsAlert(queen_uplink_lost)`. Wire 12B — [`06_08 §1.2`](06_08_Resilience_and_Failover_Policy) |
 
 **Легенда:**
@@ -652,7 +655,9 @@ Turbo-стріму детерміноване й без TTL, а ActionCable пі
 
 ### 5.1 POST `/login` — Вхід та отримання Bearer Token
 
-**Призначення:** Першочерговий ендпоінт для API-клієнтів та прошивки Gateway.
+**Призначення:** Вхід людини — форма (HTML) або JSON зі сторінки того ж сайту.
+
+⚠️ Запит мусить нести CSRF-токен сторінки входу разом із її сесійним cookie (`X-CSRF-Token` чи `authenticity_token`); без них — **422** `code: "csrf_token"`, ще до перевірки пароля. Захист несучий: вхід ставить cookie, тож без нього чужий сайт заводив би браузер жертви в чужий акаунт. Тобто зовнішній API-клієнт мусив би спершу взяти сторінку входу заради токена й cookie — окремого входу для нього сьогодні немає; прошивка ходить §5.15.
 
 **Request Body (JSON або form-data):**
 
@@ -975,7 +980,7 @@ Turbo-стріму детерміноване й без TTL, а ActionCable пі
 >
 > ⚠️ **`202 accepted` ≠ «виконається».** Команда може мовчки згаснути ще до видачі: (а) звичайна (не-override) команда на актуаторі в стані `active` одразу стає `failed` («Актуатор недоступний»); (б) команда з `expires_at` гине по TTL, якщо наступний poll шлюза не встиг у вікно ([`00_07`](00_07_Action_Plan_Tracker) ARCH.75). Реальний стан читається лише через `GET /actuator_commands/:id` (#48) — не з коду відповіді.
 >
-> 🔒 **[ARCH.75, ⚖️ founder 2026-10-24] Шлюз на обслуговуванні чи несправний — `409` ДО запису; override — ні.** Межа — `Gateway::COMMAND_REFUSING_STATES` (`maintenance` · `faulty`), той самий дім, що в аварійної відповіді ([`04_02 §7`](04_02_Business_Logic_and_Services)): доти `create!` проходив, відповідь казала «поставлено в чергу», а наказ за шлюзом на обслуговуванні лежав без доставки (свіп тиші такий шлюз не судить), за несправним — його знімав прибиральник. Ключ відповіді — `error` (`flash.actuators.gateway_maintenance` / `gateway_faulty`). Шлюз, що оновлює прошивку, наказ приймає — доти `ready_for_deployment?` відкидав саме його, дзеркально до ERS. ⛔ Override (`STOP`/`EMERGENCY_*`) межу минає свідомо, як і in-flight гард вище: його створення гасить чергу (`cancel_pending_for_actuator!`), і відмова лишила б живим наказ, що чекає повернення шлюзу; сам STOP тоді лежить `pending` до повернення (за несправним шлюзом його знімає прибиральник). **Ціна (з подання 2026-09-27):** оператор утрачає ручний наказ через справний шлюз на обслуговуванні. **Найслабша ланка:** `maintenance` досі не вмикає жоден код (`enter_maintenance` без викликачів), тож ця половина латентна; а актуатор не в `idle` (`active` · `offline` · `maintenance_needed`) і шлюз поза межею, що не `online?`, нею не ловляться — `create!` проходить, `202`, і `dispatch_to_edge!` гасить наказ `failed` «Актуатор недоступний» (override гейт готовності минає; скіл `backend` #16); операторський наказ і далі без `expires_at` — подання цього не просило.
+> 🔒 **[ARCH.75, ⚖️ founder 2026-10-24] Шлюз на обслуговуванні чи несправний — `409` ДО запису; override — ні.** Межа — `Gateway::COMMAND_REFUSING_STATES` (`maintenance` · `faulty`), той самий дім, що в аварійної відповіді ([`04_02 §7`](04_02_Business_Logic_and_Services)): доти `create!` проходив, відповідь казала «поставлено в чергу», а наказ за шлюзом на обслуговуванні лежав без доставки (свіп тиші такий шлюз не судить), за несправним — його знімав прибиральник. ⊕ [ARCH.109, 2026-12-24] Несправний шлюз, що далі поллить, наказ приймає: по чергу він приходить (`Gateway#refuses_commands?`, [`04_01`](04_01_Data_Models_and_Entities)). Ключ відповіді — `error` (`flash.actuators.gateway_maintenance` / `gateway_faulty`). Шлюз, що оновлює прошивку, наказ приймає — доти `ready_for_deployment?` відкидав саме його, дзеркально до ERS. ⛔ Override (`STOP`/`EMERGENCY_*`) межу минає свідомо, як і in-flight гард вище: його створення гасить чергу (`cancel_pending_for_actuator!`), і відмова лишила б живим наказ, що чекає повернення шлюзу; сам STOP тоді лежить `pending` до повернення (за несправним шлюзом його знімає прибиральник). **Ціна (з подання 2026-09-27):** оператор утрачає ручний наказ через справний шлюз на обслуговуванні. **Найслабша ланка:** `maintenance` досі не вмикає жоден код (`enter_maintenance` без викликачів), тож ця половина латентна; а актуатор не в `idle` (`active` · `offline` · `maintenance_needed`) і шлюз поза межею, що не `reachable?`, нею не ловляться — `create!` проходить, `202`, і `dispatch_to_edge!` гасить наказ `failed` «Актуатор недоступний» (override гейт готовності минає; скіл `backend` #16); операторський наказ і далі без `expires_at` — подання цього не просило.
 
 ---
 
@@ -1128,7 +1133,7 @@ Turbo-стріму детерміноване й без TTL, а ActionCable пі
 | `maintenance_record[parts_cost]` | Decimal | Вартість запчастин |
 | `maintenance_record[latitude]` | Float | GPS широта |
 | `maintenance_record[longitude]` | Float | GPS довгота |
-| `maintenance_record[photos][]` | File | Фото (масив файлів). Опційно для більшості типів; **обовʼязково** для `repair`/`installation` (Evidence Protocol) і для `biomass_extraction` ([E.20] — заявка йде в зовнішній реєстр незворотно) → інакше **422** |
+| `maintenance_record[photos][]` | File | Фото (масив файлів). Опційно для більшості типів; **обовʼязково** для `repair`/`installation` (Evidence Protocol) і для `biomass_extraction` ([E.20] — заявка йде в зовнішній реєстр незворотно) → інакше **422**. ⚠️ Уся форма — один запит, а Cloudflare Free ріже тіло на 100 МБ (**413**): решту кадрів додають наступною правкою, вони лише дописуються |
 | `maintenance_record[ews_alert_id]` | Integer | Прив'язка до EWS-тривоги (опційно) |
 
 ⛔ **`hardware_verified` СВІДОМО не приймається** [UI.7] — прапорець «залізо підтвердило» має ЄДИНОГО легітимного писача, екшен `verify`, гейтований `#hardware_pulse_confirmed?` (вузол вийшов в ефір ПІСЛЯ `performed_at`). Клієнтський ключ робив його самоатестацією другого кліку. ⚠️ Рядок у цій таблиці жив довше за саму можливість — довідник обіцяв параметр, якого `permit` не приймає.
@@ -1290,7 +1295,7 @@ Turbo-стріму детерміноване й без TTL, а ActionCable пі
 
 **Replay-захист:**
 
-SHA256-дайджест значення `signature` зберігається в Redis як nonce (`SET NX`, TTL 10 хв). Перший запит проходить — всі наступні з тією ж підписом повертають `401 Unauthorized` (`"Replay attack detected"`). **[S6.1]** Якщо Redis недоступний — fallback на Postgres (`ReplayNonce`, атомарна unique-вставка — SEC.39): nonce зберігається в БД з TTL 10 хв. Шлюзи залишаються активними замість отримання `503 Service Unavailable`; `503` — лише коли впав і Postgres. ⚠️ Ключ, узятий фолбеком, первинний Redis-шлях не бачить: той самий підпис, повторений у межах ~10 хв після кінця аварії, пройде Redis-шляхом — щілина старша за SEC.39.
+SHA256-дайджест байтів `signature` зберігається в Redis як nonce (`SET NX`, TTL 10 хв). Перший запит проходить — всі наступні з тим самим підписом повертають `401 Unauthorized` (`"Replay attack detected"`). ⚠️ Саме байтів, а не hex-рядка: перевірка приймає обидва регістри, тож дайджест рядка давав би тому самому підпису великими літерами свіжий nonce. **[S6.1]** Якщо Redis недоступний — fallback на Postgres (`ReplayNonce`, атомарна unique-вставка — SEC.39): nonce зберігається в БД з TTL 10 хв. Шлюзи залишаються активними замість отримання `503 Service Unavailable`; `503` — лише коли впав і Postgres. ⚠️ Ключ, узятий фолбеком, первинний Redis-шлях не бачить: той самий підпис, повторений у межах ~10 хв після кінця аварії, пройде Redis-шляхом — щілина старша за SEC.39.
 
 **TTL = 10 хв — обґрунтування:**
 - **Timestamp validity window**: ±5 хв (компенсує clock drift gateway RTC vs server).
@@ -1334,7 +1339,7 @@ ed25519_sign(sig, message, strlen(message), private_key);
 
 ### 5.15.1 POST `/api/v1/auth/m2m_token/refresh` — M2M Token Refresh (Sliding Window)
 
-**Призначення:** Оновлення Bearer-токена без повторної Ed25519 автентифікації. Gateway надсилає поточний валідний токен і отримує новий 30-денний токен.
+**Призначення:** Оновлення Bearer-токена без повторної Ed25519 автентифікації. Gateway надсилає поточний валідний токен і отримує новий 30-денний токен. ⚠️ Вікно «< 7 днів» нижче — розклад прошивки: сервер строку не звіряє й перевидає будь-який чинний токен.
 
 **Доступ:** 🔑 Автентифікований (Bearer token обов'язковий).
 
@@ -1388,7 +1393,7 @@ if (days_until_token_expiry() < 7) {
 2. Phase 3 Starlink Mini з TCP/IP мостом (ESP32-S3 — рішення HW.18)
 3. Ручне завантаження телеметрії через Dashboard (forester upload)
 
-**Доступ:** `Authorization: Bearer <token>` (будь-який автентифікований користувач організації).
+**Доступ:** `Authorization: Bearer <token>` — лісник і вище або машинний токен шлюзу (`m2m_access`); читачеві — 403.
 
 **Request Body:**
 
@@ -1411,7 +1416,7 @@ if (days_until_token_expiry() < 7) {
 }
 ```
 
-> **Обробка:** `UnpackTelemetryWorker.perform_async(payload, request.remote_ip, gateway_uid, Time.current.utc.iso8601)` — сигнатура ідентична виклику з CoAP-демона ([`lib/coap_gate.rb`](https://github.com/Alexey-Lukin/silken_net/blob/main/lib/coap_gate.rb)). 🔴 **[ARCH.62→ARCH.41] Четвертий аргумент несучий:** це момент ПРИЙОМУ, зафіксований на межі й серіалізований у job. Він єдиний у тракті не рухається між Sidekiq-спробами, тож із нього береться доба cold-derive Лоренца — без нього ретрай через межу півночі UTC дає інший `epoch_day` і категоричний DCI-мисматч на ЧЕСНОМУ дереві. Gateway також оновлює `last_seen_at` та IP-адресу.
+> **Обробка:** `UnpackTelemetryWorker.perform_async(payload, request.remote_ip, gateway_uid, Time.current.utc.iso8601)` — сигнатура ідентична виклику з CoAP-демона ([`lib/coap_gate.rb`](https://github.com/Alexey-Lukin/silken_net/blob/main/lib/coap_gate.rb)). 🔴 **[ARCH.62→ARCH.41] Четвертий аргумент несучий:** це момент ПРИЙОМУ, зафіксований на межі й серіалізований у job. Він єдиний у тракті не рухається між Sidekiq-спробами, тож із нього береться доба cold-derive Лоренца — без нього ретрай через межу півночі UTC дає інший `epoch_day` і категоричний DCI-мисматч на ЧЕСНОМУ дереві. `last_seen_at` та IP шлюзу рухає лише доведений батч — чинний підпис або рядок, що ліг ([`04_01`](04_01_Data_Models_and_Entities), `Gateway#mark_seen!`, ARCH.109): сміття під чинним токеном користувача Королеви не «оживляє».
 
 ---
 

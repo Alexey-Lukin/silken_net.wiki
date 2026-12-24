@@ -412,7 +412,7 @@ env:
 ```
 > **One-home:** це ілюстрація структури. **Повний інвентар ENV** (secret + clear, контракт-адреси, RPC, credentials) — лише [`06_04 §2.1`](06_04_Secrets_Checklist); не дублювати тут.
 
-> **🔴 Boot-time guard rationale:** Container injects ТІЛЬКИ ті secrets, що явно перелічені у `env: secret:`. Відсутність `PROVISIONING_MASTER_KEY` → `SecurityError` від `config/initializers/master_key_strength_check.rb` → Puma crash до accept. Відсутність `ALCHEMY_ETHEREUM_RPC_URL` → `StateAnchorService` падає при тижневому anchor TX → `EthereumAnchor.status = failed`. **Bind these in `.kamal/secrets-common` first**, потім додавай у `env: secret:` блок.
+> **🔴 Boot-time guard rationale:** Container injects ТІЛЬКИ ті secrets, що явно перелічені у `env: secret:`. Відсутність `PROVISIONING_MASTER_KEY` → `SecurityError` від `config/initializers/master_key_strength_check.rb` → Puma crash до accept. Відсутність `ALCHEMY_ETHEREUM_RPC_URL` → `StateAnchorService` падає при тижневому anchor TX → рядок `EthereumAnchor` лишається `:pending` без `nonce`: ретрай його відновить, а наступний понеділок запечатає вже поточний стан ([`05_04 §5`](05_04_Ethereum_L1_State_Anchor)). **Bind these in `.kamal/secrets-common` first**, потім додавай у `env: secret:` блок.
 
 > **Нові ENV змінні безпеки** (деталі у [`06_04 §2.1`](06_04_Secrets_Checklist)):
 >
@@ -625,6 +625,9 @@ Origin CA** — CA, якого немає в жодному публічному
    ЛИШЕ по HTTPS, тож челендж не доставлявся; **без CF у шляху** :80 доходить напряму крізь
    HAProxy, і передумова зникає разом із Cloudflare. Саме тому це заміна, а не увімкнення.
 4. Втрачається на час інциденту: CDN/WAF/DDoS-щит Cloudflare — прийнято як ціна fallback'у.
+   ⊕ Виміряно 2026-12-24, у прийняту ціну не входило: разом із ним зникають і наші обмежувачі. Кожен
+   відвідувач приходить із приватної адреси анкера, тож Rack::Attack не лімітує нікого, а ліміт входу
+   (5 спроб за хвилину) стає одним на всю платформу.
 
 🔴 **Передумова, без якої кроку 1 не існує: реєстратор доменів ≠ Cloudflare Registrar.**
 CF Registrar не дозволяє чужі NS — домен, куплений там, у CF-інцидент перемкнути нікуди.
@@ -800,6 +803,19 @@ Kamal 2.12 бере обидві половини як **імена kamal-сек
       `X-Forwarded-Proto: https`, Rails з `assume_ssl` це поважає.
 - [ ] **`DISABLE_SSL` не встановлений** у деплой-конфізі (інакше Rails сам не форсуватиме HTTPS —
       false sense of security).
+- [x] **Адреса відвідувача доходить до застосунку — `proxy.forward_headers: true` у базовому маніфесті**
+      (2026-12-24; canopy успадковує). Без нього kamal-proxy, термінуючи TLS, відкидає `X-Forwarded-For`
+      від Cloudflare, і кожен запит приходить із приватної адреси анкера: Rack::Attack її пропускає,
+      а ліміт входу стає спільним на всіх. Виміряно крізь kamal-proxy v0.10.5.
+      🔴 Діє це лише на шляху крізь Cloudflare. `allow-web` (§Firewall) пускає `0.0.0.0/0`, а HAProxy анкера —
+      `mode tcp`, тож будь-який прямий запит на анкер, навіть звичайний, без жодного підробленого заголовка,
+      приходить із його приватної адреси, і жоден ліміт Rack::Attack його не бачить; у TLS-fallback вище
+      так ходитимуть усі. `/metrics` такому запиту відмовляє сам
+      ([`06_03 §2.2`](06_03_Prometheus_Observability)). Звуження до діапазонів Cloudflare чекає ⚖️, бо на цей
+      прямий шлях спирається TLS-fallback.
+      ⚠️ Той самий ключ пропускає й клієнтський `X-Forwarded-Host` (виміряно: редирект веде на чужий
+      хост). Відсікає його лише `RAILS_ALLOWED_HOSTS` — на canopy він у маніфесті, на production його
+      ставить оператор (Фаза 5), тож без нього production не піднімати.
 
 **Verification commands (виконати після deploy):**
 
@@ -826,6 +842,11 @@ curl -sI https://silkennet.app/ | grep -i "cf-ray\|server"
 # 5. Origin server вже НЕ доступний напряму по HTTP (security perimeter)
 # Знайти origin: dig +short silkennet.app, потім перевірити що direct hit blocked WAF/IP rules
 # або повертає Cloudflare 403
+# ⚠️ Поки `allow-web` = 0.0.0.0/0, прямий запит ПРОЙДЕ — це відомий стан, а не збій перевірки.
+# Заразом — що застосунок бачить відвідувача, а не анкер (`proxy.forward_headers`). Свідок — ліміт входу:
+# /metrics віддає 403 в обох випадках, а бан на 404 замкнув би вашу власну адресу на 30 хв.
+for i in $(seq 21); do curl -s -o /dev/null -w '%{http_code} ' -d '' https://silkennet.app/login; done; echo
+# Очікуємо: 422 (запит без CSRF-токена) і серед них 429; самі 422 = обмежувачі відвідувача не бачать
 
 # 6. WebSocket / Turbo Stream підключення (важливо для Hotwire)
 # Браузер DevTools → Network → WS → ws://… → має бути wss://
@@ -1168,7 +1189,7 @@ Software TRL 7-8, а mainnet — питанням TRL 9. Порядок несу
 
 **Фаза 2 — MAINNET-контракт якоря (передує production-рендеру Фази 5):**
 ⊕ [W1, 2026-12-04] З W1 це один `forge script`: SCC, Timelock і `Deploy.s.sol` знято зрізом W1 (⚖️ «П4 — W1», [`01_03 §4`](01_03_Node_Rulings)); тіло Polygon-кроку (пʼять ENV, `REQUIRE_SAFE_ADMIN`, розводка Timelock) — тег `pre-w1-cut-2026-12-04`.
-🔴 **`StateRootAnchor` L1 живе на Ethereum mainnet, не на Polygon:** fund deployer wallet (ETH) → export `DEPLOYER_PRIVATE_KEY` + `ANCHOR_ORACLE` → `cd contracts && forge script script/DeployAnchor.s.sol --rpc-url "$ALCHEMY_ETHEREUM_RPC_URL" --broadcast --verify` (виправлена форма Фази 2t — шлях відносно `contracts/`, `--rpc-url` явно; `--verify` додатково потребує `ETHERSCAN_API_KEY` у середовищі, бо `[etherscan]`-блоку в `contracts/foundry.toml` немає; з W4 — власний скрипт якоря: деплоїть лише `StateRootAnchor` з адміном-адресою без ключа `0x…dEaD` і `ANCHOR_ROLE` у `ANCHOR_ORACLE` (⚖️ «П4 — адмін якоря», [`01_03 §4`](01_03_Node_Rulings); ротація — [`05_04 §10`](05_04_Ethereum_L1_State_Anchor)); перевірка після — рецепт `cast` у [`05_04 §11`](05_04_Ethereum_L1_State_Anchor), реєстр стоячих повноважень; ⚠️ першим має пройти репетицію на Sepolia — 👤-нога в [`00_07`](00_07_Action_Plan_Tracker) DEPLOY-1; до W4 тут стояв загальний `Deploy.s.sol`, що деплоїв усі шість) → адреса → `ETHEREUM_ANCHOR_CONTRACT` у `config/deploy.yml` env.clear. З 2026-09-02 ця змінна — член `SILENT_ADDRESS_ENVS` гарда з `web: true`, тож **без L1-якоря production-рендер Фази 5 не стартує** (web і job відмовляють на плейсхолдері). ⛔ **Polygon-якір у цю змінну — заборонена дія:** добре сформована адреса на ХИБНОМУ чейні є тихим класом INF.27 Q2 і поїде прямо в MRV-lineage бандл аудиторові; жоден гейт цього не побачить (EIP-55 чейну не знає). Ціна: тижневий якір коштує газ Ethereum mainnet — бюджет і ключ `ETHEREUM_ANCHOR_PRIVATE_KEY` (набір ключів підпису, Environment `production`) мають бути заведені ДО цього кроку ([`05_04`](05_04_Ethereum_L1_State_Anchor)).
+🔴 **`StateRootAnchor` L1 живе на Ethereum mainnet, не на Polygon:** fund deployer wallet (ETH) → export `DEPLOYER_PRIVATE_KEY` + `ANCHOR_ORACLE` → `cd contracts && forge script script/DeployAnchor.s.sol --rpc-url "$ALCHEMY_ETHEREUM_RPC_URL" --broadcast --verify` (виправлена форма Фази 2t — шлях відносно `contracts/`, `--rpc-url` явно; `--verify` додатково потребує `ETHERSCAN_API_KEY` у середовищі, бо `[etherscan]`-блоку в `contracts/foundry.toml` немає; з W4 — власний скрипт якоря: деплоїть лише `StateRootAnchor` з адміном-адресою без ключа `0x…dEaD` і `ANCHOR_ROLE` у `ANCHOR_ORACLE` (⚖️ «П4 — адмін якоря», [`01_03 §4`](01_03_Node_Rulings); ротація — [`05_04 §10`](05_04_Ethereum_L1_State_Anchor)); перевірка після — рецепт `cast` у [`05_04 §11`](05_04_Ethereum_L1_State_Anchor), реєстр стоячих повноважень; ⚠️ першим має пройти репетицію на Sepolia — 👤-нога в [`00_07`](00_07_Action_Plan_Tracker) DEPLOY-1; до W4 тут стояв загальний `Deploy.s.sol`, що деплоїв усі шість) → адреса → `ETHEREUM_ANCHOR_CONTRACT` у `config/deploy.yml` env.clear. З 2026-09-02 ця змінна — член `SILENT_ADDRESS_ENVS` гарда з `web: true`, тож **без L1-якоря production-рендер Фази 5 не стартує** (web і job відмовляють на плейсхолдері). ⛔ **Polygon-якір у цю змінну — заборонена дія:** добре сформована адреса на ХИБНОМУ чейні є тихим класом INF.27 Q2 і поїде прямо в MRV-lineage бандл аудиторові; жоден гейт цього не побачить (EIP-55 чейну не знає). Ціна: тижневий якір коштує газ Ethereum mainnet, а на гаманці мусить лежати резерв `ETHEREUM_GAS_LIMIT × ETHEREUM_MAX_FEE_GWEI` (0.09 ETH на дефолтах, [`05_04 §4`](05_04_Ethereum_L1_State_Anchor)) — бюджет і ключ `ETHEREUM_ANCHOR_PRIVATE_KEY` (набір ключів підпису, Environment `production`) мають бути заведені ДО цього кроку ([`05_04`](05_04_Ethereum_L1_State_Anchor)).
 (`WEB3_CHAIN_ENV` у базовому манифесті лишається `mainnet` — це і є та вісь, яку testnet-слот
 перевизначає, і жодна з двох сторін не «вимикає» гард: обидві є твердженнями.)
 ⊕ **Третього кроку (cutover субграфа на mainnet) більше немає** — The Graph знято зрізом W5 ([`00_07`](00_07_Action_Plan_Tracker) DOC-T.131); тіло — тег `pre-web3-cut-2026-11-30`.
@@ -1433,6 +1454,9 @@ gcloud compute ssh silken-net-app --tunnel-through-iap --zone europe-west1-d --p
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' https://canopy.silkennet.app/up       # 200
 curl -s -o /dev/null -w '%{http_code}\n' https://canopy.silkennet.app/ready    # 200
+curl -s -o /dev/null -w '%{http_code}\n' https://canopy.silkennet.app/metrics  # 403 — назовні метрик немає
+for i in $(seq 21); do curl -s -o /dev/null -w '%{http_code} ' -d '' https://canopy.silkennet.app/login; done; echo
+# 422 і серед них 429 — застосунок бачить адресу відвідувача (§TLS, крок 5); самі 422 — обмежувачі не діють
 gcloud compute ssh silken-net-app --tunnel-through-iap --zone europe-west1-d --project silkennet \
   --command 'C=$(sudo docker ps --format "{{.Names}}" | grep web-canopy | head -1); sudo docker ps --filter status=running --format "{{.Names}}" | grep -c job-canopy; sudo docker inspect -f "{{.RestartCount}}" "$C"; sudo docker exec -i "$C" bin/rails runner "m = Time.current.utc.strftime(%(y%Ym%m)); puts %(Session: #{Session.count} · TelemetryLog: #{TelemetryLog.count}); %w[telemetry_logs gateway_telemetry_logs].each { |t| puts [t, ActiveRecord::Base.connection.select_value(%(SELECT count(*) FROM #{t}_default)), ActiveRecord::Base.connection.table_exists?(%(#{t}_#{m}))].join(%( · )) }"'
 # очікувано: 1 (job-роль працює) · 0 (цей web-контейнер не перезапускався) · Session і TelemetryLog — не нулі (сесії сід пише ОСТАННІМИ — це свідок його кінця) · два рядки «<таблиця> · 0 · true» (`blockchain_transactions` знято зрізом W1)

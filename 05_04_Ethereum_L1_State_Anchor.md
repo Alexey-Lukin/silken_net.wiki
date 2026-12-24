@@ -115,12 +115,7 @@ class EthereumAnchorWorker
 
   sidekiq_options queue: "web3_low", retry: 5
 
-  # [S6.6] Maximum gap between anchors before alerting (8 days = 1 week + 1 day buffer).
-  MISSED_ANCHOR_THRESHOLD = 8.days
-
   def perform
-    detect_missed_anchor_weeks!
-
     with_web3_error_handling("Ethereum", "L1 State Anchor") do
       Ethereum::StateAnchorService.new.anchor_to_l1!
     end
@@ -139,7 +134,7 @@ end
 | **Дедуплікація** | — | Черга не дедуплікує (⚖️ 2026-12-17, [`04_02 §11`](04_02_Business_Logic_and_Services) DOC-R.10): послідовне подвійне якорення стереже guard сервісу (S6.7, нижче), паралельне — лок прогону сервісу (§Double-Anchoring Guard) |
 | **Mixin** | `ApplicationWeb3Worker` | уніфіковане error handling; RPC-лімітера немає (⚖️ 2026-12-17 — Enterprise не купуємо, [`04_02 §11`](04_02_Business_Logic_and_Services) DOC-R.10), лічильник помилок RPC знято (⚖️ 2026-12-13) |
 
-**Захист від пропущених тижнів (S6.6):** `detect_missed_anchor_weeks!` перед кожним anchoring перевіряє gap з останнім успішним anchor. Якщо > 8 днів → warning + Prometheus `silkennet_anchor_missed_weeks_total`. Retroactive backfill неможливий (DB state вже змінився), тому поточний state root записується як catch-up.
+**Захист від пропущених тижнів (S6.6):** ґейдж `silkennet_anchor_missed_weeks` каже, скількох тижневих печаток бракує на цю мить — повні тижні понад добу запасу від `created_at` останнього `:confirmed` (мить, коли стан знято, а не підтверджено), а доки жодного не підтверджено — від першого рядка з `nonce`, тобто від першої спроби broadcast; слот, де якір до неї не доходив (немає ключа, контракту чи газу), мовчить. Пише ґейдж `EthereumAnchorSamplerWorker` кожні 15 хв, читає `sn-alert-anchor-stalled`. Retroactive backfill неможливий (DB state вже змінився), тому після пропущених тижнів записується ПОТОЧНИЙ state root (catch-up). Виняток один — рядок, чия транзакція могла полетіти: його спершу дошлють і зʼясують долю (§5). ⊕ 2026-12-24: доти рахував лічильник у тілі цього воркера, і число в алерті брехало — шість спроб множили розрив на шість, а наступний тиждень додавав минулий удруге (один пропуск читався як 6, два — як 18).
 
 **Захист від подвійного якорення (S6.7):** При timeout або IOError anchor залишається `pending` (не `failed`), щоб retry через `in_flight` guard знайшов існуючий anchor і відновив його замість створення нового state_root.
 
@@ -237,7 +232,7 @@ signer = Web3::OracleSigner.for(:anchor)   # LocalEnvSigner над ETHEREUM_ANCH
        ▼
 balance = client.get_balance(signer.address)
        │ balance < MIN_ANCHOR_BALANCE_WEI (0.01 ETH)?
-       │   → anchor.update!(status: :failed) + raise
+       │   → anchor.update!(status: :failed) + raise   # resume з nonce — лише raise, рядок лишається :pending
        │
        ▼
 Eth::Contract.from_abi(name: "StateRootAnchor", address: ETHEREUM_ANCHOR_CONTRACT, abi: ANCHOR_ABI)
@@ -254,8 +249,9 @@ root_bytes = "0x#{state_root}"   # 64-char hex → 0x-prefixed bytes32
        │
 signer.transact(client, contract, "storeStateRoot", root_bytes,
                 nonce: anchor.nonce, legacy: false,
-                gas_limit: DEFAULT_GAS_LIMIT)          # 100_000 (ENV-overridable)
-       │
+                gas_limit: DEFAULT_GAS_LIMIT)          # 900_000 (ENV-overridable)
+       │ гард підписанта (резерв газу, стеля fee) відмовив ДО підпису?
+       │   → те саме, що на балансі: nonce дав цей прогін — :failed + raise, давніший — лише raise
        ▼
 anchor.update!(status: :sent, tx_hash:)
        │
@@ -278,7 +274,7 @@ return anchor   # EthereumAnchor (:sent → поллер доведе до :conf
 | `ETHEREUM_ANCHOR_CONTRACT` | Адреса `StateRootAnchor` контракту на Mainnet | — (required) |
 | `ETHEREUM_MAX_FEE_GWEI` | Gas fee cap (Gwei) — читає `Web3::FeePolicy`, не цей сервіс [ARCH.62] | `100` |
 | `ETHEREUM_PRIORITY_FEE_GWEI` | Validator tip (Gwei) — там само | `2` |
-| `ETHEREUM_GAS_LIMIT` | Gas limit для `storeStateRoot` | `100_000` |
+| `ETHEREUM_GAS_LIMIT` | Gas limit для `storeStateRoot` — за виміром першого запису (↓ «Газ») | `900_000` |
 
 > ⚠️ **Безпека:** `ETHEREUM_ANCHOR_PRIVATE_KEY` ніколи не повинен потрапляти в Git. Шлях один — deploy-ENV: `Web3::OracleSigner` читає його `ENV.fetch` без credentials-гілки, а образ і не несе `credentials.yml.enc` (SEC.22, [`06_04 §5.7`](06_04_Secrets_Checklist)).
 
@@ -315,9 +311,18 @@ return anchor   # EthereumAnchor (:sent → поллер доведе до :conf
 **Тип транзакції:** EIP-1559 (`legacy: false`)  
 **Метод контракту:** `storeStateRoot(bytes32 root)` — nonpayable  
 **View метод:** `getRootAtIndex(uint256 index)` — повертає (root, timestamp) для ISO 14064 / Verra VCS compliance  
-**Gas:** `DEFAULT_GAS_LIMIT = 100_000` (safety cap), `storeStateRoot` потребує ~50,000 gas (2 SSTORE + event)
-**Мінімальний інтервал:** `MIN_ANCHOR_INTERVAL = 6 days` — захист від спаму при компрометованому oracle
+**Газ:** `DEFAULT_GAS_LIMIT = 900_000` — за першим записом, таблиця нижче
+**Мінімальний інтервал:** `MIN_ANCHOR_INTERVAL = 6 days` — захист від спаму при компрометованому oracle; дзеркало — `EthereumAnchor::MIN_ANCHOR_INTERVAL` (межа `in_flight`, §5), рівність тримає спека моделі
 **block.timestamp:** Може відрізнятись від реального часу до ~12 секунд (Ethereum PoS). Для compliance-звітності використовуйте `EthereumAnchor.anchored_at`.
+
+**Газ `storeStateRoot` — виміряно 2026-12-24** (`eth_estimateGas`; mainnet — той самий байткод через override стану). Виклик пише шість слотів: перший запис — усі нові, далі чотири оновлення і два нові. Ліміт беруть за ПЕРШИМ записом за дорожчими правилами: доки він не ліг, кожна спроба знову перша, а Glamsterdam прийде й на mainnet.
+
+| Правила | Перший запис | Наступні |
+|---------|--------------|----------|
+| Sepolia — Glamsterdam з 2026-10-06 (EIP-8037: новий слот ≈ 110 тис. газу, від ліміту блока не залежить) | 687 620 | 292 832 |
+| Ethereum mainnet — чинні (новий слот ≈ 22 тис.; дати Glamsterdam ще не призначено) | 160 443 | 91 771 |
+
+🔴 **[ARCH.66] Доти ліміт стояв 100 000 на здогаді «~50k, 2 SSTORE», і обидва перші якорі canopy відкотились `out of gas`** (Sepolia, `gasUsed = gasLimit`, `status 0x0`): 2026-09-07 `0x81fe8794a14abe8f62806e8f61591152e4436ad4ef41b9e7956da8888779c799` і 2026-09-14 `0xc9b29dbe3281e7ae0c96b767417dfedbdc43f31c9a6210c465607f705eaede81`. Зайвий ліміт газу не коштує, але на гаманці мусить лежати резерв `ліміт × ETHEREUM_MAX_FEE_GWEI` (`Web3::KeySigner#assert_gas_reserve!`): 0.09 ETH на дефолтних 100 Gwei. Canopy запінено на 10 Gwei (`config/deploy.canopy.yml`) — резерв 0.009 ETH, під операторським порогом 0.01.
 
 ---
 
@@ -339,25 +344,26 @@ rescue Web3::NodeAnswer::Transport => e   # [INF.22] транспорт суди
 
 | Помилка | Джерело | Дія |
 |---------|---------|-----|
-| Insufficient balance | `balance < MIN_ANCHOR_BALANCE_WEI` | `anchor.update!(status: :failed)` + raise → retry |
+| Insufficient balance | `balance < MIN_ANCHOR_BALANCE_WEI` | `nonce` ще немає — `anchor.update!(status: :failed)` + raise → retry; `nonce` персистовано (resume) — **keep `:pending`** + raise: транзакція могла лягти й сама опустити баланс [ARCH.66], долю зʼясує повтор на тому самому `nonce` після поповнення |
+| `Web3::KeySigner::InsufficientGasReserve` · `NonPositiveFeeCap` | Гард підписанта ДО підпису: баланс нижчий за `ліміт × стеля fee` (§4) або стеля fee ≤ 0 | Те саме правило [ARCH.66, 2026-12-24]: `nonce` дав цей самий прогін — `:failed` + raise, бо нічого не транслювалось (доти рядок лишався `:pending`, і після тижнів без резерву першим ліг би стан найпершого понеділка); `nonce` з давнішого прогону — **keep `:pending`** + raise |
 | `Net::OpenTimeout` | RPC endpoint недоступний | **keep `:pending`** (S6.7 — TX може бути в мемпулі) + raise → retry відновить |
 | `Net::ReadTimeout` | Відповідь від Alchemy перевищила таймаут | **keep `:pending`** (S6.7) + raise → retry відновить |
 | `HTTPX::TimeoutError` | Таймаут HTTP-клієнта пулу | **keep `:pending`** (S6.7) + raise → retry відновить |
 | Транспорт за `Web3::NodeAnswer.transport?` — `IOError`, сирі `Errno::*` · `SocketError` · TLS · помилки гема http-2, класи HTTPX (обрив фази зʼєднання, DNS) | TCP розірвано, DNS, TLS, закритий h2 — HTTPX віддає їх через шов `Web3::RpcConnectionPool::TransportErrors` (гем ховав обрив у `NoMethodError`, [`00_07`](00_07_Action_Plan_Tracker) INF.22) | **keep `:pending`** (S6.7) + raise → retry відновить; `HTTPX::HTTPError` — відповідь зі статусом, не транспорт |
-| `KeyError` | `ENV.fetch(...)` якщо не встановлено | raise → 5 повторів (ENV сам не з'явиться) → Dead Queue; `:pending`-рядок відновить наступний запуск |
+| `KeyError` | `ENV.fetch(...)` якщо не встановлено | raise → 5 повторів (ENV сам не з'явиться) → Dead Queue; рядок лишається `:pending` без `nonce`: до 6 діб його відновить будь-який запуск, а наступний понеділок печатає вже поточний стан |
 
-> **Важливо:** Після вичерпання 5 retry-спроб Sidekiq переміщує задачу в Dead Queue. Чергове спрацювання cron (наступний понеділок) відправить новий `state_root` з іншим `anchored_at` — **пропущений тиждень не буде перезаписано**.
+> **Важливо:** Після вичерпання 5 retry-спроб Sidekiq переміщує задачу в Dead Queue. Що зробить наступний понеділок із рядком, що лишився в `:pending`, вирішує `nonce` [ARCH.66, 2026-12-24]. **`nonce` є** — транзакція могла полетіти: прогін дошле той самий `state_root` на тому самому `nonce`, хай якої давнини; якщо вузол відповів `nonce too low` (стара таки лягла), рядок іде людині в `:manual_review`, а корінь цього тижня шле той самий прогін (§5.1). **`nonce` немає** — нічого не транслювалось: прогін печатає поточний стан, а старий рядок лишається `:pending` лише слідом спроби, його вже не дошлють. **Пропущений тиждень не буде перезаписано**.
 
 ### Double-Anchoring Guard
 
 **Проблема:** Якщо `client.transact()` відправив TX в мемпул Ethereum, але відповідь не дійшла (timeout), код маркує anchor як `:failed` і Sidekiq робить retry. На retry генерується новий `state_root` і відправляється нова TX. Обидві TX (з різними `state_root`) можуть підтвердитись на L1 (nonce, nonce+1), що призведе до двох state roots за один тиждень.
 
-**Рішення:** `anchor_to_l1!` перед генерацією нового `state_root` перевіряє `EthereumAnchor.in_flight` (статус `:pending` або `:sent`, `created_at > 1.week.ago`):
+**Рішення:** `anchor_to_l1!` перед генерацією нового `state_root` перевіряє `EthereumAnchor.in_flight`. Межа віку — `MIN_ANCHOR_INTERVAL` контракту (6 діб), і не обмежує вона лише `:pending` із `nonce`: його транзакція могла полетіти. `:pending` без `nonce` не транслювався ніколи, тож за межею це просто застарілий стан; `:sent` рахує вік від трансляції (`updated_at`), бо дослана сьогодні печатка створена ще минулого понеділка. ⊕ 2026-12-24 [ARCH.66]: доти межа дорівнювала періоду крона — чи побачить понеділок свій минулий рядок, вирішували секунди черги.
 
 | In-flight статус | Поведінка |
 |-----------------|-----------|
 | `:sent` | TX може бути в мемпулі — **повертає існуючий anchor без нової TX** |
-| `:pending` | Anchor створено, але TX не відправлена (crash recovery) — **перевикористовує існуючий anchor** і відправляє TX з його `state_root` |
+| `:pending` | Anchor створено, але TX не відправлена (crash recovery) — **перевикористовує існуючий anchor** і відправляє TX з його `state_root`; якщо стара TX уже лягла — ↓ §5.1 nonce-persist |
 | Немає in-flight | Стандартний флоу: `generate_state_root()` → `EthereumAnchor.create!` → `client.transact()` |
 
 **Паралельний прогін [ARCH.66, 2026-12-17].** Таблиця вище стереже ПОСЛІДОВНИЙ перезапуск: `in_flight` читається без локу, тож два одночасні прогони (ручний enqueue поверх крона — при concurrency 15 потоки одного процесу; або джоб вмираючого прогону, який Sidekiq на жорсткому вимкненні повертає в Redis ДО того, як вбити потік, а у вікні rolling-деплою підхоплює новий контейнер) створювали два `:pending` з різними коренями. Сусідні nonce дають реверт другого кореня (`MIN_ANCHOR_INTERVAL`) — газ і `:failed`; той самий nonce — «replacement underpriced» для програвшого, resume-гілка ескалює його в `:manual_review`, а за адресою+nonce на експлорері лежить корінь сусіда. Тому `anchor_to_l1!` спершу бере сесійний advisory-лок Postgres (`StateAnchorService::RUN_LOCK_KEY`, неблокувальний try): не взяв — кидає `RunInProgress`, нічого не записавши (ретрай через ≈ 15 с знайде лок вільним, а guard відновить чи пропустить; тихий `nil` тут хибний — власником буває вмираючий прогін, і Sidekiq записав би тиждень без якоря як успіх); взяв — тримає його через перевірку, запис наміру й broadcast і знімає в `ensure`. Сесійний, а не транзакційний, бо намір комітиться ДО broadcast, а `generate_state_root` відкриває власну REPEATABLE READ транзакцію. TTL немає: лок живе, доки жива сесія-власник; коли вмирає процес, Postgres знімає лок одразу, а після краху VM чи напіввідкритого TCP — лише за keepalive (дефолт ОС — години). Подвійного ТІКУ крона немає за побудовою: `sidekiq-scheduler` реєструє кожен тік у Redis один раз на всі процеси (зокрема старий і новий контейнер у вікні rolling-деплою) — це про тіки, не про дублі джоба. Піни — `spec/services/ethereum/state_anchor_service_spec.rb` (лок тримає друга справжня сесія; кожна з мутацій — без перевірки · `nil` замість винятку · зняття до broadcast · без `ensure` · без `rescue` у знятті — червона на своєму прикладі). ⚠️ Стеля: прозорий reconnect ActiveRecord посеред прогону лишив би живий потік без лока; слід — `false` від unlock, який сервіс логує.
@@ -392,20 +398,23 @@ Backstop, коли САМ поллер загинув до вичерпання 
 
 `EthereumAnchor` = Rails `enum` (не AASM), тож idempotency тримає `with_lock` + status-гард — перехід рівно-раз проти конкурентного reconcile-re-arm / weekly-resume. `confirm!`/`mark_failed!` переходять з `:sent` **або** `:manual_review` (останнє = гардований операторський вихід із manual_review після etherscan-звірки — оператор робить `confirm!`/`mark_failed!` без raw `update_column` повз валідації/аудит); `escalate!` лише з `:sent` (не ре-ескалює вже-ескальоване). Термінальні `:confirmed`/`:failed` не відкочуються (глибокий reorg вже-`:confirmed` = P0-подія для людини). Новий статус `manual_review` (value 4).
 
-### `detect_missed_anchor_weeks!` звужено на `[:confirmed]`
+### Пропущені тижні — лише за `:confirmed`
 
-З реальним поллером `:sent` transient (розв'язується за години), тож `detect_missed` рахує успіхом лише `:confirmed` — інакше завислий `:sent` після наступного тижневого broadcast маскував би реально-непідтверджений gap назавжди.
+З реальним поллером `:sent` transient (розв'язується за години), тож ґейдж пропущених тижнів (§2, S6.6) рахує успіхом лише `:confirmed` — інакше завислий `:sent` після наступного тижневого broadcast маскував би реально-непідтверджений gap назавжди.
 
 ### nonce-persist проти F2a double-send [companion]
 
-`anchor_to_l1!` персистить `nonce` broadcast'у в колонку `ethereum_anchors.nonce` **ПЕРЕД** `client.transact` (новий anchor → `client.get_nonce` pending-tag + persist; resume `:pending` → колонка вже заповнена, `get_nonce` НЕ кличеться) і передає його явним `nonce:` у `transact`. **F2a, яку закриває:** crash між broadcast і `update!(status: :sent)` лишає anchor `:pending` без `tx_hash`, а завислий tx — у мемпулі під тим nonce. Без персисту resume-гілка (double-anchor guard, `existing_anchor&.status_pending?`) кликала б авто-nonce: `eth_get_transaction_count(pending)` уже врахував би завислий tx → `nonce+1` → **другий незалежний on-chain запис** (обидва майнились би; контракт revert'нув би дубль через `rootTimestamps[root]==0` + 6-day `MIN_ANCHOR_INTERVAL`, але спалений gas + брехливий `:failed`). Persisted nonce → resume ре-броадкастить на ТОМУ Ж слоті → node відповідає `replace` / `already known` / `nonce too low` = **щонайбільше один on-chain tx на anchor**, не N+1. **Classify-and-escalate half** (без неї persist = напівфікс): ці node-rejection'и приходять як `Eth::Client::RpcError` (< `IOError`), тож service ловить їх у `rescue Eth::Client::RpcError` **ПЕРЕД** generic `rescue IOError`; на resume (`:pending` + персистований nonce) → `EthereumAnchor#escalate_pending_ambiguous!` → `:manual_review` (перший broadcast досяг мережі, `tx_hash` втрачено у crash-вікні → людська звірка за `address`+`nonce` на etherscan **і за коренем у `input`** — під тим самим nonce може лежати чужий запис того ж ключа, а `confirm!` кореня не перевіряє; очікуваний корінь несе сам `error_message` [ARCH.66, 2026-12-17]), а НЕ blind-retry чи `:pending`-orphan (поллер enqueue'иться лише після `:sent` → `tx_hash` ніколи не писався б, `detect_missed` рахував би тиждень як gap). Не-ambiguous `RpcError` (insufficient-funds/revert на fresh send) → `raise`. `:manual_review` без `tx_hash` легітимний (presence-валідація лише для sent/confirmed). Поллер (↑) уже конвертував limbo у benign transient — nonce-persist прибирає й спалений-gas-хвіст. **Ніколи авто-gas-bump на resume**: «розстопорення» застряглого tx = операторський ручний same-nonce gas-bump (console).
+`anchor_to_l1!` персистить `nonce` broadcast'у в колонку `ethereum_anchors.nonce` **ПЕРЕД** `client.transact` (новий anchor → `client.get_nonce` pending-tag + persist; resume `:pending` → колонка вже заповнена, `get_nonce` НЕ кличеться) і передає його явним `nonce:` у `transact`. **F2a, яку закриває:** crash між broadcast і `update!(status: :sent)` лишає anchor `:pending` без `tx_hash`, а завислий tx — у мемпулі під тим nonce. Без персисту resume-гілка (double-anchor guard, `existing_anchor&.status_pending?`) кликала б авто-nonce: `eth_get_transaction_count(pending)` уже врахував би завислий tx → `nonce+1` → **другий незалежний on-chain запис** (обидва майнились би; контракт revert'нув би дубль через `rootTimestamps[root]==0` + 6-day `MIN_ANCHOR_INTERVAL`, але спалений gas + брехливий `:failed`). Persisted nonce → resume ре-броадкастить на ТОМУ Ж слоті → node відповідає `replace` / `already known` / `nonce too low` = **щонайбільше один on-chain tx на anchor**, не N+1. **Classify-and-escalate half** (без неї persist = напівфікс): ці node-rejection'и приходять як `Eth::Client::RpcError` (< `IOError`), тож service ловить їх у `rescue Eth::Client::RpcError` **ПЕРЕД** generic `rescue IOError`; на resume (`:pending` + персистований nonce) → `EthereumAnchor#escalate_pending_ambiguous!` → `:manual_review` (перший broadcast досяг мережі, `tx_hash` втрачено у crash-вікні → людська звірка за `address`+`nonce` на etherscan **і за коренем у `input`** — під тим самим nonce може лежати чужий запис того ж ключа, а `confirm!` кореня не перевіряє; очікуваний корінь несе сам `error_message` [ARCH.66, 2026-12-17]), а НЕ blind-retry чи `:pending`-orphan (поллер enqueue'иться лише після `:sent` → `tx_hash` ніколи не писався б, а тиждень рахувався б пропущеним). Не-ambiguous `RpcError` (insufficient-funds/revert на fresh send) → `raise`. `:manual_review` без `tx_hash` легітимний (presence-валідація лише для sent/confirmed). Поллер (↑) уже конвертував limbo у benign transient — nonce-persist прибирає й спалений-gas-хвіст. **Ніколи авто-gas-bump на resume**: «розстопорення» застряглого tx = операторський ручний same-nonce gas-bump (console).
+
+**Ескалація старого рядка не забирає тижня [ARCH.66, 2026-12-24].** Коли рядкові понад 6 діб, а вузол відповів саме `nonce too low` (`Web3::NodeAnswer.nonce_spent?` — стара транзакція в блоці), той самий прогін після ескалації будує й шле корінь ЦЬОГО тижня; доти джоба закінчувалась зеленою, не пославши нічого. На решті родини (`already known`, `already imported`, `replacement transaction underpriced`) стара ще в мемпулі, і нового кореня не шлють: він став би за нею в чергу й відкотився, бо `MIN_ANCHOR_INTERVAL` рахує від неї (виміряно на anvil проти контракту: старий корінь — `status 1`, новий — `status 0`, «too soon since last anchor»). ⚠️ Стеля: коли саме стара лягла, вузол не каже — якщо менш ніж 6 діб тому, це один відкочений виклик.
 
 ### Observability
 
 - `silkennet_ethereum_anchor_stuck_sent_depth` (gauge) — рахує scope `stuck_sent` (НЕ весь `:sent` — здоровий anchor у вікні підтвердження давав би хибний щотижневий page). Семплить `EthereumAnchorSamplerWorker` (15-хв, freshness проти restart-обнулення in-process gauge). Alert `sn-alert-ethereum-anchor-stuck-sent` (P1, `min_over_time[2h] > 0`).
-- `silkennet_ethereum_anchor_manual_review_depth` (gauge) — anchor, ескальований у `:manual_review` (термінальний, поза sweeper/detect_missed → без gauge невидимий — лише 8-денний missed-weeks-лаг ловив би). Семплить той самий семплер. Alert `sn-alert-ethereum-anchor-manual-review` (P1).
+- `silkennet_ethereum_anchor_manual_review_depth` (gauge) — anchor, ескальований у `:manual_review` (термінальний, поза sweeper-ом → без gauge невидимий — лише 8-денний missed-weeks-лаг ловив би). Семплить той самий семплер. Alert `sn-alert-ethereum-anchor-manual-review` (P1).
 - `silkennet_ethereum_anchor_reverted_total` (counter) — детермінований contract-revert = аномалія. Alert `sn-alert-ethereum-anchor-reverted` (P2-info).
-- `silkennet_ethereum_anchor_sample_timestamp_seconds` (gauge) — свідок свіжості двох глибин вище: обидві в нормі нуль, тож мертвий семплер заморожував би їх на значенні, яке правила читають як здоровʼя. Alert `sn-alert-ethereum-anchor-sample-stale` (P1, 2 год). Механіка штампа — [`06_03 §2.8`](06_03_Prometheus_Observability).
+- `silkennet_anchor_missed_weeks` (gauge) — скількох тижневих печаток бракує зараз (§2, S6.6). Семплить той самий семплер. Alert `sn-alert-anchor-stalled` (P1).
+- `silkennet_ethereum_anchor_sample_timestamp_seconds` (gauge) — свідок свіжості двох глибин і пропущених тижнів вище: усі три в нормі нуль, тож мертвий семплер заморожував би їх на значенні, яке правила читають як здоровʼя. Alert `sn-alert-ethereum-anchor-sample-stale` (P1, 2 год). Механіка штампа — [`06_03 §2.8`](06_03_Prometheus_Observability).
 - **Газ гаманця якоря** знімає той самий семплер: `silkennet_oracle_balance` і `silkennet_oracle_balance_ratio` під парою `ethereum`/`anchor`, алерт `oracle_balance_low` нижче порога й закриття на виміряному одужанні. Поріг семплера й гарда перед відправкою має один дім — `Ethereum::StateAnchorService.min_balance_wei`. Збій читання балансу ґейджів не обнуляє й алерту не закриває — його голос `silkennet_treasury_check_errors_total`; збій порога чи запису алерту під це імʼя не потрапляє — він летить у Sidekiq.
 
 ⛔ **Спостережуваність якоря живе в якорі, не в грошовому моніторі** (⚖️ founder 2026-11-28, «П4 — розшивання» — [`01_03 §4`](01_03_Node_Rulings)): тижневий якір переживає зріз грошового шляху, тож семплер, його штамп і правило не залежать від `Treasury::MonitorService`. Спільне з грошовим шляхом, яке якір тримає й зріз не зносить: зі спільної бази Web3-воркерів — `RPC_TRANSIENT_ERRORS`, `with_web3_error_handling`, `within_rpc_limit` [⊕ 2026-12-17: знято разом із відмовою від Enterprise, ARCH.59] разом із тим, на що вони спираються в `ApplicationWeb3Worker`, і `Mrv::WINDOW_GRACE`; з газу — ґейджі `silkennet_oracle_balance` · `silkennet_oracle_balance_ratio`, лічильник `silkennet_treasury_check_errors_total` і правила на них, ключі алерту `oracle_balance_low` · `oracle_balance_recovered`, параметр `oracle_min_balance_eth`, черга `web3_low`. ⚠️ Перелік — те, що знайдено, не доведена повнота; і окремо — операторський зонд `rake treasury:balances`: він перебирає `Treasury::MonitorService::WALLETS` і домішує гаманець якоря, тож зріз монітора мусить лишити зонд із самим гаманцем якоря.
@@ -458,7 +467,12 @@ Web3::RpcConnectionPool.client_for("ALCHEMY_ETHEREUM_RPC_URL")
 | `creates EthereumAnchor with status: pending before TX` | Crash recovery: запис до TX |
 | `updates EthereumAnchor to sent with tx_hash on success` | Persistence BLOCKER-2 |
 | `raises and sets status: failed if ETH balance too low` | Balance guard BLOCKER-4 |
+| `keeps a possibly broadcast row :pending when the retry finds the balance …` | Той самий гард на resume: `nonce` персистовано → `:pending`, не `:failed` [ARCH.66] |
+| context `when the signer refuses before signing` | Резерв газу й нульова стеля fee: `nonce` дав цей прогін → `:failed` з причиною, давніший → `:pending`; трансляції немає [ARCH.66] |
+| context `with double-anchoring guard` | Дослати `:pending` із `nonce` минулого понеділка й не слати другого кореня повторним прогоном · після тижнів без ключа — поточний стан · `:sent` минулого понеділка не блокує тижня, з якої секунди не стартував би прогін [ARCH.66] |
+| context `when a resume re-broadcast is rejected …` | Ескалація з очікуваним коренем в `error_message`; рядок минулого понеділка на `nonce too low` — і корінь цього тижня тим самим прогоном, на відповідях мемпулу — без нового кореня [ARCH.66] |
 | `puts the ENV fee-cap on the client attributes the gem actually reads` | Gas management BLOCKER-3 — пін на АТРИБУТИ, не на kwargʼи [SEC.17] |
+| `gives storeStateRoot a gas limit that covers the FIRST write` | Дефолтний ліміт газу не нижчий за виміряну ціну першого запису (§4) |
 | `stores all state_root components for independent verification` | BLOCKER-6 |
 | `connects to Alchemy Ethereum RPC` | Правильний RPC endpoint |
 | `calls storeStateRoot with a 0x-prefixed bytes32 root` | Формат bytes32 аргументу |
@@ -483,7 +497,8 @@ Web3::RpcConnectionPool.client_for("ALCHEMY_ETHEREUM_RPC_URL")
 | Тест | Що перевіряє |
 |------|-------------|
 | describe «глибини завислих печаток» | прострочений `:sent` і `:manual_review` рахуються нарізно, свіжий `:sent` — ні |
-| describe «штамп свіжості» | ставиться після зрізу глибин; не просувається, коли кинув зріз будь-якої з двох глибин (газ при цьому читається); збій читання балансу його не морозить |
+| describe «пропущені тижні (S6.6)» | повні тижні від останньої `:confirmed` понад добу запасу, вік — від миті, коли стан знято, а не підтверджено; повторний зріз числа не міняє; `:sent` і `:failed` розриву не маскують; доки не підтверджено жодної — від першої спроби broadcast, перша печатка розрив закриває; слот без жодної спроби — нуль |
+| describe «штамп свіжості» | ставиться після зрізу глибин; не просувається, коли кинув зріз будь-якого з трьох вимірів (газ при цьому читається); збій читання балансу його не морозить |
 | describe «газ гаманця якоря» | ґейджі під парою ethereum/anchor · один алерт нижче порога без дубля, з усіма параметрами шаблону · закриття на одужанні лише своєї пари · на збої читання — без ґейджів, з лічильником помилок і без закриття алерту · збій запису алерту летить із воркера й збоєм читання не рахується, штамп глибин уже стоїть · без порога — лише баланс, висячий алерт закривається · неактивований якір мовчить |
 | `стоїть у розкладі кожні 15 хвилин у черзі якоря` | запис у `config/sidekiq.yml` і черга `web3_low` |
 
@@ -494,7 +509,7 @@ Web3::RpcConnectionPool.client_for("ALCHEMY_ETHEREUM_RPC_URL")
 | validations (presence, uniqueness, format) | state_root, tx_hash, chain_hash, root_version (лише 1) |
 | `verify_state_root` | Відтворення хешу з компонентів (незалежна верифікація) |
 | `etherscan_url` | URL генерація для confirmed TX + **слідування оголошеній родині чейну** (`WEB3_CHAIN_ENV` → `sepolia.etherscan.io` на testnet-слоті) [INF.27] |
-| scopes: `recent`, `successful`, `latest_confirmed`, `stuck_sent` [ARCH.66] | AR scopes |
+| scopes: `recent`, `successful`, `latest_confirmed`, `in_flight`, `stuck_sent` [ARCH.66] | AR scopes; межа `in_flight` дорівнює `MIN_ANCHOR_INTERVAL` контракту |
 | enum status | pending/sent/confirmed/failed/**manual_review** [ARCH.66] |
 | `confirm!` / `mark_failed!` / `escalate_to_review!` [ARCH.66] | guarded lifecycle transitions (`with_lock`, idempotent from `:sent`) |
 | describe `verify_state_root` [ARCH.12] | leaf0-звірка + корінь зі збережених `subtree_roots` (самодостатньо, tamper → false); гілки v0 немає [DOC-T.131] |
@@ -594,7 +609,7 @@ ETHEREUM_ANCHOR_CONTRACT=0x...
 # Gas management (опціональні; значення за замовчуванням — безпечні для більшості умов)
 ETHEREUM_MAX_FEE_GWEI=100        # Default: 100 Gwei cap
 ETHEREUM_PRIORITY_FEE_GWEI=2     # Default: 2 Gwei (validator tip)
-ETHEREUM_GAS_LIMIT=100000        # Default: 100_000 (storeStateRoot ~45k gas)
+ETHEREUM_GAS_LIMIT=900000        # Default: 900_000 (перший запис — до 687 620 газу, §4)
 ```
 
 ### Рекомендовані перевірки перед деплоєм
@@ -603,7 +618,7 @@ ETHEREUM_GAS_LIMIT=100000        # Default: 100_000 (storeStateRoot ~45k gas)
 # 1. Переконатись, що всі ENV встановлені:
 bin/rails runner "ENV.fetch('ALCHEMY_ETHEREUM_RPC_URL'); ENV.fetch('ETHEREUM_ANCHOR_PRIVATE_KEY'); ENV.fetch('ETHEREUM_ANCHOR_CONTRACT'); puts 'OK'"
 
-# 2. Перевірити баланс oracle-гаманця (> 0.01 ETH):
+# 2. Перевірити баланс oracle-гаманця (≥ ліміт × ETHEREUM_MAX_FEE_GWEI — 0.09 ETH на дефолтах, §4):
 # Через Alchemy Dashboard або etherscan.io
 
 # 3. Запустити тести:
@@ -762,7 +777,7 @@ aderyn . --skip-update-check -o aderyn-report.sarif            # aderyn.toml
 
 ### Anchor-транспорт: baseline direct-L1; AVS відхилено; довготривала тривкість (far-horizon)
 
-**Baseline (чинний, лишається).** State root пишеться напряму в Ethereum L1 — найвища децентралізація/immutability + золотий стандарт для аудиторів. Вартість у 2026 неістотна: `storeStateRoot` ~50k gas при gas ~0.05–0.5 gwei → **порядок кількох доларів на рік** (52 tx), а не «$5–15/tx» старої оцінки (та стояла на 40–100 gwei — режимі, якого більше немає). 100-Gwei cap = worst-case стеля від рідкого спайку (він лише відкладе включення — weekly+retry це терпить), не робоча ціна.
+**Baseline (чинний, лишається).** State root пишеться напряму в Ethereum L1 — найвища децентралізація/immutability + золотий стандарт для аудиторів. Вартість неістотна: 52 якорі — ≈ 4.8 млн газу на рік за чинними правилами mainnet і ≈ 15.6 млн за Glamsterdam (§4), тобто при base fee ≈ 0.1 Gwei і нашій чайовій 2 Gwei **≈ 0.01 і ≈ 0.03 ETH на рік** (переміряно 2026-12-24; доти — «~50k gas»), а не «$5–15/tx» старої оцінки (та стояла на 40–100 gwei — режимі, якого більше немає). 100-Gwei cap = worst-case стеля від рідкого спайку (він лише відкладе включення — weekly+retry це терпить), не робоча ціна.
 
 **EigenLayer AVS — відхилено (won't-do, 2026-07-19).** Розглядався як дешевша L1-альтернатива для weekly-запису; присуд — не робити, за трьома незалежними осями:
 - **Economics зникла.** Стара теза «дешевший AVS» стояла на 40–100 gwei; у 2026 direct-L1 = копійки/рік → оптимізувати нічого.
