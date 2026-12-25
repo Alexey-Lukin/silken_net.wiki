@@ -179,12 +179,12 @@ end
 
 50 слотів `EdgeCache`; слот, формати й уся логіка дедуп/вставки/витіснення — pure-заголовок `firmware/queen/cifo_cache.h` (канон — [`03_02 §2`](03_02_Queen_Gateway_Firmware)).
 
-**Дедуплікація:** Останній пакет від кожного DID перезаписує попередній
-(тільки найсвіжіші дані).
+**Дедуплікація:** в ECB-ері останній пакет від кожного DID перезаписує попередній
+(тільки найсвіжіші дані); у CCM-ері дубль — лише той самий кадр, бо DID там відкритий.
 
 **DID = 0 зарезервовано:** бекенд відкидає нульовий DID в обох ерах (ARCH.54); здоровʼя Королеви їде не фальшивим деревом у батчі, а health-блоком у заголовку QATT-v2 ([`03_05 §2.2`](03_05_Hardware_Symmetric_Crypto_and_Security)).
 
-> **🔐 Шарувате (layered) шифрування, НЕ повторне:** два AES-шари захищають різні скоупи — немає double-encryption чи MITM. **Внутрішній (E2EE):** Soldier шифрує кадр **AES-128** — у нинішній ECB-ері ключем кластера, одним на всі вузли, а в CCM-ері ключем пристрою. **Зовнішній (транспорт):** Queen додає **AES-256-CBC** як обгортку CoAP-батча (Queen→Rails). CIFO-дедуплікація потребує лише **cleartext DID** (перші 4 байти), не вмісту. ⚠️ **Zero-Trust відкрите:** поточний `EdgeCache` тримає *розшифрований* inner-payload (Queen декодує внутрішній блок) — чи Queen взагалі має його торкатись, це питання відкладеного AES-пасу **FW.2** (AES-128-CCM + MIC); деталі crypto — [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security).
+> **🔐 Шарувате (layered) шифрування, НЕ повторне:** два AES-шари захищають різні скоупи — немає double-encryption чи MITM. **Внутрішній (E2EE):** Soldier шифрує кадр **AES-128** — у нинішній ECB-ері ключем кластера, одним на всі вузли, а в CCM-ері ключем пристрою. **Зовнішній (транспорт):** Queen додає **AES-256-CBC** як обгортку CoAP-батча (Queen→Rails). CIFO-дедуплікації розшифрований вміст не потрібен: вона порівнює **DID** (перші 4 байти), а в CCM-ері — ще й байти кадру, як їх почуто. ⚠️ **Zero-Trust відкрите:** поточний `EdgeCache` тримає *розшифрований* inner-payload (Queen декодує внутрішній блок) — чи Queen взагалі має його торкатись, це питання відкладеного AES-пасу **FW.2** (AES-128-CCM + MIC); деталі crypto — [`03_05 §3.7`](03_05_Hardware_Symmetric_Crypto_and_Security).
 
 #### CoAP Batch Flush
 
@@ -313,7 +313,7 @@ Soldier:
 
 ## Схема Полів БД (Proof of Growth State Machine) — ⚫ стан-машину знято зрізом W1
 
-⚫ Колонки PATH 1 на `telemetry_logs` (`verified_by_iotex`, `zk_proof_ref`, `chainlink_request_id`, `oracle_status` зі станами й частковими індексами), штамп архів-батчу `merkle_leaf` (E.60 — CID листа, яким pin-воркер стемпив рядок; парний `archive_root` лишився), `trees.peaq_did_compromised` і таблицю `blockchain_transactions` знято зрізом W1 одною міграцією (⚖️ «П4 — W1», [`01_03 §4`](01_03_Node_Rulings)); тіло — тег `pre-w1-cut-2026-12-04`. Живі поля запису, які несе цей пайплайн (повна картка — `TelemetryLog` у [`04_01`](04_01_Data_Models_and_Entities)):
+⚫ Колонки PATH 1 на `telemetry_logs` (`verified_by_iotex`, `zk_proof_ref`, `chainlink_request_id`, `oracle_status` зі станами й частковими індексами), штамп архів-батчу `merkle_leaf` (E.60 — CID листа, яким pin-воркер стемпив рядок; парний `archive_root` знято окремою міграцією 2026-12-25, [`04_01 §3`](04_01_Data_Models_and_Entities)), `trees.peaq_did_compromised` і таблицю `blockchain_transactions` знято зрізом W1 одною міграцією (⚖️ «П4 — W1», [`01_03 §4`](01_03_Node_Rulings)); тіло — тег `pre-w1-cut-2026-12-04`. Живі поля запису, які несе цей пайплайн (повна картка — `TelemetryLog` у [`04_01`](04_01_Data_Models_and_Entities)):
 
 ```
 telemetry_logs  [PARTITION BY RANGE(created_at)]
