@@ -257,7 +257,7 @@ normalize_identifier :device_uid  # HardwareKey
 | Поле | Тип | Опис |
 |------|-----|------|
 | `did` | string | `SNET-[8 HEX]` — ДЕРИВОВАНИЙ з 96-біт silicon UID (murmur3-fmix32, [`03_01 §7`](03_01_Firmware_Lifecycle_and_DMA)); НЕ сирий апаратний ідентифікатор |
-| `silicon_uid_hex` | string | [FW.54] 24-hex кремнієвий паспорт (три %08X-слова UID); unique-nullable — відрізняє re-flash від DID-колізії (quarantine); nil = legacy-дерево до one-pass провіженінгу |
+| `silicon_uid_hex` | string | [FW.54] 24-hex кремнієвий паспорт (три %08X-слова UID); unique-nullable — відрізняє re-flash від DID-колізії (quarantine); nil = legacy-дерево до one-pass провіженінгу або плата стенда (`lib/frame_bridge.rb`: у її кадрі паспорта немає) |
 | `status` | enum | `active(0) / dormant(1) / removed(2) / deceased(3)` |
 | `firmware_update_status` | enum | OTA lifecycle (via Firmwareable) |
 | `latitude`, `longitude` | decimal | WGS-84 координати (via GeoLocatable) |
@@ -531,7 +531,7 @@ faulty ──recover──► idle              # [ARCH.54 Шар 0] sweeper п�
 | `aes_key_hex` | string (encrypted) | **Conditional length за `owner` type** (post-ARCH.42): **32 HEX символи** (AES-128, 16 байт) для Tree (LoRa, HKDF info `"silken-aes-128-lora-key"`); **64 HEX символи** (AES-256, 32 байти) для Gateway (CoAP, HKDF info `"silken-aes-256-device-key"`). AR Encryption non-deterministic. Cross-ref [`03_06 §2`](03_06_Factory_Flashing_and_Key_Provisioning). Validation: `length: { in: [32, 64] }` + custom validator на узгодженість з owner type |
 | `previous_aes_key_hex` | string (encrypted) | Попередній AES ключ (Grace Period при ротації); same conditional length |
 | `key_version` | integer (0..65535, default 0) | **[FW.17]** версія Hash-Ratchet дерева: `rotate!` піднімає, provision і re-provision ставлять 0 ([`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)) |
-| `epoch` | integer (≥ 0, default 0) | **[FW.17]** епоха кореня ключа дерева: піднімає лише re-provision (`FactoryFlashing::Session`), корінь — HKDF з info `…:e<N>`; e = 0 бітово ключ до епох ([`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)). Входить у ключ анти-повтору CCM (`#previous_key_epoch` — епоха ключа під grace) |
+| `epoch` | integer (≥ 0, default 0) | **[FW.17]** епоха кореня ключа дерева: піднімає лише re-provision (`FactoryFlashing::Session`), корінь — HKDF з info `…:e<N>`; e = 0 бітово ключ до епох ([`03_05 §3.8`](03_05_Hardware_Symmetric_Crypto_and_Security)). Платі стенда, чий одноразовий ключ випадковий, піднімає міст (`lib/frame_bridge.rb`). Входить у ключ анти-повтору CCM (`#previous_key_epoch` — епоха ключа під grace) |
 | `downlink_frame_counter` | bigint (0..0xFFFFFFFF, default 0; bigint, бо `integer` Postgres знаковий, а стеля — u32) | **[FW.17]** DLFC адресних команд Rails → Солдат ([`03_05 §2.5`](03_05_Hardware_Symmetric_Crypto_and_Security)): останній ВИДАНИЙ; видається команді один раз (`rotate!` — кадру `0x9E`, єдиної адресної команди; під живим grace іншої видачі не буває) і живе з нею — перевидача шле той самий кадр. У нонсі CCM цілком, в ефірі молодші 16 біт; firmware-дзеркало — останній ПРИЙНЯТИЙ, Flash-KV `0x12`. Re-provision обнуляє разом з новою епохою |
 | `lorenz_seed_hex` | string (encrypted) | **[SEC.11]** 64 HEX символи `K_seed` для атрактора Лоренца. AR Encryption non-deterministic. HKDF info-string: `"silken-lorenz-seed\|<DID>"`, salt: `"silken-lorenz-v1"`. Validated `presence: true` (hard cutover — кожен пристрій ОБОВ'ЯЗКОВО має K_seed). Cross-ref [`03_06 §3`](03_06_Factory_Flashing_and_Key_Provisioning) |
 | `ed25519_public_key_hex` | string | Публічний ключ Gateway: (а) M2M auth (`POST /api/v1/auth/m2m_token`); (б) **[L1 QATT]** верифікація Ed25519-підпису CoAP-батчів — wire-дім [`03_05 §2.2`](03_05_Hardware_Symmetric_Crypto_and_Security). Тільки для Gateway, не Tree. Приватна сім'я (`EDSK`) — лише у Protected Flash пристрою; бекенд її НЕ знає (НЕ HKDF-від-master — інакше L1 не захищав би від backend-compromise) |
@@ -978,7 +978,7 @@ faulty ──recover──► idle              # [ARCH.54 Шар 0] sweeper п�
 
 ### `User` — Суб'єкт Системи
 
-**Включає:** `HasArgon2Password`, `Auditable` ([ARCH.57] `after_update_commit if: :saved_change_to_role?` → `user_role_changed` chain-only — model-layer ловить і console-шлях, role-контролера не існує). З тієї ж причини на моделі стоїть і хук на зміну пароля: він рве відкриті вебсокети всіх входів людини (`Session#close_sockets`)
+**Включає:** `HasArgon2Password`, `Auditable` ([ARCH.57] `after_update_commit if: :saved_change_to_role?` → `user_role_changed` chain-only — model-layer ловить і console-шлях, role-контролера не існує). З тієї ж причини на моделі стоїть і хук на зміну пароля чи організації: він рве відкриті вебсокети всіх входів людини (`Session#close_sockets`)
 
 **Ролі (RBAC):**
 
@@ -995,7 +995,8 @@ faulty ──recover──► idle              # [ARCH.54 Шар 0] sweeper п�
 |-------|-----|-------------|
 | `password_reset` | 15 хв | `password_salt.last(10)` |
 | `email_verification` | 24 год | `email_address` |
-| `api_access` | 30 днів | `password_salt.last(10)` (згорає при зміні пароля) |
+| `api_access` | 30 днів | `password_salt.last(10)` (згорає при зміні пароля й увімкненні 2FA) |
+| `m2m_access` | 30 днів | `password_salt.last(10)` + `organization_id` (машинний, [`04_03 §1.4`](04_03_REST_API_v1_Reference); згорає ще й тоді, коли людина, на якій стоїть, переходить в іншу організацію) |
 
 **Ключові поля:**
 
