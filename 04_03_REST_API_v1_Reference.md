@@ -330,7 +330,7 @@ POST /api/v1/auth/m2m_token
 
 | Роль | Опис | Доступ |
 |---|---|---|
-| `subscriber` | Читач (роль за замовчуванням) | Читання даних своєї організації — рядки 🔑 Auth у §4 |
+| `subscriber` | Читач (роль за замовчуванням) | Читання даних своєї організації — рядки 🔑 Auth у §4. Людей за цими даними (імʼя, пошта, номер, слова) йому не називають — присуд і межі §5.3 |
 | `forester` | Лісник | + Provisioning, Actuators, Maintenance Records, Oracle Visions. Метод `forest_commander?` (User) охоплює `forester` + `admin` + `super_admin` |
 | `admin` | Адміністратор організації | + Firmwares (каталог, інвентар, розгортання у власному лісі; завантаження — `super_admin`), TreeFamilies (лише читання; зміни — `super_admin`), Settings, AuditLogs, SystemHealth, Users |
 | `super_admin` | Суперадміністратор | + Organizations (реєстр усіх організацій) + перемикання acting-організації + системний аудит-ланцюг + зміни спільних довідників (породи дерев, каталог прошивок). **Дані бачить рівно тієї організації, в контексті якої працює** — як і всі. |
@@ -870,7 +870,7 @@ Turbo-стріму детерміноване й без TTL, а ActionCable пі
 
 | Поле | Тип | Опис |
 |---|---|---|
-| `date` | String | ISO 8601; зсув залежить від джерела: інсайт — північ своєї доби (`target_date`) у зоні процесу (у контейнері `+00:00`), тривога, відновлення й обслуговування — у зоні ділянки (`clusters.time_zone`), а в дерева без ділянки — UTC (`Z`) |
+| `date` | String | ISO 8601; зсув залежить від джерела: інсайт — північ своєї доби (`target_date`) у зоні процесу (у контейнері `+00:00`), тривога, відновлення й обслуговування — у зоні ділянки (`clusters.time_zone`), а в дерева без ділянки — UTC (`Z`). Обслуговування для того, кому людину не називають, — сама дата (`2026-03-10`): години сторінка дерева йому теж не друкує |
 | `event_type` | String | `homeostasis / stress / fraud / alert / recovery / maintenance` (`minting / burning` — знято зрізом W1) |
 | `severity` | String | `stable / info / warning / critical` |
 | `source_type` | String | `AiInsight / EwsAlert / MaintenanceRecord` (`BlockchainTransaction` — знято зрізом W1) |
